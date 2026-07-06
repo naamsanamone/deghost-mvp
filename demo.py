@@ -86,6 +86,7 @@ def send_demo_alert(threat):
         "timestamp": datetime.now().isoformat(),
         "session_id": f"DEMO-{datetime.now().strftime('%Y%m%d')}",
         "alert_type": "INVISIBLE_OVERLAY",
+        "detection_method": random.choice(["EVENT_HOOK", "EVENT_HOOK", "PROCESS_WATCH"]),
         "window_title": threat["window_title"],
         "process_name": threat["process_name"],
         "exe_path": threat["exe_path"],
@@ -148,8 +149,9 @@ def run_demo(mode="normal"):
         time.sleep(3)
 
     for i, threat in enumerate(DEMO_THREATS):
+        safe_name = threat['process_name'].encode('ascii', errors='replace').decode('ascii')
         print(f"   [{i+1}/{len(DEMO_THREATS)}] Injecting: {threat['name']}")
-        print(f"       Process:  {threat['process_name']}")
+        print(f"       Process:  {safe_name}")
         print(f"       Risk:     {threat['risk_level']} (Score: {threat['risk_score']})")
         print(f"       Stealth:  {threat['display_affinity']}")
 

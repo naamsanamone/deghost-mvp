@@ -25,21 +25,15 @@ sys.path.insert(0, BASE_DIR)
 
 # Now import our modules
 from server import run_server
-from scanner import scan_windows, ensure_log_dir
-
-SCAN_INTERVAL = 2  # seconds
+from scanner import run_scanner, ensure_log_dir
 
 
 def scanner_loop():
-    """Background scanner loop."""
-    ensure_log_dir()
-    print(f"[SCANNER] Overlay scanner active (every {SCAN_INTERVAL}s)")
-    while True:
-        try:
-            scan_windows()
-        except Exception as e:
-            print(f"[SCANNER] Error: {e}")
-        time.sleep(SCAN_INTERVAL)
+    """Background scanner loop — uses the new multi-threaded entry point."""
+    try:
+        run_scanner()
+    except Exception as e:
+        print(f"[SCANNER] Error: {e}")
 
 
 def main():

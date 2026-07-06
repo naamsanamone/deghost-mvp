@@ -22,7 +22,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from scanner import (
-    check_affinity, scan_windows, alerted_hwnds,
+    check_window, scan_windows, alerted_hwnds,
     get_window_title, get_process_info, get_window_style_flags,
     get_affinity_name, get_digital_signature, calculate_risk_score,
     get_risk_level, ignore_titles, TRUSTED_SIGNERS, RISK_SCORES,

@@ -494,10 +494,11 @@
                         <tr>
                             <th style="width:3%">#</th>
                             <th style="width:8%">Risk</th>
-                            <th style="width:28%">Process / Evidence</th>
-                            <th style="width:16%">Stealth Method</th>
-                            <th style="width:12%">Signature</th>
-                            <th style="width:18%">Style Flags</th>
+                            <th style="width:24%">Process / Evidence</th>
+                            <th style="width:14%">Stealth Method</th>
+                            <th style="width:10%">Signature</th>
+                            <th style="width:14%">Style Flags</th>
+                            <th style="width:12%">Method</th>
                             <th style="width:15%">Detected</th>
                         </tr>
                     </thead>
@@ -686,6 +687,17 @@
                             sigHtml = `<span class="sig-unsigned">UNSIGNED</span><span class="sig-signer">${escapeHtml(sigSigner)}</span>`;
                         }
 
+                        // Detection method badge
+                        const method = alert.detection_method || 'POLL_SCAN';
+                        let methodBadge;
+                        if (method === 'EVENT_HOOK') {
+                            methodBadge = `<span style="display:inline-block;padding:3px 8px;border-radius:4px;font-size:0.65rem;font-weight:700;letter-spacing:0.5px;background:rgba(239,68,68,0.2);color:#ef4444;border:1px solid rgba(239,68,68,0.3);">EVENT_HOOK</span><br><span style="font-size:0.55rem;color:var(--text-muted);">&lt;50ms</span>`;
+                        } else if (method === 'PROCESS_WATCH') {
+                            methodBadge = `<span style="display:inline-block;padding:3px 8px;border-radius:4px;font-size:0.65rem;font-weight:700;letter-spacing:0.5px;background:rgba(234,179,8,0.2);color:#eab308;border:1px solid rgba(234,179,8,0.3);">PROC_WATCH</span><br><span style="font-size:0.55rem;color:var(--text-muted);">500ms</span>`;
+                        } else {
+                            methodBadge = `<span style="display:inline-block;padding:3px 8px;border-radius:4px;font-size:0.65rem;font-weight:700;letter-spacing:0.5px;background:rgba(148,163,184,0.2);color:#94a3b8;border:1px solid rgba(148,163,184,0.3);">POLL_SCAN</span><br><span style="font-size:0.55rem;color:var(--text-muted);">5s</span>`;
+                        }
+
                         row.innerHTML = `
                             <td style="color:var(--text-muted);font-weight:600;">${alert.id}</td>
                             <td><span class="severity-badge severity-critical">${riskLevel}<br>(${riskScore})</span></td>
@@ -697,6 +709,7 @@
                             <td><span class="stealth-tag">${escapeHtml(stealth)}</span></td>
                             <td>${sigHtml}</td>
                             <td><span class="flag-list">${escapeHtml(flags)}</span></td>
+                            <td style="text-align:center;">${methodBadge}</td>
                             <td style="color:var(--text-secondary);font-size:0.75rem;">
                                 ${relativeTime(time)}<br>
                                 <span style="color:var(--text-muted);font-size:0.62rem;">${escapeHtml(time).split('T')[1]?.split('.')[0] || ''}</span>

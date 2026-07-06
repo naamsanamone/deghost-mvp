@@ -1,15 +1,18 @@
 """
-TrustLayer Affinity Scanner v3.1
-================================
+TrustLayer Scanner v4.0 (Multi-Threaded Architecture)
+=====================================================
 OS-level detection engine for hidden AI interview overlays.
 
-Detection capabilities:
-- WDA_EXCLUDEFROMCAPTURE (fully invisible to screen capture)
-- WDA_MONITOR (black rectangle in screen capture)
-- Window style flag analysis (WS_EX_TOPMOST, WS_EX_TRANSPARENT, etc.)
-- Digital signature verification (signed vs unsigned executables)
+Detection layers:
+  Layer 1: Event-driven window monitor (SetWinEventHook)    [P1.2]
+  Layer 2: Process creation watcher (CreateToolhelp32Snapshot) [P1.3]
+  Layer 3: Polling fallback (EnumWindows every 5s)           [v1.0]
+
+Evidence collection:
+- WDA_EXCLUDEFROMCAPTURE / WDA_MONITOR detection
+- Window style flag analysis
+- Digital signature verification
 - SHA-256 forensic hashing
-- Executable path extraction
 - Structured JSON evidence logging
 - Real-time dashboard integration
 """
@@ -22,6 +25,7 @@ import os
 import json
 import subprocess
 import urllib.request
+import threading
 from datetime import datetime
 
 user32 = ctypes.windll.user32
@@ -76,10 +80,62 @@ SESSION_ID = f"TL-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
 # Define EnumWindowsProc type
 WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
+# ─── Event Hook Constants (P1.2: Real-Time Detection) ───
+EVENT_OBJECT_CREATE       = 0x8000   # Window/object created
+EVENT_OBJECT_SHOW         = 0x8002   # Window/object shown
+EVENT_OBJECT_STATECHANGE  = 0x800A   # Window state changed
+WINEVENT_OUTOFCONTEXT     = 0x0000   # Callback runs in our process
+OBJID_WINDOW              = 0        # The window object itself
+
+# WinEventProc callback signature
+# VOID CALLBACK WinEventProc(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD)
+WinEventProcType = ctypes.WINFUNCTYPE(
+    None,                    # return void
+    wintypes.HANDLE,         # hWinEventHook
+    wintypes.DWORD,          # event
+    wintypes.HWND,           # hwnd
+    wintypes.LONG,           # idObject
+    wintypes.LONG,           # idChild
+    wintypes.DWORD,          # dwEventThread
+    wintypes.DWORD,          # dwmsEventTime
+)
+
 # Track windows/processes/executables we've already alerted on to avoid duplicates
 alerted_hwnds = set()
 alerted_pids = set()
 alerted_exes = set()
+
+# ─── Process Snapshot Constants (P1.3: Process Watcher) ───
+TH32CS_SNAPPROCESS = 0x00000002
+INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
+
+class PROCESSENTRY32(ctypes.Structure):
+    """Win32 PROCESSENTRY32 structure for process enumeration."""
+    _fields_ = [
+        ("dwSize",              wintypes.DWORD),
+        ("cntUsage",            wintypes.DWORD),
+        ("th32ProcessID",       wintypes.DWORD),
+        ("th32DefaultHeapID",   ctypes.POINTER(ctypes.c_ulong)),
+        ("th32ModuleID",        wintypes.DWORD),
+        ("cntThreads",          wintypes.DWORD),
+        ("th32ParentProcessID", wintypes.DWORD),
+        ("pcPriClassBase",      wintypes.LONG),
+        ("dwFlags",             wintypes.DWORD),
+        ("szExeFile",           ctypes.c_char * 260),
+    ]
+
+# Known cheat tool process names (lowercase, without .exe)
+KNOWN_CHEAT_PROCESSES = {
+    "parakeet", "parakeetai",
+    "chiku", "chikuai",
+    "copilot-overlay", "interview-copilot",
+    "gs-renderer", "ghostscreen",
+    "uihost",
+    "screenwhisper", "codeassist",
+    "interview-helper", "interviewhelper",
+    "ai-overlay", "aioverlay",
+    "finalround", "finalroundai",
+}
 
 # Whitelist safe, standard Windows background tasks that use display affinity
 ignore_titles = ['Default IME', 'MSCTFIME UI', 'Program Manager']
@@ -373,8 +429,16 @@ def send_alert(evidence):
 #  Core Detection Engine
 # ═══════════════════════════════════════════
 
-def check_affinity(hwnd, lparam):
-    """Check each window for display affinity stealth flags."""
+def check_window(hwnd, detection_method="POLL_SCAN"):
+    """Check a window for display affinity stealth flags.
+    
+    Args:
+        hwnd: Window handle to check.
+        detection_method: How this window was found.
+            'POLL_SCAN'     - v1.0 polling fallback
+            'EVENT_HOOK'    - real-time event hook (P1.2)
+            'PROCESS_WATCH' - process creation watcher (P1.3)
+    """
     affinity = wintypes.DWORD()
     success = user32.GetWindowDisplayAffinity(hwnd, ctypes.byref(affinity))
 
@@ -411,6 +475,7 @@ def check_affinity(hwnd, lparam):
             "timestamp": timestamp,
             "session_id": SESSION_ID,
             "alert_type": "INVISIBLE_OVERLAY",
+            "detection_method": detection_method,
             "window_title": title if title else "(no title)",
             "process_name": os.path.basename(exe_path) if exe_path else "Unknown",
             "exe_path": exe_path if exe_path else "Unknown",
@@ -450,6 +515,7 @@ def check_affinity(hwnd, lparam):
         print(f"  Signed:       {sig_status} | Signer: {sig_signer}")
         print(f"  Trusted:      {sig_trusted}")
         print(f"  Risk Score:   {risk_score} ({risk_level})")
+        print(f"  Detected By:  {detection_method}")
         print(f"{'='*55}\n")
 
         # -- Send to dashboard --
@@ -480,11 +546,245 @@ def send_heartbeat():
         pass
 
 
+# ═══════════════════════════════════════════
+#  Layer 1: Event-Driven Window Monitor (P1.2)
+# ═══════════════════════════════════════════
+
+def _event_callback(hWinEventHook, event, hwnd, idObject, idChild, dwEventThread, dwmsEventTime):
+    """OS-level callback fired on window CREATE/SHOW/STATECHANGE.
+    
+    This runs inside our process (WINEVENT_OUTOFCONTEXT) on the
+    thread that installed the hook. Fires within milliseconds of
+    the window event — dramatically faster than polling.
+    """
+    # Only care about actual windows, not child objects (menus, carets, etc.)
+    if idObject != OBJID_WINDOW:
+        return
+    if not hwnd:
+        return
+
+    # Check this window for WDA stealth flags
+    try:
+        check_window(hwnd, detection_method="EVENT_HOOK")
+    except Exception:
+        pass  # Never crash inside OS callback
+
+
+# Must keep a reference to prevent garbage collection
+_win_event_proc = WinEventProcType(_event_callback)
+
+
+def start_event_monitor():
+    """Thread entry: Install OS-level window event hooks and run message loop.
+    
+    Hooks EVENT_OBJECT_CREATE through EVENT_OBJECT_STATECHANGE.
+    The OS calls _event_callback whenever any window is created, shown,
+    or changes state — giving us <50ms detection latency.
+    """
+    # Install hook for CREATE → STATECHANGE range
+    hook = user32.SetWinEventHook(
+        EVENT_OBJECT_CREATE,       # eventMin
+        EVENT_OBJECT_STATECHANGE,  # eventMax
+        0,                         # hmodWinEventProc (0 = our process)
+        _win_event_proc,           # callback
+        0,                         # idProcess (0 = all processes)
+        0,                         # idThread (0 = all threads)
+        WINEVENT_OUTOFCONTEXT      # flags
+    )
+
+    if not hook:
+        print("  [Layer 1] WARNING: SetWinEventHook failed — falling back to polling only")
+        return
+
+    print("  [Layer 1] Event-driven monitor ACTIVE (<50ms detection)")
+
+    # Run Windows message loop — required for WINEVENT_OUTOFCONTEXT hooks.
+    # GetMessage blocks until a message arrives, keeping CPU usage near zero.
+    msg = wintypes.MSG()
+    try:
+        while user32.GetMessageW(ctypes.byref(msg), 0, 0, 0) != 0:
+            user32.TranslateMessage(ctypes.byref(msg))
+            user32.DispatchMessageW(ctypes.byref(msg))
+    finally:
+        user32.UnhookWinEvent(hook)
+
+
+# ═══════════════════════════════════════════
+#  Layer 2: Process Creation Watcher (P1.3)
+# ═══════════════════════════════════════════
+
+def get_process_snapshot():
+    """Take a snapshot of all running processes using CreateToolhelp32Snapshot.
+    
+    Returns:
+        dict[int, str]: Mapping of PID → process name (lowercase).
+    """
+    processes = {}
+    hSnap = kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
+    if hSnap == INVALID_HANDLE_VALUE:
+        return processes
+
+    pe32 = PROCESSENTRY32()
+    pe32.dwSize = ctypes.sizeof(PROCESSENTRY32)
+
+    try:
+        if kernel32.Process32First(hSnap, ctypes.byref(pe32)):
+            while True:
+                try:
+                    name = pe32.szExeFile.decode('utf-8', errors='replace').lower()
+                except Exception:
+                    name = ''
+                processes[pe32.th32ProcessID] = name
+                if not kernel32.Process32Next(hSnap, ctypes.byref(pe32)):
+                    break
+    finally:
+        kernel32.CloseHandle(hSnap)
+
+    return processes
+
+
+def _enumerate_process_windows(target_pid):
+    """Find all windows belonging to a specific PID and check them."""
+    found = []
+
+    def _callback(hwnd, lparam):
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value == target_pid:
+            found.append(hwnd)
+        return True
+
+    cb = WNDENUMPROC(_callback)
+    user32.EnumWindows(cb, 0)
+
+    for hwnd in found:
+        try:
+            check_window(hwnd, detection_method="PROCESS_WATCH")
+        except Exception:
+            pass
+
+
+def start_process_watcher():
+    """Thread entry: Monitor for new process creation via snapshot diffing.
+    
+    Takes a process snapshot every 500ms and compares against the previous.
+    New PIDs are checked against KNOWN_CHEAT_PROCESSES and their windows
+    are scanned for WDA stealth flags.
+    """
+    WATCH_INTERVAL = 0.5  # seconds between snapshots
+
+    # Initial snapshot — baseline of currently running processes
+    known_pids = set(get_process_snapshot().keys())
+    print(f"  [Layer 2] Process watcher ACTIVE (monitoring {len(known_pids)} processes)")
+
+    while True:
+        try:
+            time.sleep(WATCH_INTERVAL)
+            current = get_process_snapshot()
+            current_pids = set(current.keys())
+
+            # Find newly launched processes
+            new_pids = current_pids - known_pids
+
+            for pid in new_pids:
+                proc_name = current.get(pid, '')
+                # Check against known cheat tool database
+                name_base = proc_name.replace('.exe', '').strip()
+                is_suspicious = any(cheat in name_base for cheat in KNOWN_CHEAT_PROCESSES)
+
+                if is_suspicious:
+                    print(f"  [Layer 2] Suspicious process launched: {proc_name} (PID: {pid})")
+                    # Give process a moment to create its windows
+                    time.sleep(0.3)
+                    _enumerate_process_windows(pid)
+
+            # Update baseline
+            known_pids = current_pids
+
+        except Exception as e:
+            print(f"  [Layer 2] Error: {e}")
+            time.sleep(1)
+
+
+# ═══════════════════════════════════════════
+#  EnumWindows callback wrapper (for polling)
+# ═══════════════════════════════════════════
+
+def _enum_callback(hwnd, lparam):
+    """EnumWindows callback — wraps check_window for polling."""
+    check_window(hwnd, detection_method="POLL_SCAN")
+    return True
+
+
 def scan_windows():
     """Enumerate all windows and check for stealth flags."""
-    cb_func = WNDENUMPROC(check_affinity)
+    cb_func = WNDENUMPROC(_enum_callback)
     user32.EnumWindows(cb_func, 0)
-    send_heartbeat()
+
+
+# ═══════════════════════════════════════════
+#  Thread Entry Points
+# ═══════════════════════════════════════════
+
+POLL_INTERVAL = 5  # seconds (backup — event hooks are primary in v2.0)
+
+def polling_loop():
+    """Thread: Polling fallback — EnumWindows scan every N seconds."""
+    while True:
+        try:
+            scan_windows()
+        except Exception as e:
+            print(f"[POLL] Error: {e}")
+        time.sleep(POLL_INTERVAL)
+
+
+def heartbeat_loop():
+    """Thread: Send heartbeat to dashboard every 2 seconds."""
+    while True:
+        try:
+            send_heartbeat()
+        except Exception:
+            pass
+        time.sleep(2)
+
+
+def run_scanner():
+    """Main entry point — starts all detection threads.
+    
+    Detection layers:
+      Layer 1: Event-driven window monitor (SetWinEventHook, <50ms)
+      Layer 2: Process creation watcher (CreateToolhelp32Snapshot, 500ms)
+      Layer 3: Polling fallback (EnumWindows, every 5s)
+    """
+    ensure_log_dir()
+
+    print("=" * 55)
+    print("      TrustLayer Scanner v4.0")
+    print("      Multi-Threaded Detection Engine")
+    print("=" * 55)
+    print(f"\n  Session:     {SESSION_ID}")
+    print(f"  Evidence:    {LOG_DIR}")
+    print(f"  Dashboard:   http://localhost:8080")
+    print(f"  Started:     {datetime.now().isoformat()}")
+    print(f"  [Heartbeat] Sending every 2s")
+    print(f"  [Layer 3] Polling fallback active (every {POLL_INTERVAL}s)")
+
+    # Start heartbeat thread
+    hb_thread = threading.Thread(target=heartbeat_loop, daemon=True, name="heartbeat")
+    hb_thread.start()
+
+    # Start event-driven monitor (Layer 1 — primary detection)
+    event_thread = threading.Thread(target=start_event_monitor, daemon=True, name="event_monitor")
+    event_thread.start()
+
+    # Start process creation watcher (Layer 2)
+    proc_thread = threading.Thread(target=start_process_watcher, daemon=True, name="process_watcher")
+    proc_thread.start()
+
+    print(f"\n  Scanning for hidden AI overlays...\n")
+
+    # Polling runs on main thread (blocks) — safety net
+    polling_loop()
 
 
 # ═══════════════════════════════════════════
@@ -492,23 +792,8 @@ def scan_windows():
 # ═══════════════════════════════════════════
 
 if __name__ == "__main__":
-    session_start_time = datetime.now().isoformat()
-    ensure_log_dir()
-
-    print("=" * 55)
-    print("      TrustLayer Affinity Scanner v3.1")
-    print("      + Digital Signature Verification")
-    print("=" * 55)
-    print(f"\n  Session:     {SESSION_ID}")
-    print(f"  Evidence:    {LOG_DIR}")
-    print(f"  Dashboard:   http://localhost:8080")
-    print(f"  Started:     {session_start_time}")
-    print(f"\n  Scanning for hidden AI overlays...\n")
-
     try:
-        while True:
-            scan_windows()
-            time.sleep(2)
+        run_scanner()
     except KeyboardInterrupt:
         print("\n[Scanner] Stopped by user.")
         save_session_summary()
