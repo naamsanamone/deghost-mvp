@@ -454,9 +454,11 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
         pid, exe_path = get_process_info(hwnd)
         file_hash = get_file_hash(exe_path)
 
-        # Deduplicate by SHA-256 hash (bulletproof — same binary = same hash)
-        # This handles multi-window AND multi-process overlays
-        if file_hash and file_hash in alerted_exes:
+        # Deduplicate by (SHA-256 hash, PID) — catches re-launches
+        # Same binary + same process = skip (prevents spam)
+        # Same binary + NEW process = detect again (overlay was closed & reopened)
+        dedup_key = (file_hash, pid) if file_hash else None
+        if dedup_key and dedup_key in alerted_exes:
             alerted_hwnds.add(hwnd)
             return True
         if hwnd in alerted_hwnds:
@@ -524,7 +526,7 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
         # -- Mark as alerted (all dedup keys) --
         alerted_hwnds.add(hwnd)
         if file_hash:
-            alerted_exes.add(file_hash)
+            alerted_exes.add((file_hash, pid))  # (hash, pid) tuple
 
     return True
 
