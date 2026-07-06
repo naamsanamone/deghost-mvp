@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TrustLayer -- Pre-Interview Environment Check</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0e1a;
+            --bg-secondary: #111827;
+            --bg-card: #1a2035;
+            --bg-card-hover: #1f2847;
+            --border: #1e2d4a;
+            --text-primary: #f0f4ff;
+            --text-secondary: #8b9cc7;
+            --text-muted: #5a6a8a;
+            --accent-green: #10b981;
+            --accent-green-bg: rgba(16, 185, 129, 0.08);
+            --accent-green-border: rgba(16, 185, 129, 0.3);
+            --accent-red: #ef4444;
+            --accent-red-bg: rgba(239, 68, 68, 0.08);
+            --accent-red-border: rgba(239, 68, 68, 0.3);
+            --accent-yellow: #f59e0b;
+            --accent-yellow-bg: rgba(245, 158, 11, 0.08);
+            --accent-yellow-border: rgba(245, 158, 11, 0.3);
+            --accent-blue: #3b82f6;
+            --accent-blue-bg: rgba(59, 130, 246, 0.08);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* --- Navbar --- */
+        .navbar {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1rem 2rem;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .navbar-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .navbar-logo {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 0.85rem;
+            color: white;
+        }
+
+        .navbar-title {
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+
+        .navbar-subtitle {
+            font-size: 0.7rem;
+            color: var(--accent-blue);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            font-weight: 500;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 1.5rem;
+            align-items: center;
+        }
+
+        .nav-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 500;
+            transition: color 0.2s;
+        }
+
+        .nav-links a:hover, .nav-links a.active {
+            color: var(--text-primary);
+        }
+
+        /* --- Main Container --- */
+        .container {
+            width: 100%;
+            max-width: 720px;
+            padding: 2rem;
+        }
+
+        /* --- Header --- */
+        .header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .header-icon {
+            font-size: 3rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .header h1 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        /* --- Status Banner --- */
+        .status-banner {
+            text-align: center;
+            padding: 1.5rem;
+            border-radius: 12px;
+            margin-bottom: 2rem;
+            border: 1px solid var(--border);
+            transition: all 0.5s ease;
+        }
+
+        .status-banner.loading {
+            background: var(--bg-card);
+            border-color: var(--border);
+        }
+
+        .status-banner.ready {
+            background: var(--accent-green-bg);
+            border-color: var(--accent-green-border);
+        }
+
+        .status-banner.warning {
+            background: var(--accent-yellow-bg);
+            border-color: var(--accent-yellow-border);
+        }
+
+        .status-banner.blocked {
+            background: var(--accent-red-bg);
+            border-color: var(--accent-red-border);
+        }
+
+        .status-icon {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .status-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 0.3rem;
+        }
+
+        .status-subtitle {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+        }
+
+        /* --- Check Items --- */
+        .checks-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            margin-bottom: 2rem;
+        }
+
+        .check-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem 1.25rem;
+            background: var(--bg-card);
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            transition: all 0.4s ease;
+            opacity: 0;
+            transform: translateY(8px);
+        }
+
+        .check-item.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .check-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            flex-shrink: 0;
+        }
+
+        .check-icon.loading {
+            background: var(--bg-card-hover);
+        }
+
+        .check-icon.pass {
+            background: var(--accent-green-bg);
+            border: 1px solid var(--accent-green-border);
+            color: var(--accent-green);
+        }
+
+        .check-icon.fail {
+            background: var(--accent-red-bg);
+            border: 1px solid var(--accent-red-border);
+            color: var(--accent-red);
+        }
+
+        .check-icon.warn {
+            background: var(--accent-yellow-bg);
+            border: 1px solid var(--accent-yellow-border);
+            color: var(--accent-yellow);
+        }
+
+        .check-content {
+            flex: 1;
+        }
+
+        .check-label {
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin-bottom: 0.15rem;
+        }
+
+        .check-detail {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        .check-badge {
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 0.25rem 0.6rem;
+            border-radius: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .check-badge.pass {
+            background: var(--accent-green-bg);
+            color: var(--accent-green);
+            border: 1px solid var(--accent-green-border);
+        }
+
+        .check-badge.fail {
+            background: var(--accent-red-bg);
+            color: var(--accent-red);
+            border: 1px solid var(--accent-red-border);
+        }
+
+        .check-badge.warn {
+            background: var(--accent-yellow-bg);
+            color: var(--accent-yellow);
+            border: 1px solid var(--accent-yellow-border);
+        }
+
+        /* --- Buttons --- */
+        .actions {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin-bottom: 2rem;
+        }
+
+        .btn {
+            padding: 0.8rem 2rem;
+            border-radius: 10px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-secondary {
+            background: var(--bg-card);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-card-hover);
+        }
+
+        .btn-proceed {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            font-size: 1rem;
+            padding: 1rem 3rem;
+        }
+
+        .btn-proceed:hover {
+            box-shadow: 0 4px 20px rgba(16, 185, 129, 0.3);
+            transform: translateY(-1px);
+        }
+
+        /* --- Spinner --- */
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border);
+            border-top-color: var(--accent-blue);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* --- Progress Bar --- */
+        .progress-container {
+            width: 100%;
+            height: 4px;
+            background: var(--bg-card);
+            border-radius: 2px;
+            margin-bottom: 2rem;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+            border-radius: 2px;
+            transition: width 0.5s ease;
+        }
+
+        /* --- Footer --- */
+        .footer {
+            text-align: center;
+            padding: 1.5rem;
+            color: var(--text-muted);
+            font-size: 0.75rem;
+        }
+
+        /* --- Pulse Animation --- */
+        @keyframes pulse-green {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.2); }
+            50% { box-shadow: 0 0 0 12px rgba(16, 185, 129, 0); }
+        }
+
+        .status-banner.ready {
+            animation: pulse-green 2s infinite;
+        }
+
+        @keyframes fadeSlideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <div class="navbar-logo">TL</div>
+            <div>
+                <div class="navbar-title">TrustLayer</div>
+                <div class="navbar-subtitle">Pre-Interview Check</div>
+            </div>
+        </div>
+        <div class="nav-links">
+            <a href="/precheck" class="active">Pre-Check</a>
+            <a href="/">Live Dashboard</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="header">
+            <div class="header-icon" id="header-icon">&#128737;&#65039;</div>
+            <h1>Environment Check</h1>
+            <p>Verify the candidate's system before the interview begins</p>
+        </div>
+
+        <div class="progress-container" id="progress-container" style="display:none;">
+            <div class="progress-bar" id="progress-bar"></div>
+        </div>
+
+        <div class="status-banner loading" id="status-banner">
+            <div class="status-icon" id="status-icon">&#128737;&#65039;</div>
+            <div class="status-title" id="status-title">Ready to Scan</div>
+            <div class="status-subtitle" id="status-subtitle">Click "Run Check" to verify the candidate's environment</div>
+        </div>
+
+        <div class="checks-list" id="checks-list">
+            <!-- Check items will be rendered here by JS -->
+        </div>
+
+        <div class="actions" id="actions">
+            <button class="btn btn-primary" id="btn-run" onclick="runPrecheck()">Run Environment Check</button>
+        </div>
+    </div>
+
+    <div class="footer">
+        TrustLayer v3.1 -- The Integrity Layer for Remote Hiring
+    </div>
+
+    <script>
+        const CHECK_LABELS = {
+            camera:              { icon: "\uD83D\uDCF7", name: "Camera" },
+            microphone:          { icon: "\uD83C\uDF99\uFE0F", name: "Microphone" },
+            monitors:            { icon: "\uD83D\uDDA5\uFE0F", name: "Monitors" },
+            remote_desktop:      { icon: "\uD83C\uDF10", name: "Remote Desktop" },
+            virtual_machine:     { icon: "\uD83D\uDCE6", name: "Virtual Machine" },
+            hidden_overlays:     { icon: "\uD83D\uDC41\uFE0F", name: "Hidden Overlays" },
+            suspicious_processes:{ icon: "\u26A0\uFE0F", name: "AI Tools Scan" },
+        };
+
+        const CHECK_ORDER = [
+            "camera", "microphone", "monitors", "remote_desktop",
+            "virtual_machine", "hidden_overlays", "suspicious_processes"
+        ];
+
+        let checkData = null;
+
+        function renderPlaceholders() {
+            const list = document.getElementById('checks-list');
+            list.innerHTML = '';
+            CHECK_ORDER.forEach(key => {
+                const info = CHECK_LABELS[key];
+                const item = document.createElement('div');
+                item.className = 'check-item visible';
+                item.id = `check-${key}`;
+                item.innerHTML = `
+                    <div class="check-icon loading"><span class="spinner"></span></div>
+                    <div class="check-content">
+                        <div class="check-label">${info.icon} ${info.name}</div>
+                        <div class="check-detail">Waiting...</div>
+                    </div>
+                    <div class="check-badge" style="visibility:hidden;">--</div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function animateCheck(key, result, delay) {
+            setTimeout(() => {
+                const item = document.getElementById(`check-${key}`);
+                if (!item) return;
+                const info = CHECK_LABELS[key];
+                const s = result.status;
+
+                const iconContent = s === 'pass' ? '\u2713' : s === 'fail' ? '\u2717' : '?';
+                const badgeText = s === 'pass' ? 'PASS' : s === 'fail' ? 'FAIL' : 'WARN';
+
+                item.innerHTML = `
+                    <div class="check-icon ${s}">${iconContent}</div>
+                    <div class="check-content">
+                        <div class="check-label">${info.icon} ${result.label || info.name}</div>
+                        <div class="check-detail">${escapeHtml(result.detail || '')}</div>
+                    </div>
+                    <span class="check-badge ${s}">${badgeText}</span>
+                `;
+
+                // Update progress
+                const progress = document.getElementById('progress-bar');
+                const idx = CHECK_ORDER.indexOf(key) + 1;
+                progress.style.width = `${(idx / CHECK_ORDER.length) * 100}%`;
+            }, delay);
+        }
+
+        async function runPrecheck() {
+            const btn = document.getElementById('btn-run');
+            btn.disabled = true;
+            btn.textContent = 'Scanning...';
+
+            // Show progress bar
+            document.getElementById('progress-container').style.display = 'block';
+            document.getElementById('progress-bar').style.width = '0%';
+
+            // Update banner to scanning state
+            const banner = document.getElementById('status-banner');
+            banner.className = 'status-banner loading';
+            document.getElementById('status-icon').textContent = '\u23F3';
+            document.getElementById('status-title').textContent = 'Scanning Environment...';
+            document.getElementById('status-subtitle').textContent = 'Running 7 system checks';
+
+            renderPlaceholders();
+
+            try {
+                const response = await fetch('/api/precheck');
+                checkData = await response.json();
+
+                // Animate each check with a staggered delay
+                CHECK_ORDER.forEach((key, i) => {
+                    if (checkData.checks[key]) {
+                        animateCheck(key, checkData.checks[key], (i + 1) * 350);
+                    }
+                });
+
+                // After all animations, update the status banner
+                const totalDelay = (CHECK_ORDER.length + 1) * 350;
+                setTimeout(() => {
+                    updateBanner(checkData);
+                    document.getElementById('progress-bar').style.width = '100%';
+                }, totalDelay);
+
+            } catch (e) {
+                document.getElementById('status-title').textContent = 'Check Failed';
+                document.getElementById('status-subtitle').textContent = 'Could not connect to TrustLayer server';
+                banner.className = 'status-banner blocked';
+                btn.disabled = false;
+                btn.textContent = 'Retry Check';
+            }
+        }
+
+        function updateBanner(data) {
+            const banner = document.getElementById('status-banner');
+            const icon = document.getElementById('status-icon');
+            const title = document.getElementById('status-title');
+            const subtitle = document.getElementById('status-subtitle');
+            const actions = document.getElementById('actions');
+
+            if (data.overall === 'ready') {
+                banner.className = 'status-banner ready';
+                icon.textContent = '\u2705';
+                title.textContent = 'Ready for Interview';
+                subtitle.textContent = `All ${data.total_checks} checks passed`;
+                actions.innerHTML = `
+                    <button class="btn btn-proceed" onclick="window.location.href='/'">Proceed to Dashboard</button>
+                    <button class="btn btn-secondary" onclick="runPrecheck()">Re-scan</button>
+                `;
+            } else if (data.overall === 'warning') {
+                banner.className = 'status-banner warning';
+                icon.textContent = '\u26A0\uFE0F';
+                title.textContent = 'Review Required';
+                subtitle.textContent = `${data.fail_count} issue(s) found -- manual review recommended`;
+                actions.innerHTML = `
+                    <button class="btn btn-primary" onclick="window.location.href='/'">Proceed Anyway</button>
+                    <button class="btn btn-secondary" onclick="runPrecheck()">Re-scan</button>
+                `;
+            } else {
+                banner.className = 'status-banner blocked';
+                icon.textContent = '\uD83D\uDED1';
+                title.textContent = 'Interview Blocked';
+                subtitle.textContent = `${data.fail_count} critical issue(s) detected -- session cannot proceed`;
+                actions.innerHTML = `
+                    <button class="btn btn-secondary" onclick="runPrecheck()">Re-scan After Fixing</button>
+                `;
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

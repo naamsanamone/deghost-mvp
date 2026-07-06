@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TrustLayer — Interview Integrity Dashboard</title>
+    <meta name="description" content="Real-time interview integrity monitoring dashboard. Detect hidden AI overlays and screen-capture evasion tools.">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #060a14;
+            --bg-secondary: #0c1221;
+            --bg-card: rgba(17, 25, 45, 0.7);
+            --bg-card-solid: #111929;
+            --bg-card-hover: #16213a;
+            --border: rgba(30, 45, 74, 0.6);
+            --border-light: rgba(59, 130, 246, 0.15);
+            --text-primary: #f0f4ff;
+            --text-secondary: #8b9cc7;
+            --text-muted: #4a5a7a;
+            --accent-green: #10b981;
+            --accent-green-dim: rgba(16, 185, 129, 0.08);
+            --accent-green-border: rgba(16, 185, 129, 0.25);
+            --accent-red: #ef4444;
+            --accent-red-dim: rgba(239, 68, 68, 0.06);
+            --accent-red-border: rgba(239, 68, 68, 0.25);
+            --accent-red-glow: rgba(239, 68, 68, 0.12);
+            --accent-yellow: #f59e0b;
+            --accent-yellow-dim: rgba(245, 158, 11, 0.08);
+            --accent-blue: #3b82f6;
+            --accent-blue-dim: rgba(59, 130, 246, 0.08);
+            --accent-purple: #8b5cf6;
+            --glass: rgba(255, 255, 255, 0.03);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            background-image:
+                radial-gradient(ellipse at 20% 0%, rgba(59, 130, 246, 0.06) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 100%, rgba(139, 92, 246, 0.04) 0%, transparent 50%);
+        }
+
+        /* ─── Navbar ─── */
+        .navbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.85rem 2rem;
+            background: rgba(12, 18, 33, 0.85);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+        }
+
+        .navbar-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .navbar-logo {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 0.85rem;
+            color: white;
+            letter-spacing: -0.02em;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
+        }
+
+        .navbar-title { font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; }
+        .navbar-subtitle {
+            font-size: 0.6rem; color: var(--text-muted); text-transform: uppercase;
+            letter-spacing: 0.1em; font-weight: 600; margin-top: 1px;
+        }
+
+        .navbar-right {
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+        }
+
+        .navbar-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .status-dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: var(--accent-yellow);
+            animation: pulse-dot 2s infinite;
+        }
+
+        .status-dot.alive { background: var(--accent-green); }
+        .status-dot.offline { background: var(--accent-red); animation: none; }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+            50% { opacity: 0.6; box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+        }
+
+        .precheck-link {
+            padding: 0.4rem 0.9rem;
+            background: var(--glass);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            border-radius: 8px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .precheck-link:hover {
+            background: var(--accent-blue-dim);
+            border-color: rgba(59, 130, 246, 0.3);
+            color: var(--accent-blue);
+        }
+
+        /* ─── Main ─── */
+        .main { padding: 1.5rem 2rem; max-width: 1440px; margin: 0 auto; }
+
+        /* ─── Status Banner ─── */
+        .status-banner {
+            padding: 1.1rem 1.5rem;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1.25rem;
+            border: 1px solid;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .status-banner.clean {
+            background: var(--accent-green-dim);
+            border-color: var(--accent-green-border);
+        }
+
+        .status-banner.critical {
+            background: var(--accent-red-dim);
+            border-color: var(--accent-red-border);
+            box-shadow: 0 0 40px var(--accent-red-glow), inset 0 1px 0 rgba(239,68,68,0.05);
+            animation: threat-pulse 3s infinite;
+        }
+
+        @keyframes threat-pulse {
+            0%, 100% { box-shadow: 0 0 30px var(--accent-red-glow); }
+            50% { box-shadow: 0 0 50px rgba(239,68,68,0.2), 0 0 80px rgba(239,68,68,0.06); }
+        }
+
+        .status-left { display: flex; align-items: center; gap: 0.9rem; }
+
+        .status-icon {
+            width: 44px; height: 44px; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center; font-size: 1.4rem;
+        }
+
+        .status-banner.clean .status-icon { background: rgba(16,185,129,0.12); }
+        .status-banner.critical .status-icon { background: rgba(239,68,68,0.12); }
+
+        .status-title { font-size: 0.95rem; font-weight: 700; }
+        .status-subtitle { font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px; }
+        .status-banner.clean .status-title { color: var(--accent-green); }
+        .status-banner.critical .status-title { color: var(--accent-red); }
+
+        /* ─── Metrics Grid ─── */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 0.9rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .metric-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.1rem 1.2rem;
+            backdrop-filter: blur(8px);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .metric-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent-blue), transparent);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .metric-card:hover {
+            background: var(--bg-card-hover);
+            transform: translateY(-2px);
+            border-color: var(--border-light);
+        }
+
+        .metric-card:hover::before { opacity: 1; }
+
+        .metric-label {
+            font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.1em;
+            color: var(--text-muted); font-weight: 700; margin-bottom: 0.4rem;
+        }
+
+        .metric-value {
+            font-size: 1.6rem; font-weight: 800; letter-spacing: -0.03em;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .metric-value.green { color: var(--accent-green); }
+        .metric-value.red { color: var(--accent-red); }
+        .metric-value.blue { color: var(--accent-blue); }
+        .metric-value.yellow { color: var(--accent-yellow); }
+        .metric-value.purple { color: var(--accent-purple); }
+
+        /* ─── Alerts Section ─── */
+        .alerts-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow: hidden;
+            backdrop-filter: blur(8px);
+        }
+
+        .alerts-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .alerts-header h2 {
+            font-size: 0.9rem; font-weight: 700;
+            display: flex; align-items: center; gap: 0.5rem;
+        }
+
+        .scan-pulse {
+            width: 10px; height: 10px; border-radius: 50%;
+            background: var(--accent-green);
+            display: inline-block;
+            animation: scan-blink 2s infinite;
+        }
+
+        @keyframes scan-blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .alert-count-badge {
+            background: var(--accent-red); color: white;
+            font-size: 0.6rem; font-weight: 700;
+            padding: 2px 7px; border-radius: 10px;
+            min-width: 18px; text-align: center;
+        }
+
+        .btn-group { display: flex; gap: 0.5rem; }
+
+        .btn-download, .btn-json {
+            padding: 0.45rem 0.9rem;
+            background: var(--glass);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            border-radius: 8px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .btn-download:hover {
+            background: var(--accent-blue-dim);
+            border-color: rgba(59, 130, 246, 0.3);
+            color: var(--accent-blue);
+        }
+
+        .btn-json:hover {
+            background: var(--accent-purple);
+            border-color: rgba(139, 92, 246, 0.3);
+            color: white;
+        }
+
+        /* ─── Table ─── */
+        .alerts-table { width: 100%; border-collapse: collapse; }
+
+        .alerts-table th {
+            text-align: left; padding: 0.65rem 1.25rem;
+            font-size: 0.58rem; text-transform: uppercase;
+            letter-spacing: 0.1em; color: var(--text-muted);
+            font-weight: 700; background: rgba(0,0,0,0.25);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .alerts-table td {
+            padding: 0.85rem 1.25rem; font-size: 0.8rem;
+            border-bottom: 1px solid rgba(30,45,74,0.4);
+            vertical-align: top;
+        }
+
+        .alerts-table tr:last-child td { border-bottom: none; }
+        .alerts-table tr { transition: background 0.2s; }
+        .alerts-table tr:hover { background: rgba(59, 130, 246, 0.03); }
+
+        .alert-row-new { animation: slide-in 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        @keyframes slide-in {
+            0% { opacity: 0; transform: translateX(-20px); background: rgba(239,68,68,0.12); }
+            60% { background: rgba(239,68,68,0.08); }
+            100% { opacity: 1; transform: translateX(0); background: transparent; }
+        }
+
+        .severity-badge {
+            display: inline-flex; align-items: center; gap: 3px;
+            padding: 3px 8px; border-radius: 6px;
+            font-size: 0.6rem; font-weight: 800;
+            text-transform: uppercase; letter-spacing: 0.04em;
+        }
+
+        .severity-critical {
+            background: rgba(239,68,68,0.12); color: var(--accent-red);
+            border: 1px solid rgba(239,68,68,0.25);
+        }
+
+        .process-name { font-weight: 700; color: var(--text-primary); font-size: 0.82rem; }
+
+        .exe-path {
+            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.68rem; color: var(--accent-yellow); opacity: 0.8;
+            display: block; margin-top: 3px; word-break: break-all;
+        }
+
+        .hash-text {
+            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.62rem; color: var(--text-muted);
+            display: block; margin-top: 4px; word-break: break-all;
+            opacity: 0.7;
+        }
+
+        .stealth-tag {
+            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.72rem; color: var(--accent-yellow); font-weight: 600;
+        }
+
+        .sig-signed { color: var(--accent-green); font-weight: 700; font-size: 0.75rem; }
+        .sig-unsigned { color: var(--accent-red); font-weight: 700; font-size: 0.75rem; }
+        .sig-signer { color: var(--text-muted); font-size: 0.68rem; display: block; margin-top: 2px; }
+
+        .flag-list {
+            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.62rem; color: var(--text-secondary); line-height: 1.6;
+        }
+
+        /* ─── Empty State ─── */
+        .empty-state { padding: 4rem 2rem; text-align: center; }
+        .empty-icon { font-size: 3rem; margin-bottom: 1rem; opacity: 0.2; }
+        .empty-title { font-size: 0.95rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem; }
+        .empty-subtitle { font-size: 0.75rem; color: var(--text-muted); }
+
+        /* ─── Footer ─── */
+        .footer {
+            text-align: center; padding: 2rem;
+            font-size: 0.65rem; color: var(--text-muted);
+            border-top: 1px solid var(--border);
+            margin-top: 2rem;
+        }
+
+        .footer a { color: var(--accent-blue); text-decoration: none; }
+        .footer a:hover { text-decoration: underline; }
+
+        /* ─── Sound notification badge ─── */
+        .sound-toggle {
+            background: none; border: 1px solid var(--border); color: var(--text-muted);
+            padding: 0.35rem 0.6rem; border-radius: 6px; cursor: pointer;
+            font-size: 0.75rem; transition: all 0.2s; font-family: inherit;
+        }
+
+        .sound-toggle:hover { border-color: var(--accent-blue); color: var(--accent-blue); }
+        .sound-toggle.active { border-color: var(--accent-green); color: var(--accent-green); }
+
+        /* ─── Responsive ─── */
+        @media (max-width: 1100px) { .metrics-grid { grid-template-columns: repeat(3, 1fr); } }
+        @media (max-width: 768px) {
+            .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+            .main { padding: 1rem; }
+            .navbar { padding: 0.75rem 1rem; }
+            .alerts-table th, .alerts-table td { padding: 0.6rem 0.8rem; }
+        }
+        @media (max-width: 480px) { .metrics-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <div class="navbar-logo">TL</div>
+            <div>
+                <div class="navbar-title">TrustLayer</div>
+                <div class="navbar-subtitle">Interview Integrity Platform</div>
+            </div>
+        </div>
+        <div class="navbar-right">
+            <a href="/precheck" class="precheck-link">Pre-Check</a>
+            <button class="sound-toggle" id="sound-toggle" onclick="toggleSound()" title="Toggle alert sound">🔔</button>
+            <div class="navbar-status">
+                <div class="status-dot" id="live-dot"></div>
+                <span id="agent-status-text" style="color: var(--accent-yellow);">Waiting...</span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="main">
+
+        <!-- Status Banner -->
+        <div class="status-banner clean" id="status-banner">
+            <div class="status-left">
+                <div class="status-icon" id="status-icon">🛡️</div>
+                <div>
+                    <div class="status-title" id="status-title">Session Clean</div>
+                    <div class="status-subtitle" id="status-subtitle">No integrity violations detected</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Metrics -->
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-label">Session Status</div>
+                <div class="metric-value green" id="metric-status">CLEAN</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Threats Detected</div>
+                <div class="metric-value red" id="metric-threats">0</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Session Duration</div>
+                <div class="metric-value blue" id="metric-duration">00:00</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Risk Score</div>
+                <div class="metric-value purple" id="metric-risk-score">0</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Agent Heartbeat</div>
+                <div class="metric-value yellow" id="metric-heartbeat">—</div>
+            </div>
+        </div>
+
+        <!-- Detection Log -->
+        <div class="alerts-section">
+            <div class="alerts-header">
+                <h2>
+                    <span class="scan-pulse" id="scan-pulse"></span>
+                    Detection Log
+                    <span class="alert-count-badge" id="alert-badge" style="display:none;">0</span>
+                </h2>
+                <div class="btn-group">
+                    <button class="btn-json" onclick="downloadJSON()">{ } JSON</button>
+                    <button class="btn-download" onclick="downloadReport()">↓ PDF Report</button>
+                </div>
+            </div>
+
+            <div id="alerts-container">
+                <div class="empty-state" id="empty-state">
+                    <div class="empty-icon">🛡️</div>
+                    <div class="empty-title">No threats detected</div>
+                    <div class="empty-subtitle">Scanner is actively monitoring for hidden AI overlays</div>
+                </div>
+                <table class="alerts-table" id="alerts-table" style="display:none;">
+                    <thead>
+                        <tr>
+                            <th style="width:3%">#</th>
+                            <th style="width:8%">Risk</th>
+                            <th style="width:28%">Process / Evidence</th>
+                            <th style="width:16%">Stealth Method</th>
+                            <th style="width:12%">Signature</th>
+                            <th style="width:18%">Style Flags</th>
+                            <th style="width:15%">Detected</th>
+                        </tr>
+                    </thead>
+                    <tbody id="alerts-body">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        TrustLayer v3.1 · The Integrity Layer for Remote Hiring ·
+        <a href="/precheck">Pre-Check</a> ·
+        <a href="/api/report">PDF Report</a> ·
+        <a href="/api/alerts">API</a>
+    </div>
+
+    <script>
+        let previousAlertCount = 0;
+        let sessionStartTime = Date.now();
+        let lastHeartbeatTime = null;
+        let soundEnabled = true;
+
+        // ─── Audio context for alert sound ───
+        let audioCtx = null;
+        function playAlertSound() {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(440, audioCtx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                osc.start(audioCtx.currentTime);
+                osc.stop(audioCtx.currentTime + 0.3);
+            } catch(e) {}
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('sound-toggle');
+            btn.textContent = soundEnabled ? '🔔' : '🔕';
+            btn.className = soundEnabled ? 'sound-toggle active' : 'sound-toggle';
+        }
+
+        // ─── Timer + heartbeat staleness ───
+        setInterval(() => {
+            const elapsed = Math.floor((Date.now() - sessionStartTime) / 1000);
+            const mins = Math.floor(elapsed / 60).toString().padStart(2, '0');
+            const secs = (elapsed % 60).toString().padStart(2, '0');
+            document.getElementById('metric-duration').textContent = `${mins}:${secs}`;
+
+            // Heartbeat staleness check
+            const hbEl = document.getElementById('metric-heartbeat');
+            const dotEl = document.getElementById('live-dot');
+            const statusTextEl = document.getElementById('agent-status-text');
+            if (lastHeartbeatTime) {
+                const staleMs = Date.now() - lastHeartbeatTime;
+                if (staleMs > 6000) {
+                    hbEl.textContent = 'OFFLINE';
+                    hbEl.className = 'metric-value red';
+                    dotEl.className = 'status-dot offline';
+                    statusTextEl.textContent = 'Agent Offline';
+                    statusTextEl.style.color = 'var(--accent-red)';
+                }
+            }
+        }, 1000);
+
+        // ─── Poll ───
+        async function fetchAlerts() {
+            try {
+                const response = await fetch('/api/alerts');
+                const data = await response.json();
+                updateDashboard(data);
+            } catch (e) {}
+        }
+
+        function getRiskBadgeClass(level) {
+            switch((level || '').toLowerCase()) {
+                case 'critical': return 'severity-critical';
+                default: return 'severity-critical';
+            }
+        }
+
+        function relativeTime(ts) {
+            try {
+                const d = new Date(ts);
+                const now = new Date();
+                const diff = Math.floor((now - d) / 1000);
+                if (diff < 5) return 'just now';
+                if (diff < 60) return `${diff}s ago`;
+                if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+                return d.toLocaleTimeString();
+            } catch(e) { return ts || ''; }
+        }
+
+        function updateDashboard(data) {
+            const banner = document.getElementById('status-banner');
+            const statusIcon = document.getElementById('status-icon');
+            const statusTitle = document.getElementById('status-title');
+            const statusSubtitle = document.getElementById('status-subtitle');
+            const metricStatus = document.getElementById('metric-status');
+            const metricThreats = document.getElementById('metric-threats');
+            const metricRiskScore = document.getElementById('metric-risk-score');
+            const alertBadge = document.getElementById('alert-badge');
+            const emptyState = document.getElementById('empty-state');
+            const alertsTable = document.getElementById('alerts-table');
+            const alertsBody = document.getElementById('alerts-body');
+
+            const status = data.status || 'clean';
+            const maxScore = data.max_risk_score || 0;
+
+            if (status === 'critical' || status === 'high') {
+                banner.className = 'status-banner critical';
+                statusIcon.textContent = '🚨';
+                statusTitle.textContent = `CRITICAL — Integrity Violation Detected`;
+                statusSubtitle.textContent = `${data.alert_count} hidden AI overlay(s) found · Risk Score: ${maxScore}`;
+                metricStatus.textContent = status.toUpperCase();
+                metricStatus.className = 'metric-value red';
+            } else if (status === 'medium') {
+                banner.className = 'status-banner critical';
+                statusIcon.textContent = '⚠️';
+                statusTitle.textContent = 'MEDIUM RISK — Suspicious Activity';
+                statusSubtitle.textContent = `${data.alert_count} event(s) · Risk Score: ${maxScore}`;
+                metricStatus.textContent = 'MEDIUM';
+                metricStatus.className = 'metric-value yellow';
+            } else {
+                banner.className = 'status-banner clean';
+                statusIcon.textContent = '🛡️';
+                statusTitle.textContent = 'Session Clean';
+                statusSubtitle.textContent = 'No integrity violations detected';
+                metricStatus.textContent = 'CLEAN';
+                metricStatus.className = 'metric-value green';
+            }
+
+            metricThreats.textContent = data.alert_count;
+            metricRiskScore.textContent = maxScore;
+            if (maxScore >= 90) metricRiskScore.className = 'metric-value red';
+            else if (maxScore >= 61) metricRiskScore.className = 'metric-value yellow';
+            else metricRiskScore.className = 'metric-value purple';
+
+            // Heartbeat
+            const hb = data.heartbeat;
+            if (hb && hb.alive && hb.timestamp) {
+                lastHeartbeatTime = Date.now();
+                document.getElementById('metric-heartbeat').textContent = 'ALIVE';
+                document.getElementById('metric-heartbeat').className = 'metric-value green';
+                document.getElementById('live-dot').className = 'status-dot alive';
+                document.getElementById('agent-status-text').textContent = 'Agent Active';
+                document.getElementById('agent-status-text').style.color = 'var(--accent-green)';
+            }
+
+            if (data.alert_count > 0) {
+                alertBadge.style.display = 'inline';
+                alertBadge.textContent = data.alert_count;
+                emptyState.style.display = 'none';
+                alertsTable.style.display = 'table';
+
+                if (data.alert_count > previousAlertCount) {
+                    playAlertSound();
+                    alertsBody.innerHTML = '';
+                    data.alerts.forEach((alert, i) => {
+                        const isNew = i >= previousAlertCount;
+                        const row = document.createElement('tr');
+                        row.className = isNew ? 'alert-row-new' : '';
+                        const riskLevel = alert.risk_level || 'Critical';
+                        const riskScore = alert.risk_score || '?';
+                        const processName = alert.process_name || alert.title || 'Unknown';
+                        const stealth = alert.display_affinity || 'Unknown';
+                        const flags = (alert.window_style_flags || []).join(',\n') || 'None';
+                        const hash = alert.sha256 || alert.file_hash || '';
+                        const time = alert.timestamp || '';
+
+                        // Signature
+                        const sig = alert.signature || {};
+                        const sigSigner = sig.signer || 'Unknown';
+                        const sigSigned = sig.signed || false;
+                        let sigHtml;
+                        if (sigSigned) {
+                            sigHtml = `<span class="sig-signed">Signed</span><span class="sig-signer">${escapeHtml(sigSigner)}</span>`;
+                        } else {
+                            sigHtml = `<span class="sig-unsigned">UNSIGNED</span><span class="sig-signer">${escapeHtml(sigSigner)}</span>`;
+                        }
+
+                        row.innerHTML = `
+                            <td style="color:var(--text-muted);font-weight:600;">${alert.id}</td>
+                            <td><span class="severity-badge severity-critical">${riskLevel}<br>(${riskScore})</span></td>
+                            <td>
+                                <span class="process-name">${escapeHtml(processName)}</span>
+                                <span class="exe-path">${escapeHtml(alert.exe_path || '')}</span>
+                                ${hash ? `<span class="hash-text">SHA-256: ${escapeHtml(hash)}</span>` : ''}
+                            </td>
+                            <td><span class="stealth-tag">${escapeHtml(stealth)}</span></td>
+                            <td>${sigHtml}</td>
+                            <td><span class="flag-list">${escapeHtml(flags)}</span></td>
+                            <td style="color:var(--text-secondary);font-size:0.75rem;">
+                                ${relativeTime(time)}<br>
+                                <span style="color:var(--text-muted);font-size:0.62rem;">${escapeHtml(time).split('T')[1]?.split('.')[0] || ''}</span>
+                            </td>
+                        `;
+                        alertsBody.appendChild(row);
+                    });
+                    previousAlertCount = data.alert_count;
+                }
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function downloadReport() {
+            const btn = document.querySelector('.btn-download');
+            btn.textContent = '⏳ Generating...';
+            btn.disabled = true;
+            fetch('/api/report')
+                .then(r => { if (!r.ok) throw new Error(); return r.blob(); })
+                .then(blob => {
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `TrustLayer_Report_${new Date().toISOString().slice(0,10)}.pdf`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    btn.textContent = '✓ Downloaded';
+                    setTimeout(() => { btn.textContent = '↓ PDF Report'; btn.disabled = false; }, 2000);
+                })
+                .catch(() => {
+                    btn.textContent = '✗ Error';
+                    setTimeout(() => { btn.textContent = '↓ PDF Report'; btn.disabled = false; }, 2000);
+                });
+        }
+
+        function downloadJSON() {
+            fetch('/api/alerts')
+                .then(r => r.json())
+                .then(data => {
+                    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `TrustLayer_Evidence_${new Date().toISOString().slice(0,10)}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                });
+        }
+
+        // Poll every second
+        setInterval(fetchAlerts, 1000);
+        fetchAlerts();
+    </script>
+</body>
+</html>

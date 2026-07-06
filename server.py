@@ -1,0 +1,200 @@
+"""
+TrustLayer Dashboard Server v3.0
+=================================
+HTTP server that serves the recruiter dashboard, pre-check page,
+and receives enriched scanner alerts with evidence logging.
+"""
+
+import http.server
+import json
+import threading
+from datetime import datetime
+
+# Safe imports - don't crash server if modules have issues
+try:
+    from precheck import run_full_precheck
+    PRECHECK_AVAILABLE = True
+except Exception as e:
+    print(f"[SERVER] Warning: precheck module failed to import: {e}")
+    PRECHECK_AVAILABLE = False
+
+try:
+    from report import generate_report
+    REPORT_AVAILABLE = True
+except Exception as e:
+    print(f"[SERVER] Warning: report module failed to import: {e}")
+    REPORT_AVAILABLE = False
+
+# --- Shared State ---
+alerts = []
+session_start = datetime.now().isoformat()
+last_heartbeat = {"timestamp": None, "alive": False}
+lock = threading.Lock()
+
+
+class TrustLayerHandler(http.server.SimpleHTTPRequestHandler):
+    """Serves the dashboard, precheck page, and handles scanner alert API."""
+
+    def do_GET(self):
+        try:
+            if self.path == '/':
+                self.path = '/dashboard.html'
+                return super().do_GET()
+            elif self.path == '/precheck':
+                self.path = '/precheck.html'
+                return super().do_GET()
+            elif self.path == '/api/alerts':
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.end_headers()
+                with lock:
+                    max_score = max((a.get("risk_score", 0) for a in alerts), default=0)
+                    if max_score >= 90:
+                        status = "critical"
+                    elif max_score >= 61:
+                        status = "high"
+                    elif max_score >= 31:
+                        status = "medium"
+                    elif len(alerts) > 0:
+                        status = "low"
+                    else:
+                        status = "clean"
+
+                    payload = {
+                        "session_start": session_start,
+                        "alert_count": len(alerts),
+                        "status": status,
+                        "max_risk_score": max_score,
+                        "alerts": alerts,
+                        "heartbeat": dict(last_heartbeat),
+                    }
+                self.wfile.write(json.dumps(payload).encode())
+                return
+            elif self.path == '/api/precheck':
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.end_headers()
+
+                if PRECHECK_AVAILABLE:
+                    print("[SERVER] Running pre-interview environment check...")
+                    result = run_full_precheck(scanner_alerts=list(alerts))
+                    passed = result['pass_count']
+                    total = result['total_checks']
+                    status = result['overall_label']
+                    print(f"[SERVER] Pre-check complete: {status} ({passed}/{total} passed)")
+                else:
+                    result = {"error": "Precheck module not available"}
+
+                self.wfile.write(json.dumps(result).encode())
+                return
+            elif self.path == '/api/report':
+                if REPORT_AVAILABLE:
+                    with lock:
+                        report_alerts = list(alerts)
+                    # Debug: show alert keys
+                    if report_alerts:
+                        print(f"[SERVER] Alert keys: {list(report_alerts[0].keys())}")
+                    pdf_bytes = generate_report(report_alerts, session_start)
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/pdf')
+                    self.send_header('Content-Disposition',
+                        f'attachment; filename="TrustLayer_Report_{datetime.now().strftime("%Y%m%d_%H%M")}.pdf"')
+                    self.end_headers()
+                    self.wfile.write(pdf_bytes)
+                    print(f"[SERVER] PDF report generated ({len(report_alerts)} alerts)")
+                else:
+                    self.send_response(500)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"error": "Report module not available"}).encode())
+                return
+            else:
+                return super().do_GET()
+        except (ConnectionAbortedError, BrokenPipeError):
+            pass
+
+    def do_POST(self):
+        if self.path == '/api/alert':
+            content_length = int(self.headers.get('Content-Length', 0))
+            body = self.rfile.read(content_length)
+            try:
+                data = json.loads(body.decode())
+                if 'timestamp' not in data:
+                    data['timestamp'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                data['id'] = len(alerts) + 1
+                with lock:
+                    alerts.append(data)
+
+                process = data.get('process_name', data.get('title', 'Unknown'))
+                safe_process = process.encode('ascii', errors='replace').decode('ascii') if process else 'Unknown'
+                risk = data.get('risk_level', 'Unknown')
+                score = data.get('risk_score', '?')
+                print(f"[SERVER] [!] Alert #{data['id']}: {safe_process} -- Risk: {risk} (Score: {score})")
+
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps({"status": "ok"}).encode())
+            except ConnectionAbortedError:
+                pass  # Scanner moved on, alert already saved
+            except BrokenPipeError:
+                pass  # Scanner moved on, alert already saved
+            except Exception as e:
+                print(f"[SERVER] [X] Error processing alert: {e}")
+                try:
+                    self.send_response(400)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"error": str(e)}).encode())
+                except Exception:
+                    pass
+            return
+
+        elif self.path == '/api/heartbeat':
+            content_length = int(self.headers.get('Content-Length', 0))
+            body = self.rfile.read(content_length)
+            try:
+                data = json.loads(body.decode())
+                with lock:
+                    last_heartbeat['timestamp'] = data.get('timestamp', datetime.now().isoformat())
+                    last_heartbeat['alive'] = True
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps({"status": "ok"}).encode())
+            except (ConnectionAbortedError, BrokenPipeError):
+                pass
+            except Exception:
+                pass
+            return
+
+        self.send_response(404)
+        self.end_headers()
+
+    def log_message(self, format, *args):
+        if '/api/alert' in str(args) and 'POST' in str(args):
+            super().log_message(format, *args)
+
+
+def run_server(port=8080):
+    server = http.server.HTTPServer(('0.0.0.0', port), TrustLayerHandler)
+    print(f"\n{'='*55}")
+    print(f"   TrustLayer Dashboard Server v3.1")
+    print(f"{'='*55}")
+    print(f"\n   Dashboard:   http://localhost:{port}")
+    print(f"   Pre-Check:   http://localhost:{port}/precheck")
+    print(f"   PDF Report:  http://localhost:{port}/api/report")
+    print(f"   API Alerts:  http://localhost:{port}/api/alerts")
+    print(f"   Session:     {session_start}")
+    print(f"\n   Waiting for scanner alerts...\n")
+    server.serve_forever()
+
+if __name__ == '__main__':
+    import os, sys
+    server_dir = os.path.dirname(os.path.abspath(__file__))
+    os.chdir(server_dir)
+    sys.path.insert(0, server_dir)
+    print(f"[SERVER] Serving files from: {server_dir}")
+    run_server()
