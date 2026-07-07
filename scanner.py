@@ -670,8 +670,10 @@ def start_process_watcher():
     """Thread entry: Monitor for new process creation via snapshot diffing.
     
     Takes a process snapshot every 500ms and compares against the previous.
-    New PIDs are checked against KNOWN_CHEAT_PROCESSES and their windows
-    are scanned for WDA stealth flags.
+    New PIDs are checked against KNOWN_CHEAT_PROCESSES by:
+      1. Process name (e.g., uihost.exe -> "uihost")
+      2. Full exe path (e.g., parakeetai-desktop -> "parakeetai")
+    This catches tools that disguise their process name.
     """
     WATCH_INTERVAL = 0.5  # seconds between snapshots
 
@@ -690,9 +692,27 @@ def start_process_watcher():
 
             for pid in new_pids:
                 proc_name = current.get(pid, '')
-                # Check against known cheat tool database
-                name_base = proc_name.replace('.exe', '').strip()
+                name_base = proc_name.replace('.exe', '').strip().lower()
+
+                # Check 1: Process name against cheat DB
                 is_suspicious = any(cheat in name_base for cheat in KNOWN_CHEAT_PROCESSES)
+
+                # Check 2: Full exe path against cheat DB (catches disguised names)
+                if not is_suspicious:
+                    try:
+                        hProc = kernel32.OpenProcess(
+                            PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, pid
+                        )
+                        if hProc:
+                            buf = ctypes.create_unicode_buffer(260)
+                            if psapi.GetModuleFileNameExW(hProc, 0, buf, 260):
+                                path_lower = buf.value.lower()
+                                is_suspicious = any(
+                                    cheat in path_lower for cheat in KNOWN_CHEAT_PROCESSES
+                                )
+                            kernel32.CloseHandle(hProc)
+                    except Exception:
+                        pass
 
                 if is_suspicious:
                     print(f"  [Layer 2] Suspicious process launched: {proc_name} (PID: {pid})")
