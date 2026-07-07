@@ -104,6 +104,7 @@ WinEventProcType = ctypes.WINFUNCTYPE(
 alerted_hwnds = set()
 alerted_pids = set()
 alerted_exes = set()
+_alert_lock = threading.Lock()  # Prevents race condition between detection threads
 
 # Pending re-check queue: windows recently created that need WDA re-checking
 # Key: hwnd, Value: (first_seen_time, detection_method)
@@ -458,16 +459,18 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
         # Collect process info early for dedup
         pid, exe_path = get_process_info(hwnd)
         file_hash = get_file_hash(exe_path)
-
-        # Deduplicate by (SHA-256 hash, PID) — catches re-launches
-        # Same binary + same process = skip (prevents spam)
-        # Same binary + NEW process = detect again (overlay was closed & reopened)
-        dedup_key = (file_hash, pid) if file_hash else None
-        if dedup_key and dedup_key in alerted_exes:
+        # Thread-safe dedup: only the FIRST thread to detect gets to alert
+        with _alert_lock:
+            dedup_key = (file_hash, pid) if file_hash else None
+            if dedup_key and dedup_key in alerted_exes:
+                alerted_hwnds.add(hwnd)
+                return True
+            if hwnd in alerted_hwnds:
+                return True
+            # Claim this detection NOW (before slow operations)
             alerted_hwnds.add(hwnd)
-            return True
-        if hwnd in alerted_hwnds:
-            return True
+            if file_hash:
+                alerted_exes.add((file_hash, pid))
 
         # -- New detection: collect all evidence --
         style_flags, raw_style = get_window_style_flags(hwnd)
@@ -527,11 +530,6 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
 
         # -- Send to dashboard --
         send_alert(evidence)
-
-        # -- Mark as alerted (all dedup keys) --
-        alerted_hwnds.add(hwnd)
-        if file_hash:
-            alerted_exes.add((file_hash, pid))  # (hash, pid) tuple
 
     return True
 
