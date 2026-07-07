@@ -105,6 +105,11 @@ alerted_hwnds = set()
 alerted_pids = set()
 alerted_exes = set()
 
+# Pending re-check queue: windows recently created that need WDA re-checking
+# Key: hwnd, Value: (first_seen_time, detection_method)
+_pending_windows = {}
+_pending_lock = threading.Lock()
+
 # ─── Process Snapshot Constants (P1.3: Process Watcher) ───
 TH32CS_SNAPPROCESS = 0x00000002
 INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
@@ -557,7 +562,7 @@ def _event_callback(hWinEventHook, event, hwnd, idObject, idChild, dwEventThread
     
     This runs inside our process (WINEVENT_OUTOFCONTEXT) on the
     thread that installed the hook. Fires within milliseconds of
-    the window event — dramatically faster than polling.
+    the window event -- dramatically faster than polling.
     """
     # Only care about actual windows, not child objects (menus, carets, etc.)
     if idObject != OBJID_WINDOW:
@@ -565,11 +570,19 @@ def _event_callback(hWinEventHook, event, hwnd, idObject, idChild, dwEventThread
     if not hwnd:
         return
 
-    # Check this window for WDA stealth flags
+    # Check immediately (may catch WDA if already set)
     try:
         check_window(hwnd, detection_method="EVENT_HOOK")
     except Exception:
         pass  # Never crash inside OS callback
+
+    # Schedule deferred re-checks (WDA is often set AFTER window creation)
+    try:
+        with _pending_lock:
+            if hwnd not in _pending_windows and hwnd not in alerted_hwnds:
+                _pending_windows[hwnd] = (time.time(), "EVENT_HOOK")
+    except Exception:
+        pass
 
 
 # Must keep a reference to prevent garbage collection
@@ -664,6 +677,12 @@ def _enumerate_process_windows(target_pid):
             check_window(hwnd, detection_method="PROCESS_WATCH")
         except Exception:
             pass
+    
+    # Also schedule deferred re-checks for these windows
+    with _pending_lock:
+        for hwnd in found:
+            if hwnd not in _pending_windows and hwnd not in alerted_hwnds:
+                _pending_windows[hwnd] = (time.time(), "PROCESS_WATCH")
 
 
 def start_process_watcher():
@@ -749,6 +768,36 @@ def scan_windows():
 # ═══════════════════════════════════════════
 
 POLL_INTERVAL = 5  # seconds (backup — event hooks are primary in v2.0)
+RECHECK_INTERVAL = 0.5  # seconds between pending window re-checks
+RECHECK_MAX_AGE = 5.0   # stop re-checking a window after 5 seconds
+
+def recheck_loop():
+    """Thread: Re-check recently created windows for delayed WDA flags.
+    
+    Overlay apps typically set SetWindowDisplayAffinity AFTER creating the
+    window. This loop catches the WDA flag when it's eventually set,
+    crediting the original detection layer (EVENT_HOOK or PROCESS_WATCH).
+    """
+    while True:
+        try:
+            time.sleep(RECHECK_INTERVAL)
+            now = time.time()
+            with _pending_lock:
+                expired = []
+                for hwnd, (first_seen, method) in list(_pending_windows.items()):
+                    age = now - first_seen
+                    if age > RECHECK_MAX_AGE or hwnd in alerted_hwnds:
+                        expired.append(hwnd)
+                        continue
+                    try:
+                        check_window(hwnd, detection_method=method)
+                    except Exception:
+                        pass
+                for hwnd in expired:
+                    _pending_windows.pop(hwnd, None)
+        except Exception:
+            time.sleep(1)
+
 
 def polling_loop():
     """Thread: Polling fallback — EnumWindows scan every N seconds."""
@@ -802,6 +851,10 @@ def run_scanner():
     # Start process creation watcher (Layer 2)
     proc_thread = threading.Thread(target=start_process_watcher, daemon=True, name="process_watcher")
     proc_thread.start()
+
+    # Start deferred re-check loop (catches WDA flags set AFTER window creation)
+    recheck_thread = threading.Thread(target=recheck_loop, daemon=True, name="recheck")
+    recheck_thread.start()
 
     print(f"\n  Scanning for hidden AI overlays...\n")
 
