@@ -108,39 +108,55 @@ def _create_bmp_bytes(width, height, pixel_data):
     return bmp_header + info_header + bytes(pixel_data)
 
 
-def capture_window_printwindow(hwnd):
-    """Capture window content using PrintWindow (BYPASSES WDA).
-    
-    This captures what the candidate actually sees on screen,
-    even if the window has WDA_EXCLUDEFROMCAPTURE set.
-    
-    Args:
-        hwnd: Window handle to capture.
-    
-    Returns:
-        tuple: (bmp_bytes, width, height) or (None, 0, 0) on failure.
-    """
-    x, y, width, height = _get_window_rect(hwnd)
-    if width <= 0 or height <= 0:
-        return None, 0, 0
+def _is_mostly_black(pixel_buf, total_pixels):
+    """Check if a pixel buffer is mostly black (>95% black pixels)."""
+    if total_pixels == 0:
+        return True
+    black_count = 0
+    # Sample every 50th pixel for speed
+    step = max(1, total_pixels // 200)
+    sampled = 0
+    for i in range(0, len(pixel_buf) - 2, 3 * step):
+        sampled += 1
+        if abs(pixel_buf[i]) < 10 and abs(pixel_buf[i+1]) < 10 and abs(pixel_buf[i+2]) < 10:
+            black_count += 1
+    if sampled == 0:
+        return True
+    return (black_count / sampled) > 0.95
 
-    # Create device contexts and bitmap
+
+def _capture_with_method(hwnd, width, height, method_name):
+    """Try a single capture method and return (bmp_bytes, pixel_buf, success).
+    
+    Methods:
+        'printwindow_full' - PrintWindow with PW_RENDERFULLCONTENT (flag 2)
+        'window_dc'        - BitBlt from window's own device context
+        'printwindow_basic'- PrintWindow with flag 0 (basic)
+    """
     hdc_screen = user32.GetDC(0)
     hdc_mem = gdi32.CreateCompatibleDC(hdc_screen)
     hbmp = gdi32.CreateCompatibleBitmap(hdc_screen, width, height)
     old_bmp = gdi32.SelectObject(hdc_mem, hbmp)
 
-    # PrintWindow captures the window's actual rendered content
-    # PW_RENDERFULLCONTENT bypasses WDA and captures everything
-    result = user32.PrintWindow(hwnd, hdc_mem, PW_RENDERFULLCONTENT)
+    success = False
+
+    if method_name == 'printwindow_full':
+        success = bool(user32.PrintWindow(hwnd, hdc_mem, PW_RENDERFULLCONTENT))
+    elif method_name == 'window_dc':
+        hdc_window = user32.GetWindowDC(hwnd)
+        if hdc_window:
+            success = bool(gdi32.BitBlt(hdc_mem, 0, 0, width, height, hdc_window, 0, 0, SRCCOPY))
+            user32.ReleaseDC(hwnd, hdc_window)
+    elif method_name == 'printwindow_basic':
+        success = bool(user32.PrintWindow(hwnd, hdc_mem, 0))
 
     bmp_bytes = None
-    if result:
-        # Extract pixel data using GetDIBits
+    pixel_buf = None
+    if success:
         bmi = BITMAPINFO()
         bmi.bmiHeader.biSize = ctypes.sizeof(BITMAPINFOHEADER)
         bmi.bmiHeader.biWidth = width
-        bmi.bmiHeader.biHeight = height  # positive = bottom-up
+        bmi.bmiHeader.biHeight = height
         bmi.bmiHeader.biPlanes = 1
         bmi.bmiHeader.biBitCount = 24
         bmi.bmiHeader.biCompression = BI_RGB
@@ -156,13 +172,64 @@ def capture_window_printwindow(hwnd):
 
         bmp_bytes = _create_bmp_bytes(width, height, pixel_buf)
 
-    # Cleanup GDI resources
+    # Cleanup
     gdi32.SelectObject(hdc_mem, old_bmp)
     gdi32.DeleteObject(hbmp)
     gdi32.DeleteDC(hdc_mem)
     user32.ReleaseDC(0, hdc_screen)
 
-    return bmp_bytes, width, height
+    return bmp_bytes, pixel_buf, success
+
+
+def capture_window_content(hwnd):
+    """Capture window content using multiple methods (BYPASSES WDA).
+    
+    Tries 3 techniques in order, picks the first that returns non-black content:
+      1. PrintWindow + PW_RENDERFULLCONTENT (DWM composition capture)
+      2. BitBlt from window DC (reads pixels from window's own surface)
+      3. PrintWindow basic (sends WM_PRINT message)
+    
+    Args:
+        hwnd: Window handle to capture.
+    
+    Returns:
+        tuple: (bmp_bytes, width, height, method_used) or (None, 0, 0, None).
+    """
+    x, y, width, height = _get_window_rect(hwnd)
+    if width <= 0 or height <= 0:
+        return None, 0, 0, None
+
+    total_pixels = width * height
+    methods = [
+        ('printwindow_full', 'PrintWindow+FULL'),
+        ('window_dc', 'WindowDC+BitBlt'),
+        ('printwindow_basic', 'PrintWindow+BASIC'),
+    ]
+
+    best_bmp = None
+    best_method = None
+
+    for method_key, method_label in methods:
+        try:
+            bmp_bytes, pixel_buf, ok = _capture_with_method(hwnd, width, height, method_key)
+            if ok and bmp_bytes and pixel_buf:
+                if not _is_mostly_black(pixel_buf, total_pixels):
+                    # Found non-black content — this is the overlay!
+                    print(f"  [Capture] Method '{method_label}' captured overlay content")
+                    return bmp_bytes, width, height, method_label
+                elif best_bmp is None:
+                    # Keep first result as fallback even if black
+                    best_bmp = bmp_bytes
+                    best_method = method_label
+        except Exception:
+            continue
+
+    # All methods returned black — return best available
+    if best_bmp:
+        print(f"  [Capture] All methods returned black (overlay blocks capture)")
+        return best_bmp, width, height, best_method
+
+    return None, 0, 0, None
 
 
 def capture_screen_region(hwnd):
@@ -300,11 +367,12 @@ def capture_evidence(hwnd, evidence_dir, session_id=""):
         "screenshot_capture": None,
         "diff_percent": 0.0,
         "capture_success": False,
+        "capture_method": None,
     }
 
     try:
-        # Capture 1: What candidate actually sees (bypasses WDA)
-        real_bmp, w1, h1 = capture_window_printwindow(hwnd)
+        # Capture 1: What candidate actually sees (tries multiple methods)
+        real_bmp, w1, h1, method_used = capture_window_content(hwnd)
 
         # Capture 2: What screen share would show (respects WDA)
         capture_bmp, w2, h2 = capture_screen_region(hwnd)
@@ -335,10 +403,12 @@ def capture_evidence(hwnd, evidence_dir, session_id=""):
         result["screenshot_capture"] = capture_filename
         result["diff_percent"] = comparison["diff_percent"]
         result["capture_success"] = True
+        result["capture_method"] = method_used
 
         size_kb = len(real_bmp) // 1024
         print(f"  [Capture] Saved evidence: {real_filename} ({w1}x{h1}, {size_kb}KB)")
         print(f"  [Capture] Screen view:    {capture_filename}")
+        print(f"  [Capture] Method:         {method_used}")
         print(f"  [Capture] Diff:           {comparison['diff_percent']}% pixels differ")
 
     except Exception as e:
