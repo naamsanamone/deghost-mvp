@@ -27,6 +27,7 @@ import subprocess
 import urllib.request
 import threading
 from datetime import datetime
+from capture import capture_evidence
 
 user32 = ctypes.windll.user32
 kernel32 = ctypes.windll.kernel32
@@ -501,6 +502,17 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
             "risk_level": risk_level,
         }
 
+        # -- Capture visual evidence (P3: Screen Capture Comparison) --
+        try:
+            capture_result = capture_evidence(hwnd, LOG_DIR, SESSION_ID)
+            evidence["screenshot_real"] = capture_result.get("screenshot_real")
+            evidence["screenshot_capture"] = capture_result.get("screenshot_capture")
+            evidence["diff_percent"] = capture_result.get("diff_percent", 0.0)
+            evidence["capture_success"] = capture_result.get("capture_success", False)
+        except Exception as e:
+            print(f"  [Capture] Error: {e}")
+            evidence["capture_success"] = False
+
         # -- Save evidence to disk --
         save_evidence(evidence)
         session_events.append(evidence)
@@ -526,6 +538,9 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
         print(f"  Trusted:      {sig_trusted}")
         print(f"  Risk Score:   {risk_score} ({risk_level})")
         print(f"  Detected By:  {detection_method}")
+        if evidence.get("capture_success"):
+            print(f"  Screenshot:   {evidence['screenshot_real']}")
+            print(f"  Diff:         {evidence['diff_percent']}% hidden from capture")
         print(f"{'='*55}\n")
 
         # -- Send to dashboard --
