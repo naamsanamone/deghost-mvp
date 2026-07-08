@@ -57,6 +57,40 @@ def restart_scanner(exe_path=None, stealth=False):
     Returns:
         subprocess.Popen or None
     """
+    # Send death alert to dashboard FIRST
+    try:
+        import json
+        alert = {
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "session_id": "WATCHDOG",
+            "alert_type": "SCANNER_KILLED",
+            "detection_method": "WATCHDOG",
+            "window_title": "SCANNER TERMINATED (killed via Task Manager)",
+            "process_name": "TrustLayer",
+            "exe_path": "self",
+            "pid": 0,
+            "sha256": "",
+            "hwnd": 0,
+            "display_affinity": "N/A",
+            "display_affinity_hex": "0x0",
+            "window_style_flags": [],
+            "window_style_raw": "0x0",
+            "signature": {"signed": True, "signer": "TrustLayer", "status": "Self", "is_trusted": True},
+            "risk_score": 100,
+            "risk_level": "Critical",
+        }
+        import urllib.request
+        payload = json.dumps(alert).encode("utf-8")
+        req = urllib.request.Request(
+            "http://localhost:8080/api/alert",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+        )
+        urllib.request.urlopen(req, timeout=2)
+        print("[WATCHDOG] Death alert sent to dashboard!")
+    except Exception as e:
+        print(f"[WATCHDOG] Could not send death alert: {e}")
+
     if exe_path and os.path.exists(exe_path):
         cmd = [exe_path]
     else:
