@@ -333,6 +333,43 @@
             100% { opacity: 1; transform: translateX(0); background: transparent; }
         }
 
+        /* Screenshot comparison row */
+        .capture-row { display: none; }
+        .capture-row.expanded { display: table-row; }
+        .capture-row td { padding: 0 !important; border-bottom: 2px solid rgba(239,68,68,0.2) !important; }
+        .capture-container {
+            display: flex; gap: 16px; padding: 16px 24px;
+            background: rgba(15,23,42,0.6); border-radius: 0 0 8px 8px;
+        }
+        .capture-panel {
+            flex: 1; border-radius: 8px; overflow: hidden;
+            border: 1px solid rgba(30,45,74,0.6);
+        }
+        .capture-panel-header {
+            padding: 8px 12px; font-size: 0.7rem; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        .capture-panel.real .capture-panel-header {
+            background: rgba(239,68,68,0.15); color: #ef4444;
+        }
+        .capture-panel.screen .capture-panel-header {
+            background: rgba(34,197,94,0.15); color: #22c55e;
+        }
+        .capture-panel img {
+            width: 100%; height: auto; display: block;
+            background: #000;
+        }
+        .diff-badge {
+            display: inline-block; padding: 3px 8px; border-radius: 4px;
+            font-size: 0.65rem; font-weight: 700;
+            background: rgba(239,68,68,0.2); color: #ef4444;
+            border: 1px solid rgba(239,68,68,0.3);
+        }
+        .expand-hint {
+            cursor: pointer; user-select: none;
+        }
+        .expand-hint:hover { background: rgba(59, 130, 246, 0.06); }
+
         .severity-badge {
             display: inline-flex; align-items: center; gap: 3px;
             padding: 3px 8px; border-radius: 6px;
@@ -713,9 +750,48 @@
                             <td style="color:var(--text-secondary);font-size:0.75rem;">
                                 ${relativeTime(time)}<br>
                                 <span style="color:var(--text-muted);font-size:0.62rem;">${escapeHtml(time).split('T')[1]?.split('.')[0] || ''}</span>
+                                ${alert.capture_success ? `<br><span class="diff-badge">${alert.diff_percent}% hidden</span>` : ''}
                             </td>
                         `;
+
+                        // Make row clickable if screenshots exist
+                        if (alert.capture_success && alert.screenshot_real) {
+                            row.classList.add('expand-hint');
+                            row.title = 'Click to view screenshot evidence';
+                        }
+
                         alertsBody.appendChild(row);
+
+                        // Add expandable screenshot row
+                        if (alert.capture_success && alert.screenshot_real) {
+                            const captureRow = document.createElement('tr');
+                            captureRow.className = 'capture-row';
+                            captureRow.id = `capture-${alert.id}`;
+                            captureRow.innerHTML = `
+                                <td colspan="8">
+                                    <div class="capture-container">
+                                        <div class="capture-panel real">
+                                            <div class="capture-panel-header">
+                                                \uD83D\uDD34 What Candidate Sees (PrintWindow — bypasses WDA)
+                                            </div>
+                                            <img src="/evidence_logs/${alert.screenshot_real}" alt="Hidden overlay content" />
+                                        </div>
+                                        <div class="capture-panel screen">
+                                            <div class="capture-panel-header">
+                                                \uD83D\uDFE2 What Screen Share Shows (BitBlt — respects WDA)
+                                            </div>
+                                            <img src="/evidence_logs/${alert.screenshot_capture}" alt="Screen share view" />
+                                        </div>
+                                    </div>
+                                </td>
+                            `;
+                            alertsBody.appendChild(captureRow);
+
+                            // Toggle on click
+                            row.addEventListener('click', () => {
+                                captureRow.classList.toggle('expanded');
+                            });
+                        }
                     });
                     previousAlertCount = data.alert_count;
                 }

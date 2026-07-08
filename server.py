@@ -110,6 +110,20 @@ class TrustLayerHandler(http.server.SimpleHTTPRequestHandler):
                     self.end_headers()
                     self.wfile.write(json.dumps({"error": "Report module not available"}).encode())
                 return
+            elif self.path.startswith('/evidence_logs/'):
+                # Serve screenshot evidence files (BMP images)
+                filepath = os.path.join(os.path.dirname(__file__), self.path.lstrip('/'))
+                if os.path.isfile(filepath) and filepath.endswith('.bmp'):
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'image/bmp')
+                    self.send_header('Access-Control-Allow-Origin', '*')
+                    self.end_headers()
+                    with open(filepath, 'rb') as f:
+                        self.wfile.write(f.read())
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+                return
             else:
                 return super().do_GET()
         except (ConnectionAbortedError, BrokenPipeError):
