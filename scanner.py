@@ -446,6 +446,17 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
             'EVENT_HOOK'    - real-time event hook (P1.2)
             'PROCESS_WATCH' - process creation watcher (P1.3)
     """
+    # Fast dedup: skip if HWND already alerted
+    if hwnd in alerted_hwnds:
+        return True
+
+    # Fast dedup: skip if PID already alerted
+    pid_check = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid_check))
+    if pid_check.value in alerted_pids:
+        alerted_hwnds.add(hwnd)  # Remember this HWND too
+        return True
+
     affinity = wintypes.DWORD()
     success = user32.GetWindowDisplayAffinity(hwnd, ctypes.byref(affinity))
 
