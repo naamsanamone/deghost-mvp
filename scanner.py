@@ -104,7 +104,8 @@ WinEventProcType = ctypes.WINFUNCTYPE(
 # Track windows/processes/executables we've already alerted on to avoid duplicates
 alerted_hwnds = set()
 alerted_pids = set()
-alerted_exes = set()
+alerted_exes = set()        # file hashes
+alerted_exe_paths = set()   # exe file paths (catches child processes with different PIDs)
 _alert_lock = threading.Lock()  # Prevents race condition between detection threads
 
 # Pending re-check queue: windows recently created that need WDA re-checking
@@ -450,12 +451,19 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
     if hwnd in alerted_hwnds:
         return True
 
-    # Fast dedup: skip if PID already alerted
+    # Fast dedup: get PID and exe_path EARLY for dedup
     pid_check = wintypes.DWORD()
     user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid_check))
-    if pid_check.value in alerted_pids:
-        alerted_hwnds.add(hwnd)  # Remember this HWND too
-        return True
+    pid_early = pid_check.value
+
+    # Lock-based dedup: check PID and exe_path under lock
+    # This MUST happen before any expensive operations (WDA, hash, signature)
+    with _alert_lock:
+        if hwnd in alerted_hwnds:
+            return True
+        if pid_early in alerted_pids:
+            alerted_hwnds.add(hwnd)
+            return True
 
     affinity = wintypes.DWORD()
     success = user32.GetWindowDisplayAffinity(hwnd, ctypes.byref(affinity))
@@ -471,20 +479,27 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
         # Collect process info early for dedup
         pid, exe_path = get_process_info(hwnd)
         file_hash = get_file_hash(exe_path)
-        # Thread-safe dedup: only the FIRST thread to detect gets to alert
-        # Dedup by: HWND (same window), file hash (same exe), PID (same process)
+        # Thread-safe dedup: only the FIRST detection gets to alert
+        # Dedup by: HWND, PID, exe_path (catches child processes), file hash
         with _alert_lock:
             if hwnd in alerted_hwnds:
                 return True
             if pid in alerted_pids:
                 alerted_hwnds.add(hwnd)
                 return True
+            if exe_path and exe_path in alerted_exe_paths:
+                alerted_hwnds.add(hwnd)
+                alerted_pids.add(pid)
+                return True
             if file_hash and file_hash in alerted_exes:
                 alerted_hwnds.add(hwnd)
+                alerted_pids.add(pid)
                 return True
             # Claim this detection NOW (before slow operations)
             alerted_hwnds.add(hwnd)
             alerted_pids.add(pid)
+            if exe_path:
+                alerted_exe_paths.add(exe_path)
             if file_hash:
                 alerted_exes.add(file_hash)
 
