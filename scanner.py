@@ -26,8 +26,6 @@ import json
 import subprocess
 import urllib.request
 import threading
-import atexit
-import sys
 from datetime import datetime
 from capture import capture_evidence
 
@@ -834,178 +832,25 @@ def heartbeat_loop():
         time.sleep(2)
 
 
-# ═══════════════════════════════════════════
-#  Anti-Tamper Protection (P9)
-# ═══════════════════════════════════════════
-
-# Console window constants
-SW_HIDE = 0
-SW_SHOW = 5
-
-# SetConsoleCtrlHandler callback type
-HandlerRoutine = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.DWORD)
-
-# Keep reference to prevent garbage collection
-_ctrl_handler_ref = None
-_watchdog_proc = None
-
-
-def hide_console():
-    """Hide the console window (stealth mode).
-    
-    Candidate cannot see the scanner is running.
-    Console is still there — just invisible.
-    """
-    hwnd = kernel32.GetConsoleWindow()
-    if hwnd:
-        user32.ShowWindow(hwnd, SW_HIDE)
-        print("  [Stealth] Console window hidden")
-
-
-def show_console():
-    """Show the console window (for debugging)."""
-    hwnd = kernel32.GetConsoleWindow()
-    if hwnd:
-        user32.ShowWindow(hwnd, SW_SHOW)
-
-
-def send_death_alert():
-    """Send SCANNER_KILLED alert to dashboard.
-    
-    Called on exit — tells the recruiter the scanner was terminated.
-    Must be fast (process is dying).
-    """
-    try:
-        alert = {
-            "timestamp": datetime.now().isoformat(),
-            "session_id": SESSION_ID,
-            "alert_type": "SCANNER_KILLED",
-            "detection_method": "EXIT_HANDLER",
-            "window_title": "SCANNER TERMINATED",
-            "process_name": "TrustLayer",
-            "exe_path": "self",
-            "pid": os.getpid(),
-            "sha256": "",
-            "hwnd": 0,
-            "display_affinity": "N/A",
-            "display_affinity_hex": "0x0",
-            "window_style_flags": [],
-            "window_style_raw": "0x0",
-            "signature": {"signed": True, "signer": "TrustLayer", "status": "Self", "is_trusted": True},
-            "risk_score": 100,
-            "risk_level": "Critical",
-        }
-        payload = json.dumps(alert).encode("utf-8")
-        req = urllib.request.Request(
-            SERVER_URL,
-            data=payload,
-            headers={"Content-Type": "application/json"},
-        )
-        urllib.request.urlopen(req, timeout=2)
-        print("\n  [!] DEATH ALERT sent to dashboard")
-    except Exception:
-        pass  # Process is dying, can't do much
-
-
-def install_exit_handler():
-    """Install handlers that fire when scanner is killed.
-    
-    Catches:
-    - Ctrl+C (CTRL_C_EVENT)
-    - Console close (CTRL_CLOSE_EVENT)
-    - Logoff (CTRL_LOGOFF_EVENT)
-    - Shutdown (CTRL_SHUTDOWN_EVENT)
-    - Task Manager kill (atexit as backup)
-    """
-    global _ctrl_handler_ref
-
-    def ctrl_handler(ctrl_type):
-        """Windows console control handler callback."""
-        # 0=Ctrl+C, 2=Close, 5=Logoff, 6=Shutdown
-        if ctrl_type in (0, 2, 5, 6):
-            send_death_alert()
-            save_session_summary()
-            return False  # Let default handler run (exit)
-        return False
-
-    _ctrl_handler_ref = HandlerRoutine(ctrl_handler)
-    kernel32.SetConsoleCtrlHandler(_ctrl_handler_ref, True)
-
-    # atexit as backup (doesn't catch Task Manager kill, but catches normal exit)
-    atexit.register(send_death_alert)
-    atexit.register(save_session_summary)
-
-    print("  [P9] Exit handler installed (death alert on kill)")
-
-
-def spawn_watchdog():
-    """Spawn the watchdog process that monitors us.
-    
-    If we're killed, watchdog restarts us within 3 seconds.
-    """
-    global _watchdog_proc
-
-    watchdog_script = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "watchdog.py"
-    )
-
-    if not os.path.exists(watchdog_script):
-        print("  [P9] Watchdog script not found, skipping")
-        return
-
-    stealth = "--stealth" in sys.argv
-    cmd = [
-        sys.executable, watchdog_script,
-        str(os.getpid()),
-    ]
-    if stealth:
-        cmd.append("--stealth")
-
-    try:
-        CREATE_NEW_PROCESS_GROUP = 0x00000200
-        CREATE_NO_WINDOW = 0x08000000
-        _watchdog_proc = subprocess.Popen(
-            cmd,
-            creationflags=CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW,
-            cwd=os.path.dirname(os.path.abspath(__file__)),
-        )
-        print(f"  [P9] Watchdog spawned (PID: {_watchdog_proc.pid})")
-    except Exception as e:
-        print(f"  [P9] Failed to spawn watchdog: {e}")
-
 
 def run_scanner():
-    """Main entry point — starts all detection threads + anti-tamper.
+    """Main entry point — starts all detection threads.
     
     Detection layers:
       Layer 1: Event-driven window monitor (SetWinEventHook, <50ms)
       Layer 2: Process creation watcher (CreateToolhelp32Snapshot, 500ms)
       Layer 3: Polling fallback (EnumWindows, every 5s)
-    
-    Anti-tamper (P9):
-      - Stealth mode (--stealth flag hides console)
-      - Exit handler (sends SCANNER_KILLED alert on death)
-      - Watchdog process (auto-restarts if killed)
     """
     ensure_log_dir()
 
-    # Stealth mode: hide console if --stealth flag is passed
-    stealth = "--stealth" in sys.argv
-
     print("=" * 55)
-    print("      TrustLayer Scanner v5.0")
+    print("      TrustLayer Scanner v4.0")
     print("      Multi-Threaded Detection Engine")
     print("=" * 55)
     print(f"\n  Session:     {SESSION_ID}")
     print(f"  Evidence:    {LOG_DIR}")
     print(f"  Dashboard:   http://localhost:8080")
     print(f"  Started:     {datetime.now().isoformat()}")
-    print(f"  Stealth:     {'ON' if stealth else 'OFF'}")
-
-    # Install anti-tamper protection (P9)
-    install_exit_handler()
-    spawn_watchdog()
-
     print(f"  [Heartbeat] Sending every 2s")
     print(f"  [Layer 3] Polling fallback active (every {POLL_INTERVAL}s)")
 
@@ -1027,11 +872,6 @@ def run_scanner():
 
     print(f"\n  Scanning for hidden AI overlays...\n")
 
-    # Hide console LAST (so startup messages are visible briefly)
-    if stealth:
-        time.sleep(1)  # Let user see startup for 1 second
-        hide_console()
-
     # Polling runs on main thread (blocks) — safety net
     polling_loop()
 
@@ -1047,3 +887,4 @@ if __name__ == "__main__":
         print("\n[Scanner] Stopped by user.")
         save_session_summary()
         print(f"[Scanner] Total alerts this session: {len(session_events)}")
+

@@ -17,14 +17,12 @@ a = Analysis(
     datas=[
         (os.path.join(base_dir, 'dashboard.html'), '.'),
         (os.path.join(base_dir, 'precheck.html'), '.'),
-        (os.path.join(base_dir, 'watchdog.py'), '.'),
     ],
     hiddenimports=[
         'scanner',
         'server',
         'precheck',
         'report',
-        'capture',
         'fpdf',
         'fpdf.enums',
         'http.server',
