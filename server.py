@@ -30,6 +30,7 @@ alerts = []
 session_start = datetime.now().isoformat()
 last_heartbeat = {"timestamp": None, "alive": False}
 lock = threading.Lock()
+alerted_exes = set()  # Server-side dedup: one alert per unique exe_path
 
 
 class TrustLayerHandler(http.server.SimpleHTTPRequestHandler):
@@ -137,8 +138,20 @@ class TrustLayerHandler(http.server.SimpleHTTPRequestHandler):
                 data = json.loads(body.decode())
                 if 'timestamp' not in data:
                     data['timestamp'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                data['id'] = len(alerts) + 1
+
+                # Server-side dedup: one alert per exe_path
+                exe_path = data.get('exe_path', '')
                 with lock:
+                    if exe_path and exe_path in alerted_exes:
+                        # Duplicate — silently accept but don't store
+                        self.send_response(200)
+                        self.send_header('Content-Type', 'application/json')
+                        self.end_headers()
+                        self.wfile.write(json.dumps({"status": "duplicate"}).encode())
+                        return
+                    if exe_path:
+                        alerted_exes.add(exe_path)
+                    data['id'] = len(alerts) + 1
                     alerts.append(data)
 
                 process = data.get('process_name', data.get('title', 'Unknown'))
