@@ -147,23 +147,25 @@ class TrustLayerHandler(http.server.SimpleHTTPRequestHandler):
                 if 'timestamp' not in data:
                     data['timestamp'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
-                # Server-side dedup: one alert per exe_path within time window
+                # Server-side dedup: one alert per exe_path+pid within time window
                 exe_path = data.get('exe_path', '')
+                alert_pid = data.get('pid', 0)
                 now = time.time()
                 with lock:
                     if exe_path and exe_path in alerted_exes:
-                        last_seen = alerted_exes[exe_path]
-                        if now - last_seen < DEDUP_WINDOW:
-                            # Duplicate within window — silently drop
+                        last_seen, last_pid = alerted_exes[exe_path]
+                        # Same exe + same PID within window = duplicate
+                        # Same exe + different PID = overlay restarted → allow
+                        if alert_pid == last_pid and now - last_seen < DEDUP_WINDOW:
                             self._duplicate = True
                             self.send_response(200)
                             self.send_header('Content-Type', 'application/json')
                             self.end_headers()
                             self.wfile.write(json.dumps({"status": "duplicate"}).encode())
                             return
-                    # Store/update timestamp
+                    # Store/update
                     if exe_path:
-                        alerted_exes[exe_path] = now
+                        alerted_exes[exe_path] = (now, alert_pid)
                     data['id'] = len(alerts) + 1
                     alerts.append(data)
 

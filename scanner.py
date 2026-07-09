@@ -468,10 +468,10 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
         expired_pids = [p for p, t in alerted_pids.items() if now_early - t >= DEDUP_WINDOW]
         for p in expired_pids:
             del alerted_pids[p]
-        expired_paths = [p for p, t in alerted_exe_paths.items() if now_early - t >= DEDUP_WINDOW]
+        expired_paths = [p for p, (t, _) in alerted_exe_paths.items() if now_early - t >= DEDUP_WINDOW]
         for p in expired_paths:
             del alerted_exe_paths[p]
-        expired_hashes = [h for h, t in alerted_exes.items() if now_early - t >= DEDUP_WINDOW]
+        expired_hashes = [h for h, (t, _) in alerted_exes.items() if now_early - t >= DEDUP_WINDOW]
         for h in expired_hashes:
             del alerted_exes[h]
 
@@ -495,6 +495,7 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
         file_hash = get_file_hash(exe_path)
         now = time.time()
         # Thread-safe dedup: only the FIRST detection gets to alert
+        # Key insight: same exe + DIFFERENT PID = overlay restarted = allow new alert
         with _alert_lock:
             if hwnd in alerted_hwnds:
                 return True
@@ -502,12 +503,16 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
                 alerted_hwnds.add(hwnd)
                 return True
             if exe_path and exe_path in alerted_exe_paths:
-                if now - alerted_exe_paths[exe_path] < DEDUP_WINDOW:
+                prev_time, prev_pid = alerted_exe_paths[exe_path]
+                # Same PID within window = duplicate (same launch, different window)
+                # Different PID = restarted overlay → allow new alert
+                if pid == prev_pid and now - prev_time < DEDUP_WINDOW:
                     alerted_hwnds.add(hwnd)
                     alerted_pids[pid] = now
                     return True
             if file_hash and file_hash in alerted_exes:
-                if now - alerted_exes[file_hash] < DEDUP_WINDOW:
+                prev_time, prev_pid = alerted_exes[file_hash]
+                if pid == prev_pid and now - prev_time < DEDUP_WINDOW:
                     alerted_hwnds.add(hwnd)
                     alerted_pids[pid] = now
                     return True
@@ -515,9 +520,9 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
             alerted_hwnds.add(hwnd)
             alerted_pids[pid] = now
             if exe_path:
-                alerted_exe_paths[exe_path] = now
+                alerted_exe_paths[exe_path] = (now, pid)
             if file_hash:
-                alerted_exes[file_hash] = now
+                alerted_exes[file_hash] = (now, pid)
 
         # -- New detection: collect all evidence --
         style_flags, raw_style = get_window_style_flags(hwnd)
