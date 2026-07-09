@@ -461,17 +461,21 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
         pid, exe_path = get_process_info(hwnd)
         file_hash = get_file_hash(exe_path)
         # Thread-safe dedup: only the FIRST thread to detect gets to alert
+        # Dedup by: HWND (same window), file hash (same exe), PID (same process)
         with _alert_lock:
-            dedup_key = (file_hash, pid) if file_hash else None
-            if dedup_key and dedup_key in alerted_exes:
+            if hwnd in alerted_hwnds:
+                return True
+            if pid in alerted_pids:
                 alerted_hwnds.add(hwnd)
                 return True
-            if hwnd in alerted_hwnds:
+            if file_hash and file_hash in alerted_exes:
+                alerted_hwnds.add(hwnd)
                 return True
             # Claim this detection NOW (before slow operations)
             alerted_hwnds.add(hwnd)
+            alerted_pids.add(pid)
             if file_hash:
-                alerted_exes.add((file_hash, pid))
+                alerted_exes.add(file_hash)
 
         # -- New detection: collect all evidence --
         style_flags, raw_style = get_window_style_flags(hwnd)
