@@ -8,6 +8,7 @@ and receives enriched scanner alerts with evidence logging.
 import http.server
 import json
 import threading
+import time
 from datetime import datetime
 
 # Safe imports - don't crash server if modules have issues
@@ -30,7 +31,8 @@ alerts = []
 session_start = datetime.now().isoformat()
 last_heartbeat = {"timestamp": None, "alive": False}
 lock = threading.Lock()
-alerted_exes = set()  # Server-side dedup: one alert per unique exe_path
+alerted_exes = {}  # Server-side dedup: exe_path -> last_seen_time
+DEDUP_WINDOW = 30  # seconds — allow re-detection after this window
 
 
 class TrustLayerHandler(http.server.SimpleHTTPRequestHandler):
@@ -145,19 +147,23 @@ class TrustLayerHandler(http.server.SimpleHTTPRequestHandler):
                 if 'timestamp' not in data:
                     data['timestamp'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
-                # Server-side dedup: one alert per exe_path
+                # Server-side dedup: one alert per exe_path within time window
                 exe_path = data.get('exe_path', '')
+                now = time.time()
                 with lock:
                     if exe_path and exe_path in alerted_exes:
-                        # Duplicate — silently accept but don't store or log
-                        self.send_response(200)
-                        self.send_header('Content-Type', 'application/json')
-                        self.end_headers()
-                        self.wfile.write(json.dumps({"status": "duplicate"}).encode())
-                        self._duplicate = True  # Flag to suppress access log
-                        return
+                        last_seen = alerted_exes[exe_path]
+                        if now - last_seen < DEDUP_WINDOW:
+                            # Duplicate within window — silently drop
+                            self._duplicate = True
+                            self.send_response(200)
+                            self.send_header('Content-Type', 'application/json')
+                            self.end_headers()
+                            self.wfile.write(json.dumps({"status": "duplicate"}).encode())
+                            return
+                    # Store/update timestamp
                     if exe_path:
-                        alerted_exes.add(exe_path)
+                        alerted_exes[exe_path] = now
                     data['id'] = len(alerts) + 1
                     alerts.append(data)
 

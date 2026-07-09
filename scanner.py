@@ -103,9 +103,10 @@ WinEventProcType = ctypes.WINFUNCTYPE(
 
 # Track windows/processes/executables we've already alerted on to avoid duplicates
 alerted_hwnds = set()
-alerted_pids = set()
-alerted_exes = set()        # file hashes
-alerted_exe_paths = set()   # exe file paths (catches child processes with different PIDs)
+alerted_pids = {}           # pid -> timestamp
+alerted_exes = {}           # file_hash -> timestamp
+alerted_exe_paths = {}      # exe_path -> timestamp
+DEDUP_WINDOW = 30           # seconds — allow re-detection after this
 _alert_lock = threading.Lock()  # Prevents race condition between detection threads
 
 # Pending re-check queue: windows recently created that need WDA re-checking
@@ -456,11 +457,24 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
     user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid_check))
     pid_early = pid_check.value
 
-    # Lock-based dedup: check PID and exe_path under lock
+    # Lock-based dedup: ALL checks under single lock to prevent race conditions
     # This MUST happen before any expensive operations (WDA, hash, signature)
     with _alert_lock:
         if hwnd in alerted_hwnds:
             return True
+
+        # Clean expired entries (allows re-detection after overlay restart)
+        now_early = time.time()
+        expired_pids = [p for p, t in alerted_pids.items() if now_early - t >= DEDUP_WINDOW]
+        for p in expired_pids:
+            del alerted_pids[p]
+        expired_paths = [p for p, t in alerted_exe_paths.items() if now_early - t >= DEDUP_WINDOW]
+        for p in expired_paths:
+            del alerted_exe_paths[p]
+        expired_hashes = [h for h, t in alerted_exes.items() if now_early - t >= DEDUP_WINDOW]
+        for h in expired_hashes:
+            del alerted_exes[h]
+
         if pid_early in alerted_pids:
             alerted_hwnds.add(hwnd)
             return True
@@ -479,8 +493,8 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
         # Collect process info early for dedup
         pid, exe_path = get_process_info(hwnd)
         file_hash = get_file_hash(exe_path)
+        now = time.time()
         # Thread-safe dedup: only the FIRST detection gets to alert
-        # Dedup by: HWND, PID, exe_path (catches child processes), file hash
         with _alert_lock:
             if hwnd in alerted_hwnds:
                 return True
@@ -488,20 +502,22 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
                 alerted_hwnds.add(hwnd)
                 return True
             if exe_path and exe_path in alerted_exe_paths:
-                alerted_hwnds.add(hwnd)
-                alerted_pids.add(pid)
-                return True
+                if now - alerted_exe_paths[exe_path] < DEDUP_WINDOW:
+                    alerted_hwnds.add(hwnd)
+                    alerted_pids[pid] = now
+                    return True
             if file_hash and file_hash in alerted_exes:
-                alerted_hwnds.add(hwnd)
-                alerted_pids.add(pid)
-                return True
+                if now - alerted_exes[file_hash] < DEDUP_WINDOW:
+                    alerted_hwnds.add(hwnd)
+                    alerted_pids[pid] = now
+                    return True
             # Claim this detection NOW (before slow operations)
             alerted_hwnds.add(hwnd)
-            alerted_pids.add(pid)
+            alerted_pids[pid] = now
             if exe_path:
-                alerted_exe_paths.add(exe_path)
+                alerted_exe_paths[exe_path] = now
             if file_hash:
-                alerted_exes.add(file_hash)
+                alerted_exes[file_hash] = now
 
         # -- New detection: collect all evidence --
         style_flags, raw_style = get_window_style_flags(hwnd)
