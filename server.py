@@ -36,6 +36,12 @@ alerted_exes = set()  # Server-side dedup: one alert per unique exe_path
 class TrustLayerHandler(http.server.SimpleHTTPRequestHandler):
     """Serves the dashboard, precheck page, and handles scanner alert API."""
 
+    def log_request(self, code='-', size='-'):
+        """Suppress HTTP access log for duplicate alert POSTs."""
+        if getattr(self, '_duplicate', False):
+            return  # Don't log duplicate alerts
+        super().log_request(code, size)
+
     def do_GET(self):
         try:
             if self.path == '/':
@@ -143,11 +149,12 @@ class TrustLayerHandler(http.server.SimpleHTTPRequestHandler):
                 exe_path = data.get('exe_path', '')
                 with lock:
                     if exe_path and exe_path in alerted_exes:
-                        # Duplicate — silently accept but don't store
+                        # Duplicate — silently accept but don't store or log
                         self.send_response(200)
                         self.send_header('Content-Type', 'application/json')
                         self.end_headers()
                         self.wfile.write(json.dumps({"status": "duplicate"}).encode())
+                        self._duplicate = True  # Flag to suppress access log
                         return
                     if exe_path:
                         alerted_exes.add(exe_path)
