@@ -23,6 +23,7 @@ a = Analysis(
         'server',
         'precheck',
         'report',
+        'capture',
         'fpdf',
         'fpdf.enums',
         'http.server',
