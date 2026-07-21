@@ -1,5 +1,5 @@
 """
-TrustLayer Overlay Scanner Helper
+DeGhost Overlay Scanner Helper
 Standalone script that scans for WDA_EXCLUDEFROMCAPTURE windows
 and outputs results as JSON to stdout.
 Called by precheck.py as a subprocess.

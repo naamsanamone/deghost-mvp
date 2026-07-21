@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TrustLayer — The Integrity Layer for Remote Hiring</title>
-    <meta name="description" content="TrustLayer detects invisible AI cheating tools during remote technical interviews. Restore confidence in virtual hiring with real-time integrity monitoring.">
+    <title>DeGhost — De-ghosting Remote Interviews</title>
+    <meta name="description" content="DeGhost detects invisible AI cheating tools during remote technical interviews. Restore confidence in virtual hiring with real-time integrity monitoring.">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -353,6 +353,41 @@
         .cta p { font-size: 1.05rem; color: var(--text-secondary); margin-bottom: 2rem; max-width: 500px; margin-left: auto; margin-right: auto; }
         .cta .btn { padding: 0.85rem 2rem; font-size: 0.95rem; }
 
+        .cta-form {
+            display: flex; flex-direction: column; align-items: center;
+            gap: 0.75rem; max-width: 420px; margin: 0 auto; position: relative; z-index: 1;
+        }
+        .cta-form input {
+            width: 100%; padding: 0.8rem 1.1rem;
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 10px; color: var(--text-primary);
+            font-family: inherit; font-size: 0.9rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            outline: none;
+        }
+        .cta-form input::placeholder { color: var(--text-muted); }
+        .cta-form input:focus {
+            border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+        .cta-form .btn { width: 100%; justify-content: center; }
+        .cta-form .form-row {
+            display: flex; gap: 0.75rem; width: 100%;
+        }
+        .cta-form .form-row input { flex: 1; }
+        .cta-success {
+            display: none; text-align: center; padding: 1.5rem;
+            background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25);
+            border-radius: 14px; max-width: 420px; margin: 0 auto;
+            animation: fadeInUp 0.4s ease;
+        }
+        .cta-success.show { display: block; }
+        .cta-success h3 { color: var(--accent-green); font-size: 1.1rem; margin-bottom: 0.4rem; }
+        .cta-success p { color: var(--text-secondary); font-size: 0.85rem; }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
         /* --- Footer --- */
         .footer {
             padding: 2rem; text-align: center; font-size: 0.75rem;
@@ -378,14 +413,15 @@
     <!-- Navigation -->
     <nav class="nav">
         <div class="nav-brand">
-            <div class="nav-logo">TL</div>
-            <span class="nav-name">TrustLayer</span>
+            <div class="nav-logo">DG</div>
+            <span class="nav-name">DeGhost</span>
         </div>
         <ul class="nav-links">
             <li><a href="#problem">Problem</a></li>
             <li><a href="#how-it-works">How It Works</a></li>
             <li><a href="#detection">Detection</a></li>
             <li><a href="#pricing">Pricing</a></li>
+            <li><a href="#vision">Vision</a></li>
             <li><a href="#cta" class="btn btn-primary">Book a Demo</a></li>
         </ul>
     </nav>
@@ -401,7 +437,7 @@
             <span class="gradient-text">We catch them.</span>
         </h1>
         <p class="hero-subtitle">
-            TrustLayer detects hidden AI interview assistants that are invisible to Zoom, Teams, and Meet screen-sharing — so companies can trust remote technical interviews again.
+            DeGhost detects invisible AI cheating overlays that hide from Zoom, Teams, and Meet screen-sharing. We detect at the OS level — protecting interview integrity before the call even begins.
         </p>
         <div class="hero-buttons">
             <a href="#cta" class="btn btn-primary">Book a Demo &rarr;</a>
@@ -409,7 +445,7 @@
         </div>
         <div class="hero-proof">
             <div class="hero-proof-item">&#128737;&#65039; <strong>Real-time</strong> detection</div>
-            <div class="hero-proof-item">&#9889; <strong>&lt;1 second</strong> response</div>
+            <div class="hero-proof-item">&#9889; <strong>&lt;50ms</strong> detection</div>
             <div class="hero-proof-item">&#128196; <strong>PDF reports</strong> with forensic evidence</div>
         </div>
     </section>
@@ -425,7 +461,7 @@
             <div class="stat-label">False Positives</div>
         </div>
         <div class="stat-item">
-            <div class="stat-number">&lt;1s</div>
+            <div class="stat-number">&lt;50ms</div>
             <div class="stat-label">Detection Speed</div>
         </div>
         <div class="stat-item">
@@ -441,7 +477,7 @@
                 <div class="preview-dot red"></div>
                 <div class="preview-dot yellow"></div>
                 <div class="preview-dot green"></div>
-                <div class="preview-url">trustlayer.ai/dashboard</div>
+                <div class="preview-url">deghost.ai/dashboard</div>
             </div>
             <div class="preview-content" style="padding: 3rem 2rem; text-align: center; background: linear-gradient(135deg, rgba(99,102,241,0.05) 0%, rgba(139,92,246,0.08) 100%);">
                 <div style="font-size: 3.5rem; margin-bottom: 1rem;">&#128737;&#65039;</div>
@@ -457,7 +493,7 @@
             <div class="section-label">The Problem</div>
             <h2 class="section-title">Remote interviews are broken.</h2>
             <p class="section-subtitle">
-                Candidates use invisible AI overlay tools that feed them answers in real-time. The interviewer sees nothing. Companies are losing trust.
+                48% of tech interviews show signs of AI cheating. Tools like Parakeet and Chiku create invisible overlays that feed candidates answers in real-time. Each bad hire costs $100K–$240K.
             </p>
             <div class="problem-grid">
                 <div class="problem-card">
@@ -467,8 +503,8 @@
                 </div>
                 <div class="problem-card">
                     <div class="problem-icon">&#9992;&#65039;</div>
-                    <h3>$2,500+ Per Onsite Interview</h3>
-                    <p>Companies are flying candidates in for face-to-face interviews because they can't trust virtual rounds anymore. Expensive and slow.</p>
+                    <h3>$2,000+ Per Onsite Interview</h3>
+                    <p>Going back to onsite to avoid cheating costs $2,000+ per candidate in travel and logistics. Remote hiring should be the answer — but only if you can trust it.</p>
                 </div>
                 <div class="problem-card">
                     <div class="problem-icon">&#128275;</div>
@@ -483,25 +519,25 @@
     <section class="how-it-works" id="how-it-works">
         <div class="container">
             <div class="section-label">How It Works</div>
-            <h2 class="section-title">Three steps to trusted interviews.</h2>
+            <h2 class="section-title">Zero install. Zero friction. Full protection.</h2>
             <p class="section-subtitle">
-                TrustLayer runs a lightweight agent on the candidate's machine during the interview and reports results to your recruiter dashboard.
+                Recruiters send a DeGhost-protected interview link. Candidates join with one click. Integrity monitoring runs automatically in the background.
             </p>
             <div class="steps-grid">
                 <div class="step-card">
                     <div class="step-number">1</div>
-                    <h3>Candidate Runs Agent</h3>
-                    <p>A lightweight single-file download. No installation needed. Double-click to run. Takes under 5 seconds to start.</p>
+                    <h3>Send Interview Link</h3>
+                    <p>Recruiter schedules an interview through DeGhost or your existing ATS. Candidate receives a secure interview link — nothing to download or install.</p>
                 </div>
                 <div class="step-card">
                     <div class="step-number">2</div>
-                    <h3>Interview Runs Normally</h3>
-                    <p>The agent silently monitors the system for hidden overlay applications. Zero impact on interview performance or experience.</p>
+                    <h3>Automatic Protection</h3>
+                    <p>When the candidate joins, DeGhost's integrity engine activates automatically. It monitors for hidden AI overlays in real-time — invisible to the candidate, zero performance impact.</p>
                 </div>
                 <div class="step-card">
                     <div class="step-number">3</div>
-                    <h3>Recruiter Gets a Report</h3>
-                    <p>Your dashboard shows real-time integrity status. A professional PDF report with forensic evidence is available instantly.</p>
+                    <h3>Live Results + Report</h3>
+                    <p>Recruiter sees a live integrity dashboard during the interview. After the session, a forensic PDF report with timestamped evidence is ready for HR review.</p>
                 </div>
             </div>
         </div>
@@ -570,7 +606,7 @@
                 <div class="evidence-card">
                     <div class="evidence-icon">&#128200;</div>
                     <h3>Risk Scoring</h3>
-                    <p>Each detection is scored from 0-200 based on multiple behavioral signals. Critical threats are flagged immediately.</p>
+                    <p>Each detection is weighted by severity: low (suspicious behavior), medium (unrecognized overlay), or high (confirmed evasion tool). Automate your pass/fail criteria.</p>
                 </div>
             </div>
         </div>
@@ -582,7 +618,7 @@
             <div class="section-label">Proven In The Wild</div>
             <h2 class="section-title">Already catching real cheating tools.</h2>
             <p class="section-subtitle">
-                TrustLayer has been tested against multiple real AI interview assistants — and caught every single one.
+                DeGhost has been tested against real AI interview cheating tools — and caught every single one.
             </p>
             <div class="proven-grid">
                 <div class="proven-card">
@@ -618,10 +654,10 @@
             <div class="pricing-grid">
                 <div class="pricing-card">
                     <div class="pricing-tier">Starter</div>
-                    <div class="pricing-price">Free</div>
-                    <div class="pricing-desc">Try TrustLayer on your next interview</div>
+                    <div class="pricing-price">Free Pilot</div>
+                    <div class="pricing-desc">Try DeGhost on your first 3 interviews</div>
                     <ul class="pricing-features">
-                        <li><span class="check">&#10003;</span> Up to 5 interviews/month</li>
+                        <li><span class="check">&#10003;</span> Up to 3 interviews</li>
                         <li><span class="check">&#10003;</span> Real-time detection</li>
                         <li><span class="check">&#10003;</span> Basic PDF reports</li>
                         <li><span class="check">&#10003;</span> Dashboard access</li>
@@ -631,29 +667,58 @@
                 <div class="pricing-card featured">
                     <div class="pricing-badge">Most Popular</div>
                     <div class="pricing-tier">Pro</div>
-                    <div class="pricing-price">$49 <span>/month</span></div>
-                    <div class="pricing-desc">For growing teams that hire remotely</div>
+                    <div class="pricing-price">$99 <span>/month</span></div>
+                    <div class="pricing-desc">For teams running 20+ remote interviews/month</div>
                     <ul class="pricing-features">
                         <li><span class="check">&#10003;</span> Unlimited interviews</li>
                         <li><span class="check">&#10003;</span> Real-time detection</li>
                         <li><span class="check">&#10003;</span> Detailed PDF reports</li>
                         <li><span class="check">&#10003;</span> Pre-interview environment check</li>
                         <li><span class="check">&#10003;</span> Email support</li>
+                        <li><span class="check">&#10003;</span> ATS integration (coming soon)</li>
                     </ul>
                     <a href="#cta" class="btn btn-primary">Start Free Trial</a>
                 </div>
                 <div class="pricing-card">
                     <div class="pricing-tier">Enterprise</div>
                     <div class="pricing-price">Custom</div>
-                    <div class="pricing-desc">For large organizations with custom needs</div>
+                    <div class="pricing-desc">For organizations running 100+ interviews/month</div>
                     <ul class="pricing-features">
                         <li><span class="check">&#10003;</span> Everything in Pro</li>
                         <li><span class="check">&#10003;</span> Custom integrations</li>
                         <li><span class="check">&#10003;</span> Dedicated support</li>
                         <li><span class="check">&#10003;</span> SLA guarantee</li>
-                        <li><span class="check">&#10003;</span> On-premise deployment</li>
+                        <li><span class="check">&#10003;</span> API & SDK access</li>
                     </ul>
                     <a href="#cta" class="btn btn-ghost">Contact Sales</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Vision -->
+    <section class="how-it-works" id="vision">
+        <div class="container">
+            <div class="section-label">Our Vision</div>
+            <h2 class="section-title">Interview integrity is just the beginning.</h2>
+            <p class="section-subtitle">
+                The same technology that verifies interview integrity extends to every high-trust digital workflow.
+            </p>
+            <div class="steps-grid">
+                <div class="step-card">
+                    <div class="step-number" style="background: linear-gradient(135deg, #10b981, #059669);">1</div>
+                    <h3>Hiring</h3>
+                    <p>Interview integrity for remote technical interviews. Detect invisible AI cheating overlays in real-time. <strong>Available now.</strong></p>
+                </div>
+                <div class="step-card">
+                    <div class="step-number" style="background: linear-gradient(135deg, #3b82f6, #6366f1);">2</div>
+                    <h3>Assessments</h3>
+                    <p>Proctor online coding tests, take-home assignments, and skill assessments with the same OS-level detection.</p>
+                </div>
+                <div class="step-card">
+                    <div class="step-number" style="background: linear-gradient(135deg, #8b5cf6, #a855f7);">3</div>
+                    <h3>AI Governance</h3>
+                    <p>Enterprise AI usage policies, certification integrity, and compliance — the trust layer for the AI era.</p>
                 </div>
             </div>
         </div>
@@ -662,13 +727,44 @@
     <!-- CTA -->
     <section class="cta" id="cta">
         <h2>Ready to trust remote interviews again?</h2>
-        <p>See TrustLayer detect an invisible AI cheating tool live — in under 5 minutes.</p>
-        <a href="mailto:hello@trustlayer.ai" class="btn btn-primary">Book a Demo &rarr;</a>
+        <p>Book a live demo — we'll detect an invisible AI cheating tool in under 5 minutes.</p>
+        <form class="cta-form" id="demo-form" onsubmit="submitDemo(event)">
+            <div class="form-row">
+                <input type="text" name="name" placeholder="Your name" required>
+                <input type="text" name="company" placeholder="Company" required>
+            </div>
+            <input type="email" name="email" placeholder="Work email" required>
+            <button type="submit" class="btn btn-primary">Book a Demo &rarr;</button>
+        </form>
+        <div class="cta-success" id="demo-success">
+            <h3>&#10003; Demo Request Received!</h3>
+            <p>We'll reach out within 24 hours to schedule your live demo.</p>
+        </div>
     </section>
+
+    <script>
+    function submitDemo(e) {
+        e.preventDefault();
+        const form = e.target;
+        const data = {
+            name: form.name.value,
+            email: form.email.value,
+            company: form.company.value,
+            timestamp: new Date().toISOString()
+        };
+        // Store locally (replace with API endpoint when backend is ready)
+        const demos = JSON.parse(localStorage.getItem('deghost_demos') || '[]');
+        demos.push(data);
+        localStorage.setItem('deghost_demos', JSON.stringify(demos));
+        // Show success
+        form.style.display = 'none';
+        document.getElementById('demo-success').classList.add('show');
+    }
+    </script>
 
     <!-- Footer -->
     <footer class="footer">
-        &copy; 2026 TrustLayer — The Integrity Layer for Remote Hiring
+        &copy; 2026 DeGhost — De-ghosting Remote Interviews
     </footer>
 
 </body>

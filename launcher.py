@@ -1,5 +1,5 @@
 """
-TrustLayer — Single Launcher
+DeGhost — Single Launcher
 ==============================
 Starts the dashboard server + scanner in one process.
 Opens the recruiter dashboard in the default browser.
@@ -49,7 +49,7 @@ def main():
     """)
 
     print(f"{'='*55}")
-    print(f"   TrustLayer Interview Integrity Platform v3.1")
+    print(f"   DeGhost Interview Integrity Platform v3.1")
     print(f"{'='*55}")
     print(f"\n   Dashboard:   http://localhost:{PORT}")
     print(f"   Pre-Check:   http://localhost:{PORT}/precheck")
@@ -72,7 +72,7 @@ def main():
     try:
         run_server(PORT)
     except KeyboardInterrupt:
-        print("\n[TRUSTLAYER] Shutting down...")
+        print("\n[DEGHOST] Shutting down...")
         sys.exit(0)
 
 

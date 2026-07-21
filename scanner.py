@@ -1,6 +1,6 @@
 """
-TrustLayer Scanner v4.0 (Multi-Threaded Architecture)
-=====================================================
+DeGhost Scanner v4.0 (Multi-Threaded Architecture)
+==================================================
 OS-level detection engine for hidden AI interview overlays.
 
 Detection layers:
@@ -76,7 +76,7 @@ RISK_SCORES = {
 # ─── Configuration ───
 SERVER_URL = "http://localhost:8080/api/alert"
 LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "evidence_logs")
-SESSION_ID = f"TL-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+SESSION_ID = f"DG-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
 
 # Define EnumWindowsProc type
 WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -421,7 +421,7 @@ def save_session_summary():
 # ═══════════════════════════════════════════
 
 def send_alert(evidence):
-    """Send enriched alert to the TrustLayer dashboard server."""
+    """Send enriched alert to the DeGhost dashboard server."""
     payload = json.dumps(evidence).encode('utf-8')
     try:
         req = urllib.request.Request(
@@ -895,7 +895,7 @@ def run_scanner():
     ensure_log_dir()
 
     print("=" * 55)
-    print("      TrustLayer Scanner v4.0")
+    print("      DeGhost Scanner v4.0")
     print("      Multi-Threaded Detection Engine")
     print("=" * 55)
     print(f"\n  Session:     {SESSION_ID}")

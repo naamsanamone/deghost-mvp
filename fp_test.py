@@ -1,5 +1,5 @@
 """
-TrustLayer -- False Positive Testing Suite
+DeGhost -- False Positive Testing Suite
 ============================================
 Validates the scanner produces ZERO false positives against
 common legitimate applications.
@@ -250,7 +250,7 @@ def test_common_apps():
 
 def run_all_tests(live=False):
     print(f"\n{'='*55}")
-    print(f"   TrustLayer — False Positive Test Suite")
+    print(f"   DeGhost — False Positive Test Suite")
     print(f"{'='*55}")
     print(f"   Time:      {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print(f"   Platform:  Windows {os.name}")

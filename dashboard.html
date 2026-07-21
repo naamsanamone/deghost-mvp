@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TrustLayer — Interview Integrity Dashboard</title>
+    <title>DeGhost — Interview Integrity Dashboard</title>
     <meta name="description" content="Real-time interview integrity monitoring dashboard. Detect hidden AI overlays and screen-capture evasion tools.">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
@@ -92,6 +92,30 @@
             display: flex;
             align-items: center;
             gap: 1.25rem;
+        }
+
+        .demo-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.35rem 0.85rem;
+            border-radius: 8px;
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            background: rgba(139, 92, 246, 0.08);
+            color: var(--accent-purple);
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+        }
+        .demo-toggle:hover { background: rgba(139, 92, 246, 0.15); }
+        .demo-toggle.active {
+            background: rgba(139, 92, 246, 0.2);
+            border-color: rgba(139, 92, 246, 0.5);
+            color: #a78bfa;
+            box-shadow: 0 0 12px rgba(139, 92, 246, 0.15);
         }
 
         .navbar-status {
@@ -424,14 +448,15 @@
 
     <nav class="navbar">
         <div class="navbar-brand">
-            <div class="navbar-logo">TL</div>
+            <div class="navbar-logo">DG</div>
             <div>
-                <div class="navbar-title">TrustLayer</div>
+                <div class="navbar-title">DeGhost</div>
                 <div class="navbar-subtitle">Interview Integrity Platform</div>
             </div>
         </div>
         <div class="navbar-right">
             <a href="/precheck" class="precheck-link">Pre-Check</a>
+            <button class="demo-toggle" id="demo-toggle" onclick="toggleDemoMode()" title="Toggle Demo Mode — hides internal detection details for public demos">🔓 Demo Mode</button>
             <button class="sound-toggle" id="sound-toggle" onclick="toggleSound()" title="Toggle alert sound">🔔</button>
             <div class="navbar-status">
                 <div class="status-dot" id="live-dot"></div>
@@ -486,7 +511,7 @@
                     <span class="alert-count-badge" id="alert-badge" style="display:none;">0</span>
                 </h2>
                 <div class="btn-group">
-                    <button class="btn-json" onclick="downloadJSON()">{ } JSON</button>
+                    <button class="btn-json" id="btn-json" onclick="downloadJSON()">{ } JSON</button>
                     <button class="btn-download" onclick="downloadReport()">↓ PDF Report</button>
                 </div>
             </div>
@@ -502,11 +527,11 @@
                         <tr>
                             <th style="width:3%">#</th>
                             <th style="width:8%">Risk</th>
-                            <th style="width:24%">Process / Evidence</th>
-                            <th style="width:14%">Stealth Method</th>
-                            <th style="width:10%">Signature</th>
-                            <th style="width:14%">Style Flags</th>
-                            <th style="width:12%">Method</th>
+                            <th style="width:24%" id="th-process">Process / Evidence</th>
+                            <th style="width:14%" id="th-stealth">Stealth Method</th>
+                            <th style="width:10%" id="th-signature">Signature</th>
+                            <th style="width:14%" id="th-flags">Style Flags</th>
+                            <th style="width:12%" id="th-method">Method</th>
                             <th style="width:15%">Detected</th>
                         </tr>
                     </thead>
@@ -517,11 +542,11 @@
         </div>
     </div>
 
-    <div class="footer">
-        TrustLayer v3.1 · The Integrity Layer for Remote Hiring ·
+    <div class="footer" id="footer">
+        DeGhost v3.1 · De-ghosting Remote Interviews ·
         <a href="/precheck">Pre-Check</a> ·
-        <a href="/api/report">PDF Report</a> ·
-        <a href="/api/alerts">API</a>
+        <a href="/api/report" id="footer-report">PDF Report</a> ·
+        <a href="/api/alerts" id="footer-api">API</a>
     </div>
 
     <script>
@@ -529,6 +554,100 @@
         let sessionStartTime = Date.now();
         let lastHeartbeatTime = null;
         let soundEnabled = true;
+        let demoMode = false;
+        let forceRerender = false;
+
+        // ─── Demo Mode: hide internals from competitors ───
+        const DEMO_STEALTH_MAP = {
+            'WDA_EXCLUDEFROMCAPTURE': 'Screen-Share Evasion',
+            'WDA_MONITOR': 'Display Cloaking',
+            'WDA_NONE': 'No Evasion',
+            'Unknown': 'Analyzing...'
+        };
+        const DEMO_FLAGS_MAP = {
+            'WS_EX_TOPMOST': 'Always-On-Top',
+            'WS_EX_TRANSPARENT': 'Click-Through',
+            'WS_EX_LAYERED': 'Transparency Layer',
+            'WS_EX_TOOLWINDOW': 'Hidden from Taskbar',
+            'WS_EX_NOACTIVATE': 'Stealth Focus',
+            'WS_EX_COMPOSITED': 'Composited Render',
+            'None': 'None'
+        };
+        const DEMO_METHOD_MAP = {
+            'EVENT_HOOK': { label: 'Real-time', color: '#ef4444', bg: 'rgba(239,68,68,0.2)', border: 'rgba(239,68,68,0.3)', speed: 'Instant' },
+            'PROCESS_WATCH': { label: 'Background', color: '#eab308', bg: 'rgba(234,179,8,0.2)', border: 'rgba(234,179,8,0.3)', speed: '<1s' },
+            'POLL_SCAN': { label: 'Sweep', color: '#94a3b8', bg: 'rgba(148,163,184,0.2)', border: 'rgba(148,163,184,0.3)', speed: '5s' }
+        };
+
+        function toggleDemoMode() {
+            demoMode = !demoMode;
+            forceRerender = true;
+            const btn = document.getElementById('demo-toggle');
+            btn.classList.toggle('active', demoMode);
+            btn.innerHTML = demoMode ? '🔒 Demo Mode ON' : '🔓 Demo Mode';
+
+            // Update table headers
+            document.getElementById('th-stealth').textContent = demoMode ? 'Evasion Type' : 'Stealth Method';
+            document.getElementById('th-flags').textContent = demoMode ? 'Stealth Traits' : 'Style Flags';
+            document.getElementById('th-method').textContent = demoMode ? 'Speed' : 'Method';
+            document.getElementById('th-process').textContent = demoMode ? 'Threat / Source' : 'Process / Evidence';
+
+            // Hide/show JSON button and API footer link
+            document.getElementById('btn-json').style.display = demoMode ? 'none' : '';
+            document.getElementById('footer-api').style.display = demoMode ? 'none' : '';
+
+            // Force immediate re-render
+            previousAlertCount = 0;
+            fetchAlerts();
+        }
+
+        function demoStealth(raw) {
+            if (!demoMode) return raw;
+            return DEMO_STEALTH_MAP[raw] || 'Evasion Detected';
+        }
+        function demoFlags(flagsArray) {
+            if (!demoMode) return (flagsArray || []).join(',\n') || 'None';
+            return (flagsArray || []).map(f => DEMO_FLAGS_MAP[f] || 'Stealth Flag').join(',\n') || 'None';
+        }
+        function demoMethodBadge(method) {
+            const m = DEMO_METHOD_MAP[method] || DEMO_METHOD_MAP['POLL_SCAN'];
+            if (demoMode) {
+                return `<span style="display:inline-block;padding:3px 8px;border-radius:4px;font-size:0.65rem;font-weight:700;letter-spacing:0.5px;background:${m.bg};color:${m.color};border:1px solid ${m.border};">${m.label}</span><br><span style="font-size:0.55rem;color:var(--text-muted);">${m.speed}</span>`;
+            }
+            return `<span style="display:inline-block;padding:3px 8px;border-radius:4px;font-size:0.65rem;font-weight:700;letter-spacing:0.5px;background:${m.bg};color:${m.color};border:1px solid ${m.border};">${method}</span><br><span style="font-size:0.55rem;color:var(--text-muted);">${method === 'EVENT_HOOK' ? '&lt;50ms' : method === 'PROCESS_WATCH' ? '500ms' : '5s'}</span>`;
+        }
+        function demoProcess(processName, exePath, hash) {
+            if (!demoMode) {
+                let html = `<span class="process-name">${escapeHtml(processName)}</span>`;
+                html += `<span class="exe-path">${escapeHtml(exePath || '')}</span>`;
+                if (hash) html += `<span class="hash-text">SHA-256: ${escapeHtml(hash)}</span>`;
+                return html;
+            }
+            // Demo mode: show process name, hide full path and hash
+            let html = `<span class="process-name">${escapeHtml(processName)}</span>`;
+            if (exePath) {
+                // Show only filename, not full path
+                const filename = exePath.split('\\').pop().split('/').pop();
+                html += `<span class="exe-path">${escapeHtml(filename)}</span>`;
+            }
+            html += `<span class="hash-text" style="color:var(--text-muted);">Forensic hash recorded ✓</span>`;
+            return html;
+        }
+        function demoSignature(sig) {
+            const sigSigner = sig.signer || 'Unknown';
+            const sigSigned = sig.signed || false;
+            if (demoMode) {
+                if (sigSigned) {
+                    return `<span class="sig-signed">Verified</span><span class="sig-signer">Trusted Publisher</span>`;
+                } else {
+                    return `<span class="sig-unsigned">UNVERIFIED</span><span class="sig-signer">Unknown Publisher</span>`;
+                }
+            }
+            if (sigSigned) {
+                return `<span class="sig-signed">Signed</span><span class="sig-signer">${escapeHtml(sigSigner)}</span>`;
+            }
+            return `<span class="sig-unsigned">UNSIGNED</span><span class="sig-signer">${escapeHtml(sigSigner)}</span>`;
+        }
 
         // ─── Audio context for alert sound ───
         let audioCtx = null;
@@ -627,14 +746,18 @@
                 banner.className = 'status-banner critical';
                 statusIcon.textContent = '🚨';
                 statusTitle.textContent = `CRITICAL — Integrity Violation Detected`;
-                statusSubtitle.textContent = `${data.alert_count} hidden AI overlay(s) found · Risk Score: ${maxScore}`;
+                statusSubtitle.textContent = demoMode
+                    ? `${data.alert_count} hidden AI overlay(s) found · Severity: CRITICAL`
+                    : `${data.alert_count} hidden AI overlay(s) found · Risk Score: ${maxScore}`;
                 metricStatus.textContent = status.toUpperCase();
                 metricStatus.className = 'metric-value red';
             } else if (status === 'medium') {
                 banner.className = 'status-banner critical';
                 statusIcon.textContent = '⚠️';
                 statusTitle.textContent = 'MEDIUM RISK — Suspicious Activity';
-                statusSubtitle.textContent = `${data.alert_count} event(s) · Risk Score: ${maxScore}`;
+                statusSubtitle.textContent = demoMode
+                    ? `${data.alert_count} event(s) · Severity: MEDIUM`
+                    : `${data.alert_count} event(s) · Risk Score: ${maxScore}`;
                 metricStatus.textContent = 'MEDIUM';
                 metricStatus.className = 'metric-value yellow';
             } else {
@@ -647,7 +770,12 @@
             }
 
             metricThreats.textContent = data.alert_count;
-            metricRiskScore.textContent = maxScore;
+            if (demoMode) {
+                const riskLabel = maxScore >= 90 ? 'CRITICAL' : maxScore >= 61 ? 'HIGH' : maxScore >= 31 ? 'MED' : 'LOW';
+                metricRiskScore.textContent = riskLabel;
+            } else {
+                metricRiskScore.textContent = maxScore;
+            }
             if (maxScore >= 90) metricRiskScore.className = 'metric-value red';
             else if (maxScore >= 61) metricRiskScore.className = 'metric-value yellow';
             else metricRiskScore.className = 'metric-value purple';
@@ -669,8 +797,9 @@
                 emptyState.style.display = 'none';
                 alertsTable.style.display = 'table';
 
-                if (data.alert_count > previousAlertCount) {
-                    playAlertSound();
+                if (data.alert_count > previousAlertCount || forceRerender) {
+                    if (!forceRerender) playAlertSound();
+                    forceRerender = false;
                     alertsBody.innerHTML = '';
                     data.alerts.forEach((alert, i) => {
                         const isNew = i >= previousAlertCount;
@@ -678,46 +807,24 @@
                         row.className = isNew ? 'alert-row-new' : '';
                         const riskLevel = alert.risk_level || 'Critical';
                         const riskScore = alert.risk_score || '?';
+                        const riskBadge = demoMode
+                            ? `<span class="severity-badge severity-critical">${riskLevel.toUpperCase()}</span>`
+                            : `<span class="severity-badge severity-critical">${riskLevel}<br>(${riskScore})</span>`;
                         const processName = alert.process_name || alert.title || 'Unknown';
-                        const stealth = alert.display_affinity || 'Unknown';
-                        const flags = (alert.window_style_flags || []).join(',\n') || 'None';
+                        const rawStealth = alert.display_affinity || 'Unknown';
                         const hash = alert.sha256 || alert.file_hash || '';
                         const time = alert.timestamp || '';
-
-                        // Signature
-                        const sig = alert.signature || {};
-                        const sigSigner = sig.signer || 'Unknown';
-                        const sigSigned = sig.signed || false;
-                        let sigHtml;
-                        if (sigSigned) {
-                            sigHtml = `<span class="sig-signed">Signed</span><span class="sig-signer">${escapeHtml(sigSigner)}</span>`;
-                        } else {
-                            sigHtml = `<span class="sig-unsigned">UNSIGNED</span><span class="sig-signer">${escapeHtml(sigSigner)}</span>`;
-                        }
-
-                        // Detection method badge
                         const method = alert.detection_method || 'POLL_SCAN';
-                        let methodBadge;
-                        if (method === 'EVENT_HOOK') {
-                            methodBadge = `<span style="display:inline-block;padding:3px 8px;border-radius:4px;font-size:0.65rem;font-weight:700;letter-spacing:0.5px;background:rgba(239,68,68,0.2);color:#ef4444;border:1px solid rgba(239,68,68,0.3);">EVENT_HOOK</span><br><span style="font-size:0.55rem;color:var(--text-muted);">&lt;50ms</span>`;
-                        } else if (method === 'PROCESS_WATCH') {
-                            methodBadge = `<span style="display:inline-block;padding:3px 8px;border-radius:4px;font-size:0.65rem;font-weight:700;letter-spacing:0.5px;background:rgba(234,179,8,0.2);color:#eab308;border:1px solid rgba(234,179,8,0.3);">PROC_WATCH</span><br><span style="font-size:0.55rem;color:var(--text-muted);">500ms</span>`;
-                        } else {
-                            methodBadge = `<span style="display:inline-block;padding:3px 8px;border-radius:4px;font-size:0.65rem;font-weight:700;letter-spacing:0.5px;background:rgba(148,163,184,0.2);color:#94a3b8;border:1px solid rgba(148,163,184,0.3);">POLL_SCAN</span><br><span style="font-size:0.55rem;color:var(--text-muted);">5s</span>`;
-                        }
+                        const sig = alert.signature || {};
 
                         row.innerHTML = `
                             <td style="color:var(--text-muted);font-weight:600;">${alert.id}</td>
-                            <td><span class="severity-badge severity-critical">${riskLevel}<br>(${riskScore})</span></td>
-                            <td>
-                                <span class="process-name">${escapeHtml(processName)}</span>
-                                <span class="exe-path">${escapeHtml(alert.exe_path || '')}</span>
-                                ${hash ? `<span class="hash-text">SHA-256: ${escapeHtml(hash)}</span>` : ''}
-                            </td>
-                            <td><span class="stealth-tag">${escapeHtml(stealth)}</span></td>
-                            <td>${sigHtml}</td>
-                            <td><span class="flag-list">${escapeHtml(flags)}</span></td>
-                            <td style="text-align:center;">${methodBadge}</td>
+                            <td>${riskBadge}</td>
+                            <td>${demoProcess(processName, alert.exe_path, hash)}</td>
+                            <td><span class="stealth-tag">${escapeHtml(demoStealth(rawStealth))}</span></td>
+                            <td>${demoSignature(sig)}</td>
+                            <td><span class="flag-list">${escapeHtml(demoFlags(alert.window_style_flags))}</span></td>
+                            <td style="text-align:center;">${demoMethodBadge(method)}</td>
                             <td style="color:var(--text-secondary);font-size:0.75rem;">
                                 ${relativeTime(time)}<br>
                                 <span style="color:var(--text-muted);font-size:0.62rem;">${escapeHtml(time).split('T')[1]?.split('.')[0] || ''}</span>
@@ -748,7 +855,7 @@
                     const url = URL.createObjectURL(blob);
                     const a = document.createElement('a');
                     a.href = url;
-                    a.download = `TrustLayer_Report_${new Date().toISOString().slice(0,10)}.pdf`;
+                    a.download = `DeGhost_Report_${new Date().toISOString().slice(0,10)}.pdf`;
                     a.click();
                     URL.revokeObjectURL(url);
                     btn.textContent = '✓ Downloaded';
@@ -768,7 +875,7 @@
                     const url = URL.createObjectURL(blob);
                     const a = document.createElement('a');
                     a.href = url;
-                    a.download = `TrustLayer_Evidence_${new Date().toISOString().slice(0,10)}.json`;
+                    a.download = `DeGhost_Evidence_${new Date().toISOString().slice(0,10)}.json`;
                     a.click();
                     URL.revokeObjectURL(url);
                 });

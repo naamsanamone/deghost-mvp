@@ -1,5 +1,5 @@
 """
-TrustLayer Pre-Interview Environment Check (P0.5)
+DeGhost Pre-Interview Environment Check (P0.5)
 ===================================================
 Runs a comprehensive system check before the interview starts.
 
@@ -339,7 +339,7 @@ def run_full_precheck(scanner_alerts=None):
 # ─── Standalone CLI Mode ───
 if __name__ == "__main__":
     print("=" * 55)
-    print("    TrustLayer Pre-Interview Environment Check")
+    print("    DeGhost Pre-Interview Environment Check")
     print("=" * 55)
     print("\n  Running checks...\n")
 

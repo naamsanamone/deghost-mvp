@@ -16,6 +16,15 @@ evidence_logs/
 # Test results
 fp_test_results_*.json
 
+# Logs
+watchdog.log
+scanner_err.txt
+scanner_test.txt
+
+# Old branding (deprecated)
+trustlayer.spec
+TrustLayer_Report_Test.pdf
+
 # OS
 Thumbs.db
 .DS_Store

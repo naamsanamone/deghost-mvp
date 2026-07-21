@@ -1,5 +1,5 @@
 """
-TrustLayer Screen Capture Module (P3)
+DeGhost Screen Capture Module (P3)
 ======================================
 Captures visual evidence of hidden overlays using two methods:
 
@@ -423,7 +423,7 @@ def capture_evidence(hwnd, evidence_dir, session_id=""):
 
 if __name__ == "__main__":
     """Quick test: capture all windows with WDA flags."""
-    print("TrustLayer Capture Module — Test")
+    print("DeGhost Capture Module — Test")
     print("=" * 40)
 
     WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)

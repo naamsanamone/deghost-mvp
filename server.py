@@ -1,6 +1,6 @@
 """
-TrustLayer Dashboard Server v3.0
-=================================
+DeGhost Dashboard Server v3.0
+==============================
 HTTP server that serves the recruiter dashboard, pre-check page,
 and receives enriched scanner alerts with evidence logging.
 """
@@ -35,7 +35,7 @@ alerted_exes = {}  # Server-side dedup: exe_path -> last_seen_time
 DEDUP_WINDOW = 30  # seconds — allow re-detection after this window
 
 
-class TrustLayerHandler(http.server.SimpleHTTPRequestHandler):
+class DeGhostHandler(http.server.SimpleHTTPRequestHandler):
     """Serves the dashboard, precheck page, and handles scanner alert API."""
 
     def log_request(self, code='-', size='-'):
@@ -109,7 +109,7 @@ class TrustLayerHandler(http.server.SimpleHTTPRequestHandler):
                     self.send_response(200)
                     self.send_header('Content-Type', 'application/pdf')
                     self.send_header('Content-Disposition',
-                        f'attachment; filename="TrustLayer_Report_{datetime.now().strftime("%Y%m%d_%H%M")}.pdf"')
+                        f'attachment; filename="DeGhost_Report_{datetime.now().strftime("%Y%m%d_%H%M")}.pdf"')
                     self.end_headers()
                     self.wfile.write(pdf_bytes)
                     print(f"[SERVER] PDF report generated ({len(report_alerts)} alerts)")
@@ -221,9 +221,9 @@ class TrustLayerHandler(http.server.SimpleHTTPRequestHandler):
 
 
 def run_server(port=8080):
-    server = http.server.HTTPServer(('0.0.0.0', port), TrustLayerHandler)
+    server = http.server.HTTPServer(('0.0.0.0', port), DeGhostHandler)
     print(f"\n{'='*55}")
-    print(f"   TrustLayer Dashboard Server v3.1")
+    print(f"   DeGhost Dashboard Server v3.1")
     print(f"{'='*55}")
     print(f"\n   Dashboard:   http://localhost:{port}")
     print(f"   Pre-Check:   http://localhost:{port}/precheck")

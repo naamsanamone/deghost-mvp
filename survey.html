@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interview Integrity Survey — DeGhost</title>
+    <meta name="description" content="Quick 2-minute survey on AI cheating in remote technical interviews. Help us understand the problem better.">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #050a18;
+            --bg-card: #0f1729;
+            --bg-input: #111d3a;
+            --border: #1a2a52;
+            --border-focus: #6366f1;
+            --text: #f0f4ff;
+            --text-dim: #8ba3d4;
+            --text-muted: #4a6294;
+            --accent: #6366f1;
+            --accent-light: #818cf8;
+            --accent-glow: rgba(99, 102, 241, 0.15);
+            --green: #10b981;
+            --green-glow: rgba(16, 185, 129, 0.12);
+            --gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a855f7 100%);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            padding: 3rem 1.5rem 2rem;
+            position: relative;
+        }
+        .header::before {
+            content: ''; position: absolute;
+            top: -50%; left: 50%; transform: translateX(-50%);
+            width: 600px; height: 600px;
+            background: radial-gradient(circle, rgba(99,102,241,0.06) 0%, transparent 70%);
+            pointer-events: none;
+        }
+        .logo {
+            display: inline-flex; align-items: center; gap: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .logo-icon {
+            width: 36px; height: 36px; background: var(--gradient);
+            border-radius: 10px; display: flex; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 0.85rem; color: white;
+        }
+        .logo-text { font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; }
+        .header h1 {
+            font-size: clamp(1.5rem, 4vw, 2.2rem); font-weight: 800;
+            letter-spacing: -0.03em; margin-bottom: 0.5rem;
+        }
+        .header h1 .gradient-text {
+            background: var(--gradient);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .header p {
+            color: var(--text-dim); font-size: 0.95rem; max-width: 520px;
+            margin: 0 auto; line-height: 1.7;
+        }
+        .badge {
+            display: inline-flex; align-items: center; gap: 0.4rem;
+            padding: 0.3rem 0.9rem; margin-bottom: 1rem;
+            background: var(--accent-glow); border: 1px solid rgba(99,102,241,0.25);
+            border-radius: 50px; font-size: 0.7rem; font-weight: 600; color: var(--accent-light);
+        }
+
+        /* Form Container */
+        .form-container {
+            max-width: 640px; margin: 0 auto; padding: 0 1.5rem 4rem;
+        }
+
+        /* Question Card */
+        .q-card {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 16px; padding: 1.75rem; margin-bottom: 1rem;
+            transition: border-color 0.3s;
+        }
+        .q-card:hover { border-color: rgba(99,102,241,0.3); }
+        .q-card.required .q-label::after {
+            content: ' *'; color: #ef4444; font-weight: 700;
+        }
+        .q-number {
+            font-size: 0.65rem; font-weight: 700; color: var(--accent-light);
+            text-transform: uppercase; letter-spacing: 0.15em; margin-bottom: 0.4rem;
+        }
+        .q-label {
+            font-size: 1rem; font-weight: 700; margin-bottom: 0.3rem;
+        }
+        .q-hint {
+            font-size: 0.78rem; color: var(--text-muted); margin-bottom: 1rem;
+        }
+
+        /* Radio & Checkbox Options */
+        .options { display: flex; flex-direction: column; gap: 0.5rem; }
+        .option-label {
+            display: flex; align-items: center; gap: 0.65rem;
+            padding: 0.7rem 1rem; border-radius: 10px;
+            border: 1px solid var(--border); background: var(--bg-input);
+            cursor: pointer; transition: all 0.2s; font-size: 0.88rem;
+        }
+        .option-label:hover {
+            border-color: rgba(99,102,241,0.4); background: rgba(99,102,241,0.05);
+        }
+        .option-label input { display: none; }
+        .option-label .radio-dot {
+            width: 18px; height: 18px; border-radius: 50%;
+            border: 2px solid var(--text-muted); flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            transition: all 0.2s;
+        }
+        .option-label .check-box {
+            width: 18px; height: 18px; border-radius: 5px;
+            border: 2px solid var(--text-muted); flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            transition: all 0.2s;
+        }
+        .option-label input:checked ~ .radio-dot {
+            border-color: var(--accent);
+        }
+        .option-label input:checked ~ .radio-dot::after {
+            content: ''; width: 8px; height: 8px; border-radius: 50%;
+            background: var(--accent);
+        }
+        .option-label input:checked ~ .check-box {
+            border-color: var(--accent); background: var(--accent);
+        }
+        .option-label input:checked ~ .check-box::after {
+            content: '✓'; color: white; font-size: 0.7rem; font-weight: 800;
+        }
+        .option-label input:checked ~ .option-text { color: var(--text); }
+        .option-text { color: var(--text-dim); transition: color 0.2s; }
+
+        /* Text Input */
+        .text-input {
+            width: 100%; padding: 0.7rem 1rem;
+            background: var(--bg-input); border: 1px solid var(--border);
+            border-radius: 10px; color: var(--text);
+            font-family: inherit; font-size: 0.88rem;
+            transition: border-color 0.2s, box-shadow 0.2s; outline: none;
+        }
+        .text-input::placeholder { color: var(--text-muted); }
+        .text-input:focus {
+            border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+        .input-row { display: flex; gap: 0.75rem; }
+        .input-row .input-group { flex: 1; }
+        .input-label {
+            font-size: 0.75rem; color: var(--text-muted); font-weight: 600;
+            margin-bottom: 0.3rem; display: block;
+        }
+
+        /* Submit */
+        .submit-section { text-align: center; margin-top: 1.5rem; }
+        .submit-btn {
+            display: inline-flex; align-items: center; gap: 0.5rem;
+            padding: 0.85rem 2.5rem; border-radius: 12px;
+            background: var(--gradient); color: white;
+            font-family: inherit; font-size: 1rem; font-weight: 700;
+            border: none; cursor: pointer;
+            box-shadow: 0 4px 24px rgba(99,102,241,0.3);
+            transition: all 0.3s;
+        }
+        .submit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(99,102,241,0.4);
+        }
+        .submit-btn:disabled {
+            opacity: 0.5; cursor: not-allowed; transform: none;
+        }
+        .submit-note {
+            font-size: 0.75rem; color: var(--text-muted); margin-top: 0.75rem;
+        }
+
+        /* Success */
+        .success-screen {
+            display: none; text-align: center; padding: 4rem 2rem;
+            max-width: 500px; margin: 0 auto;
+        }
+        .success-screen.show { display: block; }
+        .success-icon {
+            width: 72px; height: 72px; border-radius: 50%;
+            background: var(--green-glow); border: 2px solid rgba(16,185,129,0.3);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2rem; margin: 0 auto 1.5rem;
+            animation: scaleIn 0.4s ease;
+        }
+        @keyframes scaleIn {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        .success-screen h2 {
+            font-size: 1.5rem; font-weight: 800; margin-bottom: 0.5rem;
+        }
+        .success-screen p {
+            color: var(--text-dim); font-size: 0.95rem; line-height: 1.7;
+        }
+
+        /* Progress */
+        .progress-bar-bg {
+            position: fixed; top: 0; left: 0; right: 0; height: 3px;
+            background: rgba(99,102,241,0.1); z-index: 100;
+        }
+        .progress-bar-fill {
+            height: 100%; background: var(--gradient);
+            transition: width 0.4s ease; width: 0%;
+        }
+
+        /* Admin Panel */
+        .admin-toggle {
+            position: fixed; bottom: 1rem; right: 1rem;
+            padding: 0.5rem 1rem; border-radius: 8px;
+            background: rgba(99,102,241,0.1); border: 1px solid rgba(99,102,241,0.2);
+            color: var(--accent-light); font-family: inherit; font-size: 0.7rem;
+            font-weight: 600; cursor: pointer; z-index: 50;
+        }
+        .admin-panel {
+            display: none; position: fixed; bottom: 3.5rem; right: 1rem;
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 12px; padding: 1.25rem; min-width: 260px;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.5); z-index: 50;
+        }
+        .admin-panel.show { display: block; }
+        .admin-panel h4 {
+            font-size: 0.8rem; font-weight: 700; margin-bottom: 0.75rem;
+            color: var(--accent-light);
+        }
+        .admin-stat {
+            display: flex; justify-content: space-between;
+            font-size: 0.78rem; padding: 0.3rem 0;
+            border-bottom: 1px solid rgba(26,42,82,0.4);
+        }
+        .admin-stat:last-child { border-bottom: none; }
+        .admin-stat .label { color: var(--text-muted); }
+        .admin-stat .value { color: var(--text); font-weight: 600; }
+        .export-btn {
+            margin-top: 0.75rem; width: 100%; padding: 0.5rem;
+            background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.25);
+            border-radius: 8px; color: var(--green); font-family: inherit;
+            font-size: 0.75rem; font-weight: 600; cursor: pointer;
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center; padding: 2rem; font-size: 0.72rem;
+            color: var(--text-muted); border-top: 1px solid var(--border);
+        }
+
+        @media (max-width: 600px) {
+            .input-row { flex-direction: column; }
+            .q-card { padding: 1.25rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill"></div></div>
+
+<!-- HEADER -->
+<div class="header">
+    <div class="logo">
+        <div class="logo-icon">DG</div>
+        <div class="logo-text">DeGhost</div>
+    </div>
+    <div class="badge">⏱️ Takes 2 minutes</div>
+    <h1>Remote Interview <span class="gradient-text">Integrity Survey</span></h1>
+    <p>Help us understand how AI cheating impacts remote hiring in India. Your responses shape what we build next.</p>
+</div>
+
+<!-- FORM -->
+<div class="form-container" id="surveyForm">
+
+    <!-- Q1: Role -->
+    <div class="q-card required" data-q="1">
+        <div class="q-number">Question 1 of 8</div>
+        <div class="q-label">What best describes your role?</div>
+        <div class="q-hint">Select one</div>
+        <div class="options">
+            <label class="option-label"><input type="radio" name="role" value="Engineering Manager / Tech Lead" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">Engineering Manager / Tech Lead</span></label>
+            <label class="option-label"><input type="radio" name="role" value="VP / Director of Engineering" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">VP / Director of Engineering</span></label>
+            <label class="option-label"><input type="radio" name="role" value="Technical Recruiter / Talent Acquisition" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">Technical Recruiter / Talent Acquisition</span></label>
+            <label class="option-label"><input type="radio" name="role" value="HR / People Operations" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">HR / People Operations</span></label>
+            <label class="option-label"><input type="radio" name="role" value="Founder / CTO" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">Founder / CTO</span></label>
+            <label class="option-label"><input type="radio" name="role" value="Other" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">Other</span></label>
+        </div>
+    </div>
+
+    <!-- Q2: Company Size -->
+    <div class="q-card required" data-q="2">
+        <div class="q-number">Question 2 of 8</div>
+        <div class="q-label">How large is your company?</div>
+        <div class="q-hint">Select one</div>
+        <div class="options">
+            <label class="option-label"><input type="radio" name="company_size" value="1-50 employees" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">1–50 employees (Startup)</span></label>
+            <label class="option-label"><input type="radio" name="company_size" value="51-200 employees" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">51–200 employees (Growth stage)</span></label>
+            <label class="option-label"><input type="radio" name="company_size" value="201-1000 employees" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">201–1,000 employees (Mid-size)</span></label>
+            <label class="option-label"><input type="radio" name="company_size" value="1001-5000 employees" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">1,001–5,000 employees (Large)</span></label>
+            <label class="option-label"><input type="radio" name="company_size" value="5000+ employees" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">5,000+ employees (Enterprise / MNC)</span></label>
+        </div>
+    </div>
+
+    <!-- Q3: Interview Volume -->
+    <div class="q-card required" data-q="3">
+        <div class="q-number">Question 3 of 8</div>
+        <div class="q-label">How many remote technical interviews does your team conduct per month?</div>
+        <div class="q-hint">Select one</div>
+        <div class="options">
+            <label class="option-label"><input type="radio" name="interview_volume" value="Less than 10" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">Less than 10</span></label>
+            <label class="option-label"><input type="radio" name="interview_volume" value="10-30" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">10–30</span></label>
+            <label class="option-label"><input type="radio" name="interview_volume" value="31-100" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">31–100</span></label>
+            <label class="option-label"><input type="radio" name="interview_volume" value="100-500" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">100–500</span></label>
+            <label class="option-label"><input type="radio" name="interview_volume" value="500+" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">500+ (Mass hiring / IT services)</span></label>
+        </div>
+    </div>
+
+    <!-- Q4: Cheating Experience -->
+    <div class="q-card required" data-q="4">
+        <div class="q-number">Question 4 of 8</div>
+        <div class="q-label">Have you encountered or suspected AI-assisted cheating in remote interviews?</div>
+        <div class="q-hint">Tools like Parakeet AI, Chiku, ChatGPT overlays, etc.</div>
+        <div class="options">
+            <label class="option-label"><input type="radio" name="cheating_seen" value="Yes, frequently (multiple times)" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">Yes, frequently (multiple times)</span></label>
+            <label class="option-label"><input type="radio" name="cheating_seen" value="Yes, a few times" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">Yes, a few times</span></label>
+            <label class="option-label"><input type="radio" name="cheating_seen" value="Suspected but couldn't confirm" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">Suspected but couldn't confirm</span></label>
+            <label class="option-label"><input type="radio" name="cheating_seen" value="No, never noticed" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">No, never noticed</span></label>
+            <label class="option-label"><input type="radio" name="cheating_seen" value="We don't do remote interviews" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">We don't do remote interviews</span></label>
+        </div>
+    </div>
+
+    <!-- Q5: Current Solutions -->
+    <div class="q-card" data-q="5">
+        <div class="q-number">Question 5 of 8</div>
+        <div class="q-label">How do you currently handle suspected cheating?</div>
+        <div class="q-hint">Select all that apply</div>
+        <div class="options">
+            <label class="option-label"><input type="checkbox" name="current_solution" value="We moved to in-person / onsite interviews" onchange="updateProgress()"><span class="check-box"></span><span class="option-text">Moved back to in-person / onsite interviews</span></label>
+            <label class="option-label"><input type="checkbox" name="current_solution" value="We use proctoring tools (Mettl, HackerRank, etc.)" onchange="updateProgress()"><span class="check-box"></span><span class="option-text">Use proctoring tools (Mettl, HackerRank ProctorU, etc.)</span></label>
+            <label class="option-label"><input type="checkbox" name="current_solution" value="Interviewers manually watch for suspicious behavior" onchange="updateProgress()"><span class="check-box"></span><span class="option-text">Interviewers manually watch for suspicious behavior</span></label>
+            <label class="option-label"><input type="checkbox" name="current_solution" value="Added follow-up live coding rounds" onchange="updateProgress()"><span class="check-box"></span><span class="option-text">Added follow-up live coding / pair programming rounds</span></label>
+            <label class="option-label"><input type="checkbox" name="current_solution" value="Nothing - we have no solution" onchange="updateProgress()"><span class="check-box"></span><span class="option-text">Nothing — we have no solution for this</span></label>
+        </div>
+    </div>
+
+    <!-- Q6: Willingness -->
+    <div class="q-card required" data-q="6">
+        <div class="q-number">Question 6 of 8</div>
+        <div class="q-label">If a tool could detect invisible AI overlays during remote interviews in real-time, how interested would you be?</div>
+        <div class="q-hint">Select one</div>
+        <div class="options">
+            <label class="option-label"><input type="radio" name="interest" value="Very interested - would pilot immediately" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">Very interested — would pilot immediately</span></label>
+            <label class="option-label"><input type="radio" name="interest" value="Interested - would like to see a demo" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">Interested — would like to see a demo</span></label>
+            <label class="option-label"><input type="radio" name="interest" value="Somewhat interested - need more info" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">Somewhat interested — need more information</span></label>
+            <label class="option-label"><input type="radio" name="interest" value="Not interested" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">Not interested right now</span></label>
+        </div>
+    </div>
+
+    <!-- Q7: Budget -->
+    <div class="q-card required" data-q="7">
+        <div class="q-number">Question 7 of 8</div>
+        <div class="q-label">What would you consider reasonable pricing for this kind of tool?</div>
+        <div class="q-hint">Per interview session pricing</div>
+        <div class="options">
+            <label class="option-label"><input type="radio" name="budget" value="₹100-300 per interview (~$1-4)" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">₹100–300 per interview (~$1–4)</span></label>
+            <label class="option-label"><input type="radio" name="budget" value="₹300-800 per interview (~$4-10)" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">₹300–800 per interview (~$4–10)</span></label>
+            <label class="option-label"><input type="radio" name="budget" value="₹800-1500 per interview (~$10-18)" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">₹800–1,500 per interview (~$10–18)</span></label>
+            <label class="option-label"><input type="radio" name="budget" value="Monthly subscription model preferred" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">Prefer monthly subscription model</span></label>
+            <label class="option-label"><input type="radio" name="budget" value="Only free / included in existing tools" onchange="updateProgress()"><span class="radio-dot"></span><span class="option-text">Only if free / included in existing tools</span></label>
+        </div>
+    </div>
+
+    <!-- Q8: Contact -->
+    <div class="q-card" data-q="8">
+        <div class="q-number">Question 8 of 8</div>
+        <div class="q-label">Want to see DeGhost in action?</div>
+        <div class="q-hint">Leave your details for a free demo. Completely optional.</div>
+        <div class="input-row" style="margin-bottom: 0.75rem;">
+            <div class="input-group">
+                <span class="input-label">Name</span>
+                <input type="text" class="text-input" name="name" placeholder="Your name">
+            </div>
+            <div class="input-group">
+                <span class="input-label">Company</span>
+                <input type="text" class="text-input" name="company" placeholder="Company name">
+            </div>
+        </div>
+        <div style="margin-bottom: 0.75rem;">
+            <span class="input-label">Email</span>
+            <input type="email" class="text-input" name="email" placeholder="you@company.com">
+        </div>
+        <div>
+            <span class="input-label">Phone (optional)</span>
+            <input type="tel" class="text-input" name="phone" placeholder="+91 98765 43210">
+        </div>
+    </div>
+
+    <!-- Submit -->
+    <div class="submit-section">
+        <button class="submit-btn" onclick="submitSurvey()">Submit Survey →</button>
+        <div class="submit-note">Your data is confidential and used only for product research.</div>
+    </div>
+
+</div>
+
+<!-- SUCCESS SCREEN -->
+<div class="success-screen" id="successScreen">
+    <div class="success-icon">✓</div>
+    <h2>Thank you! 🎉</h2>
+    <p>Your responses are invaluable. If you left your contact details, we'll reach out with a free demo of DeGhost within 48 hours.</p>
+    <p style="margin-top: 1.5rem; font-size: 0.8rem; color: var(--text-muted);">
+        Know someone who deals with remote interview integrity?<br>
+        <a href="" id="shareLink" style="color: var(--accent-light);" onclick="copyLink(event)">📋 Copy survey link to share</a>
+    </p>
+</div>
+
+<!-- ADMIN PANEL -->
+<button class="admin-toggle" onclick="toggleAdmin()">📊 Responses</button>
+<div class="admin-panel" id="adminPanel">
+    <h4>📊 Survey Responses</h4>
+    <div id="adminStats"></div>
+    <button class="export-btn" onclick="exportCSV()">⬇ Export as CSV</button>
+    <button class="export-btn" style="margin-top: 0.4rem; background: rgba(99,102,241,0.1); border-color: rgba(99,102,241,0.25); color: var(--accent-light);" onclick="clearData()">🗑 Clear All Data</button>
+</div>
+
+<!-- FOOTER -->
+<div class="footer">
+    © 2026 DeGhost — De-ghosting Remote Interviews
+</div>
+
+<script>
+const STORAGE_KEY = 'deghost_survey_responses';
+const TOTAL_REQUIRED = 6;
+
+function getResponses() {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+}
+
+function updateProgress() {
+    let answered = 0;
+    const radios = ['role', 'company_size', 'interview_volume', 'cheating_seen', 'interest', 'budget'];
+    radios.forEach(name => {
+        if (document.querySelector(`input[name="${name}"]:checked`)) answered++;
+    });
+    const checkboxes = document.querySelectorAll('input[name="current_solution"]:checked');
+    if (checkboxes.length > 0) answered += 0.5;
+    const pct = Math.min((answered / TOTAL_REQUIRED) * 100, 100);
+    document.getElementById('progressFill').style.width = pct + '%';
+}
+
+function submitSurvey() {
+    // Validate required
+    const required = ['role', 'company_size', 'interview_volume', 'cheating_seen', 'interest', 'budget'];
+    for (const name of required) {
+        if (!document.querySelector(`input[name="${name}"]:checked`)) {
+            alert('Please answer all required questions (marked with *)');
+            document.querySelector(`[data-q] input[name="${name}"]`).closest('.q-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+    }
+
+    // Collect data
+    const data = { timestamp: new Date().toISOString() };
+    required.forEach(name => {
+        data[name] = document.querySelector(`input[name="${name}"]:checked`).value;
+    });
+
+    // Checkboxes
+    const checked = document.querySelectorAll('input[name="current_solution"]:checked');
+    data.current_solution = Array.from(checked).map(c => c.value).join('; ') || 'Not answered';
+
+    // Text fields
+    ['name', 'company', 'email', 'phone'].forEach(field => {
+        const el = document.querySelector(`input[name="${field}"]`);
+        data[field] = el ? el.value.trim() : '';
+    });
+
+    // Save
+    const responses = getResponses();
+    responses.push(data);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(responses));
+
+    // Show success
+    document.getElementById('surveyForm').style.display = 'none';
+    document.getElementById('successScreen').classList.add('show');
+    document.getElementById('progressFill').style.width = '100%';
+    document.getElementById('shareLink').href = window.location.href;
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function toggleAdmin() {
+    const panel = document.getElementById('adminPanel');
+    panel.classList.toggle('show');
+    if (panel.classList.contains('show')) refreshAdmin();
+}
+
+function refreshAdmin() {
+    const responses = getResponses();
+    const stats = document.getElementById('adminStats');
+    if (responses.length === 0) {
+        stats.innerHTML = '<div style="font-size:0.78rem;color:var(--text-muted);padding:0.5rem 0;">No responses yet</div>';
+        return;
+    }
+
+    // Count key metrics
+    const cheating = responses.filter(r =>
+        r.cheating_seen && (r.cheating_seen.includes('frequently') || r.cheating_seen.includes('few times') || r.cheating_seen.includes('Suspected'))
+    ).length;
+    const interested = responses.filter(r =>
+        r.interest && (r.interest.includes('Very') || r.interest.includes('Interested'))
+    ).length;
+    const withEmail = responses.filter(r => r.email && r.email.includes('@')).length;
+
+    stats.innerHTML = `
+        <div class="admin-stat"><span class="label">Total responses</span><span class="value">${responses.length}</span></div>
+        <div class="admin-stat"><span class="label">Seen cheating</span><span class="value">${cheating} (${Math.round(cheating/responses.length*100)}%)</span></div>
+        <div class="admin-stat"><span class="label">Interested in demo</span><span class="value">${interested} (${Math.round(interested/responses.length*100)}%)</span></div>
+        <div class="admin-stat"><span class="label">Left email</span><span class="value">${withEmail}</span></div>
+    `;
+}
+
+function exportCSV() {
+    const responses = getResponses();
+    if (responses.length === 0) { alert('No responses to export'); return; }
+
+    const headers = Object.keys(responses[0]);
+    const csvRows = [headers.join(',')];
+    responses.forEach(row => {
+        csvRows.push(headers.map(h => `"${(row[h] || '').replace(/"/g, '""')}"`).join(','));
+    });
+
+    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `deghost_survey_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+function clearData() {
+    if (confirm('Delete all survey responses? This cannot be undone.')) {
+        localStorage.removeItem(STORAGE_KEY);
+        refreshAdmin();
+    }
+}
+
+function copyLink(e) {
+    e.preventDefault();
+    navigator.clipboard.writeText(window.location.href);
+    e.target.textContent = '✅ Link copied!';
+    setTimeout(() => { e.target.textContent = '📋 Copy survey link to share'; }, 2000);
+}
+</script>
+
+</body>
+</html>

@@ -1,5 +1,5 @@
 """
-TrustLayer — Sales Demo Mode
+DeGhost — Sales Demo Mode
 ===============================
 Sends realistic simulated detections to the dashboard server
 for investor demos, sales presentations, and trade shows.
@@ -186,7 +186,7 @@ if __name__ == '__main__':
         print("      Start the server first:")
         print("        python server.py")
         print("      or:")
-        print("        TrustLayer.exe\n")
+        print("        DeGhost.exe\n")
         sys.exit(1)
 
     run_demo(mode)

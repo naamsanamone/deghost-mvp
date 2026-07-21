@@ -1,12 +1,12 @@
-# TrustLayer — Interview Integrity Platform
+# DeGhost — Interview Integrity Platform
 
 > Detect and expose hidden AI overlays that cheat tools use to evade screen capture during remote interviews.
 
 ## What It Does
 
-TrustLayer scans Windows for processes using **`SetWindowDisplayAffinity`** — the Win32 API that makes windows invisible to screen sharing (Zoom, Teams, Meet). Tools like Parakeet AI, Chiku AI, Interview Copilot, and others exploit this API to feed candidates AI-generated answers undetected.
+DeGhost scans Windows for processes using **`SetWindowDisplayAffinity`** — the Win32 API that makes windows invisible to screen sharing (Zoom, Teams, Meet). Tools like Parakeet AI, Chiku AI, Interview Copilot, and others exploit this API to feed candidates AI-generated answers undetected.
 
-**TrustLayer catches them.**
+**DeGhost catches them.**
 
 ## Key Features
 
@@ -38,10 +38,10 @@ Open `http://localhost:8080` in your browser.
 ```bash
 # Build the EXE
 pip install pyinstaller fpdf2 requests Pillow numpy lxml
-python -m PyInstaller --clean trustlayer.spec
+python -m PyInstaller --clean deghost.spec
 
 # Run it
-dist\TrustLayer.exe
+dist\DeGhost.exe
 ```
 
 ### Demo Mode
@@ -55,7 +55,7 @@ python demo.py --instant # All 4 threats at once
 
 ```
 ┌─────────────────────────────────────────┐
-│              TrustLayer.exe             │
+│               DeGhost.exe               │
 │  ┌──────────┐    ┌───────────────────┐  │
 │  │ Scanner  │───→│   HTTP Server     │  │
 │  │ (Thread) │    │   :8080           │  │
@@ -102,7 +102,7 @@ python fp_test.py --live   # Full suite with live window scan
 | `launcher.py` | EXE entry point |
 | `demo.py` | Sales demo threat simulator |
 | `fp_test.py` | False positive test suite |
-| `trustlayer.spec` | PyInstaller build config |
+| `deghost.spec` | PyInstaller build config |
 
 ## License
 
