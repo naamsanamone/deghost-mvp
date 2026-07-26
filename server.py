@@ -35,7 +35,7 @@ lock = threading.Lock()
 alerted_exes = {}  # Server-side dedup: exe_path -> last_seen_time
 DEDUP_WINDOW = 30  # seconds — allow re-detection after this window
 LAST_ALERT_TIME = {"time": 0}  # Track when last alert was received
-CLEAR_AFTER = 10  # seconds — move alerts to history if no new alerts for this long
+CLEAR_AFTER = 35  # seconds — must be > DEDUP_WINDOW to avoid premature resolve
 
 
 class DeGhostHandler(http.server.SimpleHTTPRequestHandler):
