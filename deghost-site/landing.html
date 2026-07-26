@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeGhost — De-ghosting Remote Interviews</title>
+    <meta name="description" content="DeGhost detects invisible AI cheating tools during remote technical interviews. Restore confidence in virtual hiring with real-time integrity monitoring.">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #050a18;
+            --bg-section: #0a1128;
+            --bg-card: #111d3a;
+            --bg-card-hover: #162448;
+            --border: #1a2a52;
+            --text-primary: #f0f4ff;
+            --text-secondary: #8ba3d4;
+            --text-muted: #4a6294;
+            --accent: #6366f1;
+            --accent-light: #818cf8;
+            --accent-glow: rgba(99, 102, 241, 0.15);
+            --accent-red: #ef4444;
+            --accent-green: #10b981;
+            --accent-amber: #f59e0b;
+            --gradient-1: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a855f7 100%);
+            --gradient-2: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* --- Navbar --- */
+        .nav {
+            position: fixed; top: 0; width: 100%; z-index: 1000;
+            padding: 1rem 2rem;
+            display: flex; align-items: center; justify-content: space-between;
+            background: rgba(5, 10, 24, 0.85);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(26, 42, 82, 0.5);
+        }
+        .nav-brand { display: flex; align-items: center; gap: 0.6rem; }
+        .nav-logo {
+            width: 34px; height: 34px;
+            background: var(--gradient-1);
+            border-radius: 9px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 0.9rem; color: white;
+        }
+        .nav-name { font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; }
+        .nav-links { display: flex; align-items: center; gap: 2rem; list-style: none; }
+        .nav-links a {
+            color: var(--text-secondary); text-decoration: none;
+            font-size: 0.85rem; font-weight: 500; transition: color 0.2s;
+        }
+        .nav-links a:hover { color: var(--text-primary); }
+
+        .btn {
+            display: inline-flex; align-items: center; gap: 0.4rem;
+            padding: 0.6rem 1.4rem; border-radius: 10px;
+            font-weight: 600; font-size: 0.85rem; text-decoration: none;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer; border: none; font-family: inherit;
+        }
+        .btn-primary {
+            background: var(--gradient-1); color: white;
+            box-shadow: 0 4px 20px rgba(99, 102, 241, 0.3);
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(99, 102, 241, 0.4);
+        }
+        .btn-outline {
+            background: transparent; color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+        .btn-outline:hover { background: var(--bg-card); border-color: var(--accent); }
+        .btn-ghost {
+            background: rgba(99, 102, 241, 0.08); color: var(--accent-light);
+            border: 1px solid rgba(99, 102, 241, 0.2);
+        }
+        .btn-ghost:hover { background: rgba(99, 102, 241, 0.15); }
+
+        /* --- Hero --- */
+        .hero {
+            padding: 10rem 2rem 6rem; text-align: center;
+            position: relative; overflow: hidden;
+        }
+        .hero::before {
+            content: ''; position: absolute;
+            top: -50%; left: 50%; transform: translateX(-50%);
+            width: 800px; height: 800px;
+            background: radial-gradient(circle, rgba(99, 102, 241, 0.08) 0%, transparent 70%);
+            pointer-events: none;
+        }
+        .hero-badge {
+            display: inline-flex; align-items: center; gap: 0.5rem;
+            padding: 0.4rem 1rem;
+            background: var(--accent-glow);
+            border: 1px solid rgba(99, 102, 241, 0.25);
+            border-radius: 100px;
+            font-size: 0.75rem; font-weight: 600; color: var(--accent-light);
+            margin-bottom: 1.5rem;
+        }
+        .hero-badge-dot {
+            width: 6px; height: 6px;
+            background: var(--accent-green);
+            border-radius: 50%; animation: pulse-dot 2s infinite;
+        }
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; } 50% { opacity: 0.4; }
+        }
+        .hero h1 {
+            font-size: clamp(2.5rem, 5.5vw, 4.2rem);
+            font-weight: 900; letter-spacing: -0.04em;
+            line-height: 1.1; margin-bottom: 1.25rem;
+            max-width: 850px; margin-left: auto; margin-right: auto;
+        }
+        .hero h1 .gradient-text {
+            background: var(--gradient-1);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .hero-subtitle {
+            font-size: 1.15rem; color: var(--text-secondary);
+            max-width: 620px; margin: 0 auto 2.5rem;
+            line-height: 1.7; font-weight: 400;
+        }
+        .hero-buttons {
+            display: flex; align-items: center; justify-content: center;
+            gap: 1rem; margin-bottom: 4rem;
+        }
+        .hero-buttons .btn { padding: 0.75rem 1.75rem; font-size: 0.9rem; }
+        .hero-proof {
+            display: flex; align-items: center; justify-content: center;
+            gap: 2.5rem; font-size: 0.8rem; color: var(--text-muted);
+        }
+        .hero-proof-item { display: flex; align-items: center; gap: 0.4rem; }
+        .hero-proof-item strong { color: var(--text-secondary); }
+
+        /* --- Stats Bar --- */
+        .stats-bar {
+            max-width: 900px; margin: -2rem auto 3rem;
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+            background: var(--border); border-radius: 16px; overflow: hidden;
+            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.3);
+        }
+        .stat-item {
+            background: var(--bg-card); padding: 1.5rem 1rem; text-align: center;
+        }
+        .stat-number {
+            font-size: 2rem; font-weight: 900;
+            background: var(--gradient-1);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .stat-label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600; margin-top: 0.25rem; }
+
+        /* --- Dashboard Preview --- */
+        .preview-section {
+            padding: 0 2rem 6rem; max-width: 1100px; margin: 0 auto;
+        }
+        .preview-frame {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 16px; overflow: hidden;
+            box-shadow: 0 25px 80px rgba(0, 0, 0, 0.4), 0 0 60px var(--accent-glow);
+        }
+        .preview-topbar {
+            display: flex; align-items: center; gap: 0.5rem;
+            padding: 0.75rem 1rem;
+            background: rgba(0, 0, 0, 0.3); border-bottom: 1px solid var(--border);
+        }
+        .preview-dot { width: 10px; height: 10px; border-radius: 50%; }
+        .preview-dot.red { background: #ff5f57; }
+        .preview-dot.yellow { background: #febc2e; }
+        .preview-dot.green { background: #28c840; }
+        .preview-url {
+            margin-left: 0.75rem; font-size: 0.7rem; color: var(--text-muted);
+            background: rgba(0,0,0,0.3); padding: 0.25rem 0.75rem;
+            border-radius: 6px; flex: 1; max-width: 300px;
+        }
+        .preview-content { padding: 0; }
+        .preview-content img { width: 100%; display: block; }
+        .preview-placeholder {
+            color: var(--text-muted); font-size: 0.9rem; padding: 4rem 2rem; text-align: center;
+        }
+        .preview-placeholder .big-emoji { font-size: 3rem; margin-bottom: 1rem; }
+
+        /* --- Container --- */
+        .container { max-width: 1100px; margin: 0 auto; }
+        .section-label {
+            font-size: 0.7rem; text-transform: uppercase;
+            letter-spacing: 0.15em; font-weight: 700;
+            color: var(--accent-light); margin-bottom: 0.75rem;
+        }
+        .section-title {
+            font-size: clamp(1.75rem, 3vw, 2.5rem); font-weight: 800;
+            letter-spacing: -0.03em; margin-bottom: 1rem; line-height: 1.2;
+        }
+        .section-subtitle {
+            font-size: 1.05rem; color: var(--text-secondary);
+            max-width: 600px; margin-bottom: 3rem; line-height: 1.7;
+        }
+
+        /* --- Problem Section --- */
+        .problem {
+            padding: 6rem 2rem; background: var(--bg-section);
+            border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+        }
+        .problem-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
+        .problem-card {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 14px; padding: 1.75rem; transition: all 0.3s;
+        }
+        .problem-card:hover {
+            transform: translateY(-4px); border-color: rgba(239, 68, 68, 0.3);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+        }
+        .problem-icon { font-size: 1.75rem; margin-bottom: 1rem; }
+        .problem-card h3 { font-size: 1rem; font-weight: 700; margin-bottom: 0.5rem; }
+        .problem-card p { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.6; }
+
+        /* --- How It Works --- */
+        .how-it-works { padding: 6rem 2rem; }
+        .steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; position: relative; }
+        .step-card {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 14px; padding: 2rem; text-align: center; transition: all 0.3s;
+        }
+        .step-card:hover {
+            transform: translateY(-4px); border-color: rgba(99, 102, 241, 0.4);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+        }
+        .step-number {
+            width: 48px; height: 48px; background: var(--gradient-1);
+            border-radius: 14px; display: flex; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 1.2rem; margin: 0 auto 1.25rem;
+        }
+        .step-card h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 0.5rem; }
+        .step-card p { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.6; }
+
+        /* --- What We Catch --- */
+        .detection {
+            padding: 6rem 2rem; background: var(--bg-section);
+            border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+        }
+        .detection-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem; }
+        .detection-card {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 14px; padding: 1.75rem; display: flex; gap: 1rem; transition: all 0.3s;
+        }
+        .detection-card:hover { transform: translateY(-3px); border-color: rgba(99, 102, 241, 0.3); }
+        .detection-icon {
+            width: 44px; height: 44px; min-width: 44px;
+            background: var(--accent-glow); border-radius: 12px;
+            display: flex; align-items: center; justify-content: center; font-size: 1.2rem;
+        }
+        .detection-card h3 { font-size: 0.95rem; font-weight: 700; margin-bottom: 0.3rem; }
+        .detection-card p { font-size: 0.8rem; color: var(--text-secondary); line-height: 1.5; }
+
+        /* --- Evidence Section --- */
+        .evidence { padding: 6rem 2rem; }
+        .evidence-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
+        .evidence-card {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 14px; padding: 1.75rem; text-align: center; transition: all 0.3s;
+        }
+        .evidence-card:hover {
+            transform: translateY(-3px); border-color: rgba(16, 185, 129, 0.3);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+        }
+        .evidence-icon { font-size: 2rem; margin-bottom: 0.75rem; }
+        .evidence-card h3 { font-size: 0.95rem; font-weight: 700; margin-bottom: 0.3rem; }
+        .evidence-card p { font-size: 0.8rem; color: var(--text-secondary); line-height: 1.5; }
+
+        /* --- Proven Section --- */
+        .proven { padding: 6rem 2rem; background: var(--bg-section); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+        .proven-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
+        .proven-card {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 14px; padding: 1.75rem; text-align: center; transition: all 0.3s;
+        }
+        .proven-card:hover {
+            transform: translateY(-3px); border-color: var(--accent-red);
+            box-shadow: 0 0 30px rgba(239, 68, 68, 0.1);
+        }
+        .proven-status {
+            display: inline-flex; align-items: center; gap: 0.3rem;
+            padding: 0.25rem 0.75rem; border-radius: 6px;
+            font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+            background: rgba(239, 68, 68, 0.12); color: var(--accent-red);
+            border: 1px solid rgba(239, 68, 68, 0.25); margin-bottom: 0.75rem;
+        }
+        .proven-name { font-size: 1.1rem; font-weight: 800; margin-bottom: 0.25rem; }
+        .proven-type { font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 0.15rem; }
+        .proven-detail {
+            font-size: 0.72rem; color: var(--text-muted);
+            font-family: 'SF Mono', 'Fira Code', monospace;
+        }
+
+        /* --- Pricing --- */
+        .pricing { padding: 6rem 2rem; }
+        .pricing-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; max-width: 1000px; margin: 0 auto; }
+        .pricing-card {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 16px; padding: 2.25rem; text-align: center; transition: all 0.3s;
+            position: relative;
+        }
+        .pricing-card:hover { transform: translateY(-4px); box-shadow: 0 16px 50px rgba(0,0,0,0.3); }
+        .pricing-card.featured {
+            border-color: var(--accent); box-shadow: 0 0 40px var(--accent-glow);
+        }
+        .pricing-badge {
+            position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+            background: var(--gradient-1); color: white; padding: 0.25rem 1rem;
+            border-radius: 100px; font-size: 0.65rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+        .pricing-tier { font-size: 0.75rem; color: var(--accent-light); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.5rem; }
+        .pricing-price { font-size: 2.5rem; font-weight: 900; margin-bottom: 0.25rem; }
+        .pricing-price span { font-size: 0.9rem; font-weight: 400; color: var(--text-muted); }
+        .pricing-desc { font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 1.5rem; line-height: 1.5; }
+        .pricing-features { list-style: none; text-align: left; margin-bottom: 1.75rem; }
+        .pricing-features li {
+            font-size: 0.82rem; color: var(--text-secondary);
+            padding: 0.4rem 0; border-bottom: 1px solid rgba(26, 42, 82, 0.5);
+            display: flex; align-items: center; gap: 0.5rem;
+        }
+        .pricing-features li:last-child { border-bottom: none; }
+        .check { color: var(--accent-green); font-weight: bold; }
+        .pricing-card .btn { width: 100%; justify-content: center; padding: 0.7rem 1rem; }
+
+        /* --- CTA --- */
+        .cta {
+            padding: 6rem 2rem; text-align: center;
+            background: var(--bg-section); border-top: 1px solid var(--border);
+            position: relative; overflow: hidden;
+        }
+        .cta::before {
+            content: ''; position: absolute;
+            top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 600px; height: 600px;
+            background: radial-gradient(circle, rgba(99, 102, 241, 0.06) 0%, transparent 70%);
+            pointer-events: none;
+        }
+        .cta h2 { font-size: clamp(1.75rem, 3vw, 2.5rem); font-weight: 800; margin-bottom: 1rem; letter-spacing: -0.03em; }
+        .cta p { font-size: 1.05rem; color: var(--text-secondary); margin-bottom: 2rem; max-width: 500px; margin-left: auto; margin-right: auto; }
+        .cta .btn { padding: 0.85rem 2rem; font-size: 0.95rem; }
+
+        .cta-form {
+            display: flex; flex-direction: column; align-items: center;
+            gap: 0.75rem; max-width: 420px; margin: 0 auto; position: relative; z-index: 1;
+        }
+        .cta-form input {
+            width: 100%; padding: 0.8rem 1.1rem;
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 10px; color: var(--text-primary);
+            font-family: inherit; font-size: 0.9rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            outline: none;
+        }
+        .cta-form input::placeholder { color: var(--text-muted); }
+        .cta-form input:focus {
+            border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+        .cta-form .btn { width: 100%; justify-content: center; }
+        .cta-form .form-row {
+            display: flex; gap: 0.75rem; width: 100%;
+        }
+        .cta-form .form-row input { flex: 1; }
+        .cta-success {
+            display: none; text-align: center; padding: 1.5rem;
+            background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25);
+            border-radius: 14px; max-width: 420px; margin: 0 auto;
+            animation: fadeInUp 0.4s ease;
+        }
+        .cta-success.show { display: block; }
+        .cta-success h3 { color: var(--accent-green); font-size: 1.1rem; margin-bottom: 0.4rem; }
+        .cta-success p { color: var(--text-secondary); font-size: 0.85rem; }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- Footer --- */
+        .footer {
+            padding: 2rem; text-align: center; font-size: 0.75rem;
+            color: var(--text-muted); border-top: 1px solid var(--border);
+        }
+
+        /* --- Responsive --- */
+        @media (max-width: 900px) {
+            .problem-grid, .steps-grid, .detection-grid, .proven-grid, .evidence-grid, .pricing-grid, .stats-bar {
+                grid-template-columns: 1fr;
+            }
+            .nav-links { display: none; }
+            .hero { padding: 8rem 1.5rem 4rem; }
+        }
+        @media (max-width: 600px) {
+            .hero-buttons { flex-direction: column; }
+            .hero-proof { flex-direction: column; gap: 0.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navigation -->
+    <nav class="nav">
+        <div class="nav-brand">
+            <div class="nav-logo">DG</div>
+            <span class="nav-name">DeGhost</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="#problem">Problem</a></li>
+            <li><a href="#how-it-works">How It Works</a></li>
+            <li><a href="#detection">Detection</a></li>
+            <li><a href="#pricing">Pricing</a></li>
+            <li><a href="#vision">Vision</a></li>
+            <li><a href="#cta" class="btn btn-primary">Book a Demo</a></li>
+        </ul>
+    </nav>
+
+    <!-- Hero -->
+    <section class="hero">
+        <div class="hero-badge">
+            <span class="hero-badge-dot"></span>
+            Real-time invisible overlay detection
+        </div>
+        <h1>
+            Invisible AI cheating tools exist.<br>
+            <span class="gradient-text">We catch them.</span>
+        </h1>
+        <p class="hero-subtitle">
+            DeGhost detects invisible AI cheating overlays that hide from Zoom, Teams, and Meet screen-sharing. We detect at the OS level — protecting interview integrity before the call even begins.
+        </p>
+        <div class="hero-buttons">
+            <a href="#cta" class="btn btn-primary">Book a Demo &rarr;</a>
+            <a href="#how-it-works" class="btn btn-outline">See How It Works</a>
+        </div>
+        <div class="hero-proof">
+            <div class="hero-proof-item">&#128737;&#65039; <strong>Real-time</strong> detection</div>
+            <div class="hero-proof-item">&#9889; <strong>&lt;50ms</strong> detection</div>
+            <div class="hero-proof-item">&#128196; <strong>PDF reports</strong> with forensic evidence</div>
+        </div>
+    </section>
+
+    <!-- Stats Bar -->
+    <section class="stats-bar">
+        <div class="stat-item">
+            <div class="stat-number">100%</div>
+            <div class="stat-label">Detection Rate</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-number">0</div>
+            <div class="stat-label">False Positives</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-number">&lt;50ms</div>
+            <div class="stat-label">Detection Speed</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-number">36MB</div>
+            <div class="stat-label">Lightweight Agent</div>
+        </div>
+    </section>
+
+    <!-- Dashboard Preview -->
+    <section class="preview-section">
+        <div class="preview-frame">
+            <div class="preview-topbar">
+                <div class="preview-dot red"></div>
+                <div class="preview-dot yellow"></div>
+                <div class="preview-dot green"></div>
+                <div class="preview-url">deghost.ai/dashboard</div>
+            </div>
+            <div class="preview-content" style="padding: 3rem 2rem; text-align: center; background: linear-gradient(135deg, rgba(99,102,241,0.05) 0%, rgba(139,92,246,0.08) 100%);">
+                <div style="font-size: 3.5rem; margin-bottom: 1rem;">&#128737;&#65039;</div>
+                <p style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.5rem;">Real-Time Integrity Monitoring</p>
+                <p style="font-size: 0.85rem; color: var(--text-secondary); max-width: 400px; margin: 0 auto;">Live threat detection, risk scoring, forensic evidence collection, and instant PDF reports — all in one dashboard.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Problem -->
+    <section class="problem" id="problem">
+        <div class="container">
+            <div class="section-label">The Problem</div>
+            <h2 class="section-title">Remote interviews are broken.</h2>
+            <p class="section-subtitle">
+                48% of tech interviews show signs of AI cheating. Tools like Parakeet and Chiku create invisible overlays that feed candidates answers in real-time. Each bad hire costs $100K–$240K.
+            </p>
+            <div class="problem-grid">
+                <div class="problem-card">
+                    <div class="problem-icon">&#128123;</div>
+                    <h3>Invisible to Screen Share</h3>
+                    <p>AI overlay tools hide from Zoom, Teams, and Meet. The interviewer literally cannot see them during screen-sharing.</p>
+                </div>
+                <div class="problem-card">
+                    <div class="problem-icon">&#9992;&#65039;</div>
+                    <h3>$2,000+ Per Onsite Interview</h3>
+                    <p>Going back to onsite to avoid cheating costs $2,000+ per candidate in travel and logistics. Remote hiring should be the answer — but only if you can trust it.</p>
+                </div>
+                <div class="problem-card">
+                    <div class="problem-icon">&#128275;</div>
+                    <h3>Proctoring Tools Don't Work</h3>
+                    <p>Existing proctoring monitors browsers and webcams. AI-era cheating happens at the OS level — where they can't see.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works -->
+    <section class="how-it-works" id="how-it-works">
+        <div class="container">
+            <div class="section-label">How It Works</div>
+            <h2 class="section-title">Zero install. Zero friction. Full protection.</h2>
+            <p class="section-subtitle">
+                Recruiters send a DeGhost-protected interview link. Candidates join with one click. Integrity monitoring runs automatically in the background.
+            </p>
+            <div class="steps-grid">
+                <div class="step-card">
+                    <div class="step-number">1</div>
+                    <h3>Send Interview Link</h3>
+                    <p>Recruiter schedules an interview through DeGhost or your existing ATS. Candidate receives a secure interview link — nothing to download or install.</p>
+                </div>
+                <div class="step-card">
+                    <div class="step-number">2</div>
+                    <h3>Automatic Protection</h3>
+                    <p>When the candidate joins, DeGhost's integrity engine activates automatically. It monitors for hidden AI overlays in real-time — invisible to the candidate, zero performance impact.</p>
+                </div>
+                <div class="step-card">
+                    <div class="step-number">3</div>
+                    <h3>Live Results + Report</h3>
+                    <p>Recruiter sees a live integrity dashboard during the interview. After the session, a forensic PDF report with timestamped evidence is ready for HR review.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- What We Catch -->
+    <section class="detection" id="detection">
+        <div class="container">
+            <div class="section-label">What We Catch</div>
+            <h2 class="section-title">We detect the behavior, not the name.</h2>
+            <p class="section-subtitle">
+                Cheating tools disguise themselves with innocent names. We scan for the invisibility behavior itself — no cheating tool can hide from us.
+            </p>
+            <div class="detection-grid">
+                <div class="detection-card">
+                    <div class="detection-icon">&#128269;</div>
+                    <div>
+                        <h3>Invisible Overlay Detection</h3>
+                        <p>Detects any application that hides itself from screen capture and screen-sharing. The exact technique all AI interview cheating tools rely on.</p>
+                    </div>
+                </div>
+                <div class="detection-card">
+                    <div class="detection-icon">&#128247;</div>
+                    <div>
+                        <h3>Screen Capture Comparison</h3>
+                        <p>Compares what's actually on screen vs. what screen-sharing shows. If they differ, something is hiding. We measure exactly how much.</p>
+                    </div>
+                </div>
+                <div class="detection-card">
+                    <div class="detection-icon">&#128203;</div>
+                    <div>
+                        <h3>Forensic Evidence Collection</h3>
+                        <p>Every detection includes digital signatures, file fingerprints, timestamps, and process details. Court-grade evidence you can trust.</p>
+                    </div>
+                </div>
+                <div class="detection-card">
+                    <div class="detection-icon">&#128200;</div>
+                    <div>
+                        <h3>Professional PDF Reports</h3>
+                        <p>Generates detailed integrity reports with risk scoring, detection method badges, and evidence. Ready to share with hiring managers.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Evidence You Can Trust -->
+    <section class="evidence">
+        <div class="container">
+            <div class="section-label">Evidence You Can Trust</div>
+            <h2 class="section-title">Every detection is backed by proof.</h2>
+            <p class="section-subtitle">
+                We don't just say "cheating detected." We provide the forensic evidence to back it up.
+            </p>
+            <div class="evidence-grid">
+                <div class="evidence-card">
+                    <div class="evidence-icon">&#128274;</div>
+                    <h3>Digital Signatures</h3>
+                    <p>Verifies who published the detected software. Catches unsigned and suspiciously-signed applications.</p>
+                </div>
+                <div class="evidence-card">
+                    <div class="evidence-icon">&#129516;</div>
+                    <h3>File Fingerprints</h3>
+                    <p>Cryptographic fingerprint of every detected executable. Renaming the file doesn't change its identity.</p>
+                </div>
+                <div class="evidence-card">
+                    <div class="evidence-icon">&#128200;</div>
+                    <h3>Risk Scoring</h3>
+                    <p>Each detection is weighted by severity: low (suspicious behavior), medium (unrecognized overlay), or high (confirmed evasion tool). Automate your pass/fail criteria.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Proven Results -->
+    <section class="proven" id="proof">
+        <div class="container">
+            <div class="section-label">Proven In The Wild</div>
+            <h2 class="section-title">Already catching real cheating tools.</h2>
+            <p class="section-subtitle">
+                DeGhost has been tested against real AI interview cheating tools — and caught every single one.
+            </p>
+            <div class="proven-grid">
+                <div class="proven-card">
+                    <div class="proven-status">&#128680; Detected</div>
+                    <div class="proven-name">Parakeet AI</div>
+                    <div class="proven-type">Real-time AI answer overlay</div>
+                    <div class="proven-detail">Detected instantly</div>
+                </div>
+                <div class="proven-card">
+                    <div class="proven-status">&#128680; Detected</div>
+                    <div class="proven-name">Chiku AI</div>
+                    <div class="proven-type">Hidden desktop overlay</div>
+                    <div class="proven-detail">Detected instantly</div>
+                </div>
+                <div class="proven-card">
+                    <div class="proven-status">&#128680; Detected</div>
+                    <div class="proven-name">Any Future Tool</div>
+                    <div class="proven-type">Behavior-based detection</div>
+                    <div class="proven-detail">Catches new tools automatically</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pricing -->
+    <section class="pricing" id="pricing">
+        <div class="container">
+            <div class="section-label" style="text-align:center">Pricing</div>
+            <h2 class="section-title" style="text-align:center">Simple, transparent pricing.</h2>
+            <p class="section-subtitle" style="text-align:center; margin-left:auto; margin-right:auto">
+                Start free. Scale as you grow. No hidden fees.
+            </p>
+            <div class="pricing-grid">
+                <div class="pricing-card">
+                    <div class="pricing-tier">Starter</div>
+                    <div class="pricing-price">Free Pilot</div>
+                    <div class="pricing-desc">Try DeGhost on your first 3 interviews</div>
+                    <ul class="pricing-features">
+                        <li><span class="check">&#10003;</span> Up to 3 interviews</li>
+                        <li><span class="check">&#10003;</span> Real-time detection</li>
+                        <li><span class="check">&#10003;</span> Basic PDF reports</li>
+                        <li><span class="check">&#10003;</span> Dashboard access</li>
+                    </ul>
+                    <a href="#cta" class="btn btn-outline">Get Started</a>
+                </div>
+                <div class="pricing-card featured">
+                    <div class="pricing-badge">Most Popular</div>
+                    <div class="pricing-tier">Pro</div>
+                    <div class="pricing-price">$99 <span>/month</span></div>
+                    <div class="pricing-desc">For teams running 20+ remote interviews/month</div>
+                    <ul class="pricing-features">
+                        <li><span class="check">&#10003;</span> Unlimited interviews</li>
+                        <li><span class="check">&#10003;</span> Real-time detection</li>
+                        <li><span class="check">&#10003;</span> Detailed PDF reports</li>
+                        <li><span class="check">&#10003;</span> Pre-interview environment check</li>
+                        <li><span class="check">&#10003;</span> Email support</li>
+                        <li><span class="check">&#10003;</span> ATS integration (coming soon)</li>
+                    </ul>
+                    <a href="#cta" class="btn btn-primary">Start Free Trial</a>
+                </div>
+                <div class="pricing-card">
+                    <div class="pricing-tier">Enterprise</div>
+                    <div class="pricing-price">Custom</div>
+                    <div class="pricing-desc">For organizations running 100+ interviews/month</div>
+                    <ul class="pricing-features">
+                        <li><span class="check">&#10003;</span> Everything in Pro</li>
+                        <li><span class="check">&#10003;</span> Custom integrations</li>
+                        <li><span class="check">&#10003;</span> Dedicated support</li>
+                        <li><span class="check">&#10003;</span> SLA guarantee</li>
+                        <li><span class="check">&#10003;</span> API & SDK access</li>
+                    </ul>
+                    <a href="#cta" class="btn btn-ghost">Contact Sales</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Vision -->
+    <section class="how-it-works" id="vision">
+        <div class="container">
+            <div class="section-label">Our Vision</div>
+            <h2 class="section-title">Interview integrity is just the beginning.</h2>
+            <p class="section-subtitle">
+                The same technology that verifies interview integrity extends to every high-trust digital workflow.
+            </p>
+            <div class="steps-grid">
+                <div class="step-card">
+                    <div class="step-number" style="background: linear-gradient(135deg, #10b981, #059669);">1</div>
+                    <h3>Hiring</h3>
+                    <p>Interview integrity for remote technical interviews. Detect invisible AI cheating overlays in real-time. <strong>Available now.</strong></p>
+                </div>
+                <div class="step-card">
+                    <div class="step-number" style="background: linear-gradient(135deg, #3b82f6, #6366f1);">2</div>
+                    <h3>Assessments</h3>
+                    <p>Proctor online coding tests, take-home assignments, and skill assessments with the same OS-level detection.</p>
+                </div>
+                <div class="step-card">
+                    <div class="step-number" style="background: linear-gradient(135deg, #8b5cf6, #a855f7);">3</div>
+                    <h3>AI Governance</h3>
+                    <p>Enterprise AI usage policies, certification integrity, and compliance — the trust layer for the AI era.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="cta" id="cta">
+        <h2>Ready to trust remote interviews again?</h2>
+        <p>Book a live demo — we'll detect an invisible AI cheating tool in under 5 minutes.</p>
+        <form class="cta-form" id="demo-form" onsubmit="submitDemo(event)">
+            <div class="form-row">
+                <input type="text" name="name" placeholder="Your name" required>
+                <input type="text" name="company" placeholder="Company" required>
+            </div>
+            <input type="email" name="email" placeholder="Work email" required>
+            <button type="submit" class="btn btn-primary">Book a Demo &rarr;</button>
+        </form>
+        <div class="cta-success" id="demo-success">
+            <h3>&#10003; Demo Request Received!</h3>
+            <p>We'll reach out within 24 hours to schedule your live demo.</p>
+        </div>
+    </section>
+
+    <script>
+    function submitDemo(e) {
+        e.preventDefault();
+        const form = e.target;
+        const data = {
+            name: form.name.value,
+            email: form.email.value,
+            company: form.company.value,
+            timestamp: new Date().toISOString()
+        };
+        // Store locally (replace with API endpoint when backend is ready)
+        const demos = JSON.parse(localStorage.getItem('deghost_demos') || '[]');
+        demos.push(data);
+        localStorage.setItem('deghost_demos', JSON.stringify(demos));
+        // Show success
+        form.style.display = 'none';
+        document.getElementById('demo-success').classList.add('show');
+    }
+    </script>
+
+    <!-- Footer -->
+    <footer class="footer">
+        &copy; 2026 DeGhost — De-ghosting Remote Interviews
+    </footer>
+
+</body>
+</html>

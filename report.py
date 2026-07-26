@@ -221,7 +221,11 @@ def generate_report(alerts, session_start, output_path=None):
     pdf.info_row('Session Start:', start_dt.strftime('%Y-%m-%d %H:%M:%S'))
     pdf.info_row('Report Time:', datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
     pdf.info_row('Duration:', duration_str)
-    pdf.info_row('Threats Detected:', str(len(alerts)), DeGhostReport.RED if alerts else DeGhostReport.GREEN)
+    active_count = sum(1 for a in alerts if a.get('status') != 'resolved')
+    resolved_count = sum(1 for a in alerts if a.get('status') == 'resolved')
+    pdf.info_row('Active Threats:', str(active_count), DeGhostReport.RED if active_count else DeGhostReport.GREEN)
+    if resolved_count:
+        pdf.info_row('Resolved Threats:', str(resolved_count), DeGhostReport.ORANGE)
     pdf.ln(1)
     pdf.set_font('Helvetica', 'B', 9)
     pdf.set_text_color(*DeGhostReport.GRAY)
@@ -292,6 +296,17 @@ def generate_report(alerts, session_start, output_path=None):
             pdf.set_text_color(*r_color)
             pdf.cell(50, 5, safe_text(f'Alert #{i+1}  [{risk} - Score {score}]'), new_x=XPos.RIGHT, new_y=YPos.TOP)
 
+            # Status badge (Active / Resolved)
+            alert_status = alert.get('status', 'active')
+            if alert_status == 'resolved':
+                pdf.set_font('Helvetica', 'B', 7)
+                pdf.set_text_color(168, 85, 247)  # Purple
+                pdf.cell(20, 5, '  RESOLVED', new_x=XPos.RIGHT, new_y=YPos.TOP)
+            else:
+                pdf.set_font('Helvetica', 'B', 7)
+                pdf.set_text_color(*DeGhostReport.RED)
+                pdf.cell(20, 5, '  ACTIVE', new_x=XPos.RIGHT, new_y=YPos.TOP)
+
             # Detection method badge
             pdf.set_x(110)
             pdf.detection_badge(method)
@@ -332,6 +347,10 @@ def generate_report(alerts, session_start, output_path=None):
             sig_color = DeGhostReport.GREEN if trusted else DeGhostReport.RED
             pdf.info_row('  Signature:', f'{sig_status} | Signer: {signer}', value_color=sig_color)
             pdf.info_row('  Style Flags:', str(flags)[:70])
+            # Show resolved_at for resolved alerts
+            resolved_at = alert.get('resolved_at')
+            if resolved_at:
+                pdf.info_row('  Resolved At:', str(resolved_at), value_color=(168, 85, 247))
             pdf.set_y(card_y + card_h + 2)
 
     else:

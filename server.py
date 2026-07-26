@@ -27,12 +27,15 @@ except Exception as e:
     REPORT_AVAILABLE = False
 
 # --- Shared State ---
-alerts = []
+alerts = []           # Currently active threats
+alert_history = []    # Resolved past threats (tool closed)
 session_start = datetime.now().isoformat()
 last_heartbeat = {"timestamp": None, "alive": False}
 lock = threading.Lock()
 alerted_exes = {}  # Server-side dedup: exe_path -> last_seen_time
 DEDUP_WINDOW = 30  # seconds — allow re-detection after this window
+LAST_ALERT_TIME = {"time": 0}  # Track when last alert was received
+CLEAR_AFTER = 10  # seconds — move alerts to history if no new alerts for this long
 
 
 class DeGhostHandler(http.server.SimpleHTTPRequestHandler):
@@ -58,6 +61,16 @@ class DeGhostHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_header('Access-Control-Allow-Origin', '*')
                 self.end_headers()
                 with lock:
+                    # Auto-clear: if no new alert for CLEAR_AFTER seconds, move to history
+                    now_ts = time.time()
+                    if alerts and LAST_ALERT_TIME["time"] > 0 and (now_ts - LAST_ALERT_TIME["time"]) > CLEAR_AFTER:
+                        for a in alerts:
+                            a['resolved_at'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                            a['status'] = 'resolved'
+                            alert_history.append(a)
+                        alerts.clear()
+                        alerted_exes.clear()
+
                     max_score = max((a.get("risk_score", 0) for a in alerts), default=0)
                     if max_score >= 90:
                         status = "critical"
@@ -76,6 +89,8 @@ class DeGhostHandler(http.server.SimpleHTTPRequestHandler):
                         "status": status,
                         "max_risk_score": max_score,
                         "alerts": alerts,
+                        "alert_history": alert_history,
+                        "history_count": len(alert_history),
                         "heartbeat": dict(last_heartbeat),
                     }
                 self.wfile.write(json.dumps(payload).encode())
@@ -101,7 +116,7 @@ class DeGhostHandler(http.server.SimpleHTTPRequestHandler):
             elif self.path == '/api/report':
                 if REPORT_AVAILABLE:
                     with lock:
-                        report_alerts = list(alerts)
+                        report_alerts = list(alerts) + list(alert_history)
                     # Debug: show alert keys
                     if report_alerts:
                         print(f"[SERVER] Alert keys: {list(report_alerts[0].keys())}")
@@ -163,11 +178,12 @@ class DeGhostHandler(http.server.SimpleHTTPRequestHandler):
                             self.end_headers()
                             self.wfile.write(json.dumps({"status": "duplicate"}).encode())
                             return
-                    # Store/update
                     if exe_path:
                         alerted_exes[exe_path] = (now, alert_pid)
-                    data['id'] = len(alerts) + 1
+                    data['id'] = len(alerts) + len(alert_history) + 1
+                    data['status'] = 'active'
                     alerts.append(data)
+                    LAST_ALERT_TIME["time"] = now
 
                 process = data.get('process_name', data.get('title', 'Unknown'))
                 safe_process = process.encode('ascii', errors='replace').decode('ascii') if process else 'Unknown'

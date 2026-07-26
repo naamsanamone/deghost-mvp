@@ -540,6 +540,35 @@
                 </table>
             </div>
         </div>
+
+        <!-- Detection History -->
+        <div class="card" id="history-card" style="display:none; margin-top:1rem;">
+            <div class="card-header" style="display:flex; align-items:center; gap:0.75rem;">
+                <span style="font-size:1.1rem;">📋</span>
+                <div>
+                    <div class="card-title">Detection History</div>
+                    <div class="card-subtitle">Previously detected threats (resolved)</div>
+                </div>
+                <span id="history-badge" class="alert-badge" style="display:none; margin-left:auto; background:rgba(168,85,247,0.15); color:#a855f7;">0</span>
+            </div>
+            <div style="overflow-x: auto;">
+                <table class="alerts-table" id="history-table" style="display:none;">
+                    <thead>
+                        <tr>
+                            <th style="width:5%">#</th>
+                            <th style="width:8%">Severity</th>
+                            <th style="width:24%">Process</th>
+                            <th style="width:14%">Stealth Method</th>
+                            <th style="width:12%">Detected At</th>
+                            <th style="width:12%">Resolved At</th>
+                            <th style="width:8%">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-body">
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 
     <div class="footer" id="footer">
@@ -836,6 +865,39 @@
                     });
                     previousAlertCount = data.alert_count;
                 }
+            }
+
+            // ─── Render Detection History ───
+            const historyCard = document.getElementById('history-card');
+            const historyTable = document.getElementById('history-table');
+            const historyBody = document.getElementById('history-body');
+            const historyBadge = document.getElementById('history-badge');
+
+            if (data.alert_history && data.alert_history.length > 0) {
+                historyCard.style.display = 'block';
+                historyTable.style.display = 'table';
+                historyBadge.style.display = 'inline';
+                historyBadge.textContent = data.alert_history.length;
+
+                historyBody.innerHTML = '';
+                data.alert_history.forEach((h) => {
+                    const row = document.createElement('tr');
+                    row.style.opacity = '0.7';
+                    const riskLevel = h.risk_level || 'Critical';
+                    const processName = h.process_name || h.title || 'Unknown';
+                    const rawStealth = h.display_affinity || 'Unknown';
+
+                    row.innerHTML = `
+                        <td style="color:var(--text-muted);font-weight:600;">${h.id}</td>
+                        <td><span class="severity-badge severity-critical" style="opacity:0.7;">${riskLevel.toUpperCase()}</span></td>
+                        <td>${demoProcess(processName, h.exe_path, '')}</td>
+                        <td><span class="stealth-tag">${escapeHtml(demoStealth(rawStealth))}</span></td>
+                        <td style="color:var(--text-secondary);font-size:0.75rem;">${escapeHtml(h.timestamp || '')}</td>
+                        <td style="color:var(--text-secondary);font-size:0.75rem;">${escapeHtml(h.resolved_at || '')}</td>
+                        <td><span style="display:inline-block;padding:3px 8px;border-radius:4px;font-size:0.65rem;font-weight:700;background:rgba(168,85,247,0.12);color:#a855f7;border:1px solid rgba(168,85,247,0.25);">RESOLVED</span></td>
+                    `;
+                    historyBody.appendChild(row);
+                });
             }
         }
 
