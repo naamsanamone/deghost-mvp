@@ -113,16 +113,23 @@ class DeGhostReport(FPDF):
 
     def detection_badge(self, method):
         """Render a colored detection method badge."""
+        # Map internal method names to clean labels
+        clean_labels = {
+            'EVENT_HOOK': 'REAL-TIME',
+            'PROCESS_WATCH': 'BEHAVIORAL',
+            'POLL_SCAN': 'SCAN',
+        }
         badge_colors = {
             'EVENT_HOOK': self.RED,
             'PROCESS_WATCH': self.ORANGE,
             'POLL_SCAN': self.GRAY,
         }
         color = badge_colors.get(method, self.GRAY)
+        label = clean_labels.get(method, method)
         self.set_fill_color(*color)
         self.set_text_color(255, 255, 255)
         self.set_font('Helvetica', 'B', 7)
-        self.cell(25, 5, f' {method} ', fill=True, new_x=XPos.RIGHT, new_y=YPos.TOP)
+        self.cell(25, 5, f' {label} ', fill=True, new_x=XPos.RIGHT, new_y=YPos.TOP)
         self.set_text_color(*self.DARK_TEXT)
 
     def diff_badge(self, percent):
@@ -239,7 +246,7 @@ def generate_report(alerts, session_start, output_path=None):
     if risk_level in ('Critical', 'High'):
         verdict = 'FAIL - Hidden AI overlays detected. Interview integrity is compromised.'
         verdict_color = DeGhostReport.RED
-        verdict_detail = 'Invisible screen overlays were found using SetWindowDisplayAffinity to hide from screen capture. This is a strong indicator of AI-assisted cheating tools.'
+        verdict_detail = 'Invisible screen overlays were found hiding from screen capture using OS-level techniques. This is a strong indicator of AI-assisted cheating tools.'
     elif risk_level == 'Medium':
         verdict = 'WARNING - Suspicious activity detected. Manual review recommended.'
         verdict_color = DeGhostReport.YELLOW
