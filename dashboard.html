@@ -862,6 +862,13 @@
                     });
                     previousAlertCount = data.alert_count;
                 }
+            } else {
+                // Alerts cleared — hide detection log table, reset counter
+                alertBadge.style.display = 'none';
+                alertsTable.style.display = 'none';
+                alertsBody.innerHTML = '';
+                emptyState.style.display = 'block';
+                previousAlertCount = 0;
             }
 
             // ─── Render Detection History ───
