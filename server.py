@@ -7,6 +7,7 @@ and receives enriched scanner alerts with evidence logging.
 
 import http.server
 import json
+import os
 import threading
 import time
 from datetime import datetime
@@ -26,9 +27,34 @@ except Exception as e:
     print(f"[SERVER] Warning: report module failed to import: {e}")
     REPORT_AVAILABLE = False
 
+# --- History Persistence ---
+HISTORY_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "evidence_logs")
+HISTORY_FILE = os.path.join(HISTORY_DIR, "alert_history.json")
+
+def load_history():
+    """Load alert history from disk on server startup."""
+    if os.path.exists(HISTORY_FILE):
+        try:
+            with open(HISTORY_FILE, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+                print(f"[SERVER] Loaded {len(data)} historical alerts from disk")
+                return data
+        except Exception as e:
+            print(f"[SERVER] Warning: could not load history: {e}")
+    return []
+
+def save_history():
+    """Save alert history to disk (called under lock)."""
+    try:
+        os.makedirs(HISTORY_DIR, exist_ok=True)
+        with open(HISTORY_FILE, 'w', encoding='utf-8') as f:
+            json.dump(alert_history, f, indent=2, ensure_ascii=False)
+    except Exception as e:
+        print(f"[SERVER] Warning: could not save history: {e}")
+
 # --- Shared State ---
 alerts = []           # Currently active threats
-alert_history = []    # Resolved past threats (tool closed)
+alert_history = load_history()  # Resolved past threats (persisted to disk)
 session_start = datetime.now().isoformat()
 last_heartbeat = {"timestamp": None, "alive": False}
 lock = threading.Lock()
@@ -224,6 +250,7 @@ class DeGhostHandler(http.server.SimpleHTTPRequestHandler):
                             alerts.clear()
                             alerts.extend(still_active)
                             alerted_exes.clear()
+                            save_history()  # Persist resolved alerts to disk
 
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
