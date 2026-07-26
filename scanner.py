@@ -600,11 +600,35 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
     return True
 
 def send_heartbeat():
-    """Send heartbeat to the dashboard server so it knows the scanner is alive."""
+    """Send heartbeat to the dashboard server so it knows the scanner is alive.
+    Includes active_pids — list of PIDs currently using WDA stealth."""
+    # Quick scan: find all PIDs currently using WDA_EXCLUDEFROMCAPTURE or WDA_MONITOR
+    active_pids = []
+    def _hb_callback(hwnd, lparam):
+        try:
+            affinity = wintypes.DWORD()
+            result = user32.GetWindowDisplayAffinity(hwnd, ctypes.byref(affinity))
+            if result and affinity.value in (WDA_EXCLUDEFROMCAPTURE, WDA_MONITOR):
+                title = get_window_title(hwnd)
+                if title not in ignore_titles:
+                    pid = wintypes.DWORD()
+                    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                    if pid.value not in active_pids:
+                        active_pids.append(pid.value)
+        except Exception:
+            pass
+        return True
+    try:
+        cb = WNDENUMPROC(_hb_callback)
+        user32.EnumWindows(cb, 0)
+    except Exception:
+        pass
+
     payload = json.dumps({
         "timestamp": datetime.now().isoformat(),
         "session_id": SESSION_ID,
         "alerts_sent": len(session_events),
+        "active_pids": active_pids,
     }).encode('utf-8')
     try:
         req = urllib.request.Request(

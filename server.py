@@ -34,8 +34,6 @@ last_heartbeat = {"timestamp": None, "alive": False}
 lock = threading.Lock()
 alerted_exes = {}  # Server-side dedup: exe_path -> last_seen_time
 DEDUP_WINDOW = 30  # seconds — allow re-detection after this window
-LAST_ALERT_TIME = {"time": 0}  # Track when last alert was received
-CLEAR_AFTER = 35  # seconds — must be > DEDUP_WINDOW to avoid premature resolve
 
 
 class DeGhostHandler(http.server.SimpleHTTPRequestHandler):
@@ -61,16 +59,6 @@ class DeGhostHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_header('Access-Control-Allow-Origin', '*')
                 self.end_headers()
                 with lock:
-                    # Auto-clear: if no new alert for CLEAR_AFTER seconds, move to history
-                    now_ts = time.time()
-                    if alerts and LAST_ALERT_TIME["time"] > 0 and (now_ts - LAST_ALERT_TIME["time"]) > CLEAR_AFTER:
-                        for a in alerts:
-                            a['resolved_at'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                            a['status'] = 'resolved'
-                            alert_history.append(a)
-                        alerts.clear()
-                        alerted_exes.clear()
-
                     max_score = max((a.get("risk_score", 0) for a in alerts), default=0)
                     if max_score >= 90:
                         status = "critical"
@@ -183,7 +171,6 @@ class DeGhostHandler(http.server.SimpleHTTPRequestHandler):
                     data['id'] = len(alerts) + len(alert_history) + 1
                     data['status'] = 'active'
                     alerts.append(data)
-                    LAST_ALERT_TIME["time"] = now
 
                 process = data.get('process_name', data.get('title', 'Unknown'))
                 safe_process = process.encode('ascii', errors='replace').decode('ascii') if process else 'Unknown'
@@ -218,6 +205,26 @@ class DeGhostHandler(http.server.SimpleHTTPRequestHandler):
                 with lock:
                     last_heartbeat['timestamp'] = data.get('timestamp', datetime.now().isoformat())
                     last_heartbeat['alive'] = True
+
+                    # PID-based resolution: resolve alerts whose PID is no longer active
+                    active_pids = data.get('active_pids', None)
+                    if active_pids is not None and alerts:
+                        still_active = []
+                        for a in alerts:
+                            alert_pid = a.get('pid', 0)
+                            if alert_pid in active_pids:
+                                still_active.append(a)
+                            else:
+                                a['resolved_at'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                                a['status'] = 'resolved'
+                                alert_history.append(a)
+                                process = a.get('process_name', 'Unknown')
+                                print(f"[SERVER] Alert #{a.get('id')} resolved: {process} (PID {alert_pid} no longer active)")
+                        if len(still_active) != len(alerts):
+                            alerts.clear()
+                            alerts.extend(still_active)
+                            alerted_exes.clear()
+
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
