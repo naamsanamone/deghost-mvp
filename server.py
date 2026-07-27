@@ -133,9 +133,7 @@ class DeGhostHandler(http.server.SimpleHTTPRequestHandler):
                         # Only include alerts from THIS session (not old history)
                         session_history = [a for a in alert_history if a.get('timestamp', '') >= session_start]
                         report_alerts = list(alerts) + session_history
-                    # Debug: show alert keys
-                    if report_alerts:
-                        print(f"[SERVER] Alert keys: {list(report_alerts[0].keys())}")
+                    print(f"[SERVER] PDF: {len(alerts)} active + {len(session_history)} resolved this session (skipped {len(alert_history) - len(session_history)} from old sessions)")
                     pdf_bytes = generate_report(report_alerts, session_start)
                     self.send_response(200)
                     self.send_header('Content-Type', 'application/pdf')
@@ -273,7 +271,17 @@ class DeGhostHandler(http.server.SimpleHTTPRequestHandler):
 
 
 def run_server(port=8080):
-    server = http.server.HTTPServer(('0.0.0.0', port), DeGhostHandler)
+    class QuietHTTPServer(http.server.HTTPServer):
+        """Suppress noisy ConnectionResetError from browser connections."""
+        def handle_error(self, request, client_address):
+            import sys
+            exc = sys.exc_info()[1]
+            if isinstance(exc, ConnectionResetError):
+                pass  # Browser closed connection — harmless
+            else:
+                super().handle_error(request, client_address)
+
+    server = QuietHTTPServer(('0.0.0.0', port), DeGhostHandler)
     print(f"\n{'='*55}")
     print(f"   DeGhost Dashboard Server v3.1")
     print(f"{'='*55}")
