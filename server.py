@@ -130,7 +130,9 @@ class DeGhostHandler(http.server.SimpleHTTPRequestHandler):
             elif self.path == '/api/report':
                 if REPORT_AVAILABLE:
                     with lock:
-                        report_alerts = list(alerts) + list(alert_history)
+                        # Only include alerts from THIS session (not old history)
+                        session_history = [a for a in alert_history if a.get('timestamp', '') >= session_start]
+                        report_alerts = list(alerts) + session_history
                     # Debug: show alert keys
                     if report_alerts:
                         print(f"[SERVER] Alert keys: {list(report_alerts[0].keys())}")
