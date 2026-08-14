@@ -692,11 +692,12 @@
                         <tr>
                             <th style="width:3%">#</th>
                             <th style="width:8%">Risk</th>
-                            <th style="width:24%" id="th-process">Process / Evidence</th>
-                            <th style="width:14%" id="th-stealth">Stealth Method</th>
+                            <th style="width:12%" id="th-tool">Tool</th>
+                            <th style="width:18%" id="th-process">Process / Evidence</th>
+                            <th style="width:12%" id="th-stealth">Stealth Method</th>
                             <th style="width:10%" id="th-signature">Signature</th>
-                            <th style="width:14%" id="th-flags">Style Flags</th>
-                            <th style="width:12%" id="th-method">Method</th>
+                            <th style="width:12%" id="th-flags">Style Flags</th>
+                            <th style="width:10%" id="th-method">Method</th>
                             <th style="width:15%">Detected</th>
                         </tr>
                     </thead>
@@ -719,8 +720,9 @@
                         <tr>
                             <th style="width:5%">#</th>
                             <th style="width:8%">Severity</th>
-                            <th style="width:24%">Process</th>
-                            <th style="width:14%">Stealth Method</th>
+                            <th style="width:15%">Tool</th>
+                            <th style="width:20%">Process</th>
+                            <th style="width:12%">Stealth Method</th>
                             <th style="width:12%">Detected At</th>
                             <th style="width:12%">Resolved At</th>
                             <th style="width:8%">Status</th>
@@ -921,6 +923,31 @@
             } catch(e) { return ts || ''; }
         }
 
+        function getToolBadgeHtml(toolName, toolCategory) {
+            if (!toolName) return '<span style="color:var(--text-muted);font-style:italic;">Unknown</span>';
+            let bg = 'rgba(148,163,184,0.15)', color = '#94a3b8', border = 'rgba(148,163,184,0.3)';
+            switch(toolCategory) {
+                case 'Interview Copilot':
+                case 'Remote Access':
+                case 'Virtual Machine':
+                    bg = 'rgba(239,68,68,0.15)'; color = 'var(--accent-red)'; border = 'rgba(239,68,68,0.3)';
+                    break;
+                case 'Coding Copilot':
+                    bg = 'rgba(249,115,22,0.15)'; color = '#f97316'; border = 'rgba(249,115,22,0.3)';
+                    break;
+                case 'AI Assistant':
+                    bg = 'rgba(234,179,8,0.15)'; color = '#eab308'; border = 'rgba(234,179,8,0.3)';
+                    break;
+                case 'Desktop AI':
+                    bg = 'rgba(139,92,246,0.15)'; color = 'var(--accent-purple)'; border = 'rgba(139,92,246,0.3)';
+                    break;
+                case 'LLM Runner':
+                    bg = 'rgba(59,130,246,0.15)'; color = 'var(--accent-blue)'; border = 'rgba(59,130,246,0.3)';
+                    break;
+            }
+            return `<span style="display:inline-block;padding:3px 8px;border-radius:4px;font-size:0.65rem;font-weight:700;background:${bg};color:${color};border:1px solid ${border};">${escapeHtml(toolName)}</span>`;
+        }
+
         function updateDashboard(data) {
             const banner = document.getElementById('status-banner');
             const statusIcon = document.getElementById('status-icon');
@@ -937,22 +964,28 @@
             const status = data.status || 'clean';
             const maxScore = data.max_risk_score || 0;
 
+            let foundTools = [];
+            if (data.alerts && data.alerts.length > 0) {
+                foundTools = [...new Set(data.alerts.map(a => a.tool_name).filter(Boolean))];
+            }
+            let toolsStr = foundTools.length > 0 ? ` <span style="color:var(--accent-red);font-weight:bold;">[Tools: ${escapeHtml(foundTools.join(', '))}]</span>` : '';
+
             if (status === 'critical' || status === 'high') {
                 banner.className = 'status-banner critical';
                 statusIcon.textContent = '🚨';
                 statusTitle.textContent = `CRITICAL — Integrity Violation Detected`;
-                statusSubtitle.textContent = demoMode
-                    ? `${data.alert_count} hidden AI overlay(s) found · Severity: CRITICAL`
-                    : `${data.alert_count} hidden AI overlay(s) found · Risk Score: ${maxScore}`;
+                statusSubtitle.innerHTML = demoMode
+                    ? `${data.alert_count} hidden AI overlay(s) found${toolsStr} &middot; Severity: CRITICAL`
+                    : `${data.alert_count} hidden AI overlay(s) found${toolsStr} &middot; Risk Score: ${maxScore}`;
                 metricStatus.textContent = status.toUpperCase();
                 metricStatus.className = 'metric-value red';
             } else if (status === 'medium') {
                 banner.className = 'status-banner critical';
                 statusIcon.textContent = '⚠️';
                 statusTitle.textContent = 'MEDIUM RISK — Suspicious Activity';
-                statusSubtitle.textContent = demoMode
-                    ? `${data.alert_count} event(s) · Severity: MEDIUM`
-                    : `${data.alert_count} event(s) · Risk Score: ${maxScore}`;
+                statusSubtitle.innerHTML = demoMode
+                    ? `${data.alert_count} event(s) found${toolsStr} &middot; Severity: MEDIUM`
+                    : `${data.alert_count} event(s) found${toolsStr} &middot; Risk Score: ${maxScore}`;
                 metricStatus.textContent = 'MEDIUM';
                 metricStatus.className = 'metric-value yellow';
             } else {
@@ -1012,9 +1045,11 @@
                         const method = alert.detection_method || 'POLL_SCAN';
                         const sig = alert.signature || {};
 
+                        const toolBadge = alert.tool_name ? getToolBadgeHtml(alert.tool_name, alert.tool_category) : '<span style="color:var(--text-muted);font-style:italic;">Unknown</span>';
                         row.innerHTML = `
                             <td style="color:var(--text-muted);font-weight:600;">${alert.id}</td>
                             <td>${riskBadge}</td>
+                            <td>${toolBadge}</td>
                             <td>${demoProcess(processName, alert.exe_path, hash)}</td>
                             <td><span class="stealth-tag">${escapeHtml(demoStealth(rawStealth))}</span></td>
                             <td>${demoSignature(sig)}</td>
@@ -1060,9 +1095,11 @@
                     const processName = h.process_name || h.title || 'Unknown';
                     const rawStealth = h.display_affinity || 'Unknown';
 
+                    const toolBadge = h.tool_name ? getToolBadgeHtml(h.tool_name, h.tool_category) : '<span style="color:var(--text-muted);font-style:italic;">Unknown</span>';
                     row.innerHTML = `
                         <td style="color:var(--text-muted);font-weight:600;">${h.id}</td>
                         <td><span class="severity-badge severity-critical" style="opacity:0.7;">${riskLevel.toUpperCase()}</span></td>
+                        <td>${toolBadge}</td>
                         <td>${demoProcess(processName, h.exe_path, '')}</td>
                         <td><span class="stealth-tag">${escapeHtml(demoStealth(rawStealth))}</span></td>
                         <td style="color:var(--text-secondary);font-size:0.75rem;">${escapeHtml(h.timestamp || '')}</td>

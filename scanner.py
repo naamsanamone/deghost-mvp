@@ -133,18 +133,71 @@ class PROCESSENTRY32(ctypes.Structure):
         ("szExeFile",           ctypes.c_char * 260),
     ]
 
-# Known cheat tool process names (lowercase, without .exe)
-KNOWN_CHEAT_PROCESSES = {
-    "parakeet", "parakeetai",
-    "chiku", "chikuai",
-    "copilot-overlay", "interview-copilot",
-    "gs-renderer", "ghostscreen",
-    "uihost",
-    "screenwhisper", "codeassist",
-    "interview-helper", "interviewhelper",
-    "ai-overlay", "aioverlay",
-    "finalround", "finalroundai",
+# ─── Known Cheating Tool Signature Database ───
+# Each entry: process_pattern → {name, category, risk_boost}
+# Patterns are matched against lowercase process name (without .exe) and full exe path
+KNOWN_TOOLS = {
+    # ── Interview Copilots (real-time answer overlays) ──
+    "parakeet":            {"name": "Parakeet AI",          "category": "Interview Copilot", "risk_boost": 50},
+    "parakeetai":          {"name": "Parakeet AI",          "category": "Interview Copilot", "risk_boost": 50},
+    "parakeet-desktop":    {"name": "Parakeet AI",          "category": "Interview Copilot", "risk_boost": 50},
+    "pmodule":             {"name": "Parakeet AI (Helper)", "category": "Interview Copilot", "risk_boost": 50},
+    "finalround":          {"name": "Final Round AI",       "category": "Interview Copilot", "risk_boost": 50},
+    "finalroundai":        {"name": "Final Round AI",       "category": "Interview Copilot", "risk_boost": 50},
+    "lockedin":            {"name": "LockedIn AI",          "category": "Interview Copilot", "risk_boost": 50},
+    "lockedinai":          {"name": "LockedIn AI",          "category": "Interview Copilot", "risk_boost": 50},
+    "interview-pilot":     {"name": "Interview Pilot",      "category": "Interview Copilot", "risk_boost": 50},
+    "interviewpilot":      {"name": "Interview Pilot",      "category": "Interview Copilot", "risk_boost": 50},
+    "interview-copilot":   {"name": "Interview Copilot",    "category": "Interview Copilot", "risk_boost": 50},
+    "copilot-overlay":     {"name": "Interview Copilot",    "category": "Interview Copilot", "risk_boost": 50},
+    "interview-helper":    {"name": "Interview Helper",     "category": "Interview Copilot", "risk_boost": 50},
+    "interviewhelper":     {"name": "Interview Helper",     "category": "Interview Copilot", "risk_boost": 50},
+    "aceround":            {"name": "AceRound AI",          "category": "Interview Copilot", "risk_boost": 50},
+
+    # ── Coding Copilots (stealth code assistants) ──
+    "interviewcoder":      {"name": "InterviewCoder",       "category": "Coding Copilot",    "risk_boost": 50},
+    "interview-coder":     {"name": "InterviewCoder",       "category": "Coding Copilot",    "risk_boost": 50},
+    "shadecoder":          {"name": "ShadeCoder",           "category": "Coding Copilot",    "risk_boost": 50},
+    "stealthcoder":        {"name": "StealthCoder",         "category": "Coding Copilot",    "risk_boost": 50},
+    "crackitx":            {"name": "CrackItX",             "category": "Coding Copilot",    "risk_boost": 50},
+    "codeassist":          {"name": "CodeAssist",           "category": "Coding Copilot",    "risk_boost": 50},
+
+    # ── AI Assistants (overlay/stealth tools) ──
+    "cluely":              {"name": "Cluely",               "category": "AI Assistant",      "risk_boost": 50},
+    "chiku":               {"name": "Chiku AI",             "category": "AI Assistant",      "risk_boost": 50},
+    "chikuai":             {"name": "Chiku AI",             "category": "AI Assistant",      "risk_boost": 50},
+    "ghostlyai":           {"name": "Ghostly AI",           "category": "AI Assistant",      "risk_boost": 40},
+    "cocheat":             {"name": "CoCheat",              "category": "AI Assistant",      "risk_boost": 50},
+    "girgit":              {"name": "Girgit AI",            "category": "AI Assistant",      "risk_boost": 50},
+    "girgitai":            {"name": "Girgit AI",            "category": "AI Assistant",      "risk_boost": 50},
+    "gs-renderer":         {"name": "GhostScreen",          "category": "AI Assistant",      "risk_boost": 50},
+    "ghostscreen":         {"name": "GhostScreen",          "category": "AI Assistant",      "risk_boost": 50},
+    "screenwhisper":       {"name": "ScreenWhisper",        "category": "AI Assistant",      "risk_boost": 50},
+    "ai-overlay":          {"name": "AI Overlay",           "category": "AI Assistant",      "risk_boost": 50},
+    "aioverlay":           {"name": "AI Overlay",           "category": "AI Assistant",      "risk_boost": 50},
+    "subcue":              {"name": "SubCue AI",            "category": "AI Assistant",      "risk_boost": 50},
+    "uihost":              {"name": "UI Host (Overlay)",    "category": "AI Assistant",      "risk_boost": 30},
+
+    # ── Desktop AI Applications ──
+    "chatgpt":             {"name": "ChatGPT Desktop",      "category": "Desktop AI",        "risk_boost": 30},
+    "claude":              {"name": "Claude Desktop",       "category": "Desktop AI",        "risk_boost": 30},
+    "gemini":              {"name": "Gemini Desktop",       "category": "Desktop AI",        "risk_boost": 20},
+    "copilot":             {"name": "Microsoft Copilot",    "category": "Desktop AI",        "risk_boost": 15},
+
+    # ── Local LLM Runners ──
+    "ollama":              {"name": "Ollama",               "category": "LLM Runner",        "risk_boost": 40},
+    "lm-studio":           {"name": "LM Studio",            "category": "LLM Runner",        "risk_boost": 40},
+    "lmstudio":            {"name": "LM Studio",            "category": "LLM Runner",        "risk_boost": 40},
+    "llama":               {"name": "llama.cpp",            "category": "LLM Runner",        "risk_boost": 40},
+    "koboldcpp":           {"name": "KoboldCPP",            "category": "LLM Runner",        "risk_boost": 40},
+    "gpt4all":             {"name": "GPT4All",              "category": "LLM Runner",        "risk_boost": 40},
+    "jan":                 {"name": "Jan.ai",               "category": "LLM Runner",        "risk_boost": 35},
+    "vllm":                {"name": "vLLM",                 "category": "LLM Runner",        "risk_boost": 40},
+    "text-generation":     {"name": "Text Gen WebUI",       "category": "LLM Runner",        "risk_boost": 35},
 }
+
+# Build a flat set for fast substring matching (backward compat with process watcher)
+KNOWN_CHEAT_PROCESSES = set(KNOWN_TOOLS.keys())
 
 # Whitelist safe, standard Windows background tasks that use display affinity
 ignore_titles = ['Default IME', 'MSCTFIME UI', 'Program Manager']
@@ -198,6 +251,33 @@ def get_process_info(hwnd):
         kernel32.CloseHandle(hProcess)
 
     return pid.value, exe_path
+
+def match_known_tool(exe_path, process_name=""):
+    """Match a process against the KNOWN_TOOLS signature database.
+    
+    Checks both the process name (without .exe) and the full exe path
+    against all known tool patterns using substring matching.
+    
+    Returns:
+        dict or None: Tool info {name, category, risk_boost} if matched, else None.
+    """
+    # Normalize inputs
+    name_lower = process_name.lower().replace('.exe', '').strip() if process_name else ""
+    path_lower = exe_path.lower() if exe_path else ""
+    
+    # Check each known tool pattern
+    for pattern, tool_info in KNOWN_TOOLS.items():
+        # Exact match on process name (most reliable)
+        if name_lower and pattern == name_lower:
+            return tool_info
+        # Substring match on process name
+        if name_lower and pattern in name_lower:
+            return tool_info
+        # Substring match on full exe path (catches disguised names)
+        if path_lower and pattern in path_lower:
+            return tool_info
+    
+    return None
 
 def get_file_hash(filepath):
     """Calculate SHA-256 hash of an executable file."""
@@ -528,7 +608,16 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
         style_flags, raw_style = get_window_style_flags(hwnd)
         affinity_name = get_affinity_name(affinity.value)
         signature = get_digital_signature(exe_path)
+        process_name = os.path.basename(exe_path) if exe_path else "Unknown"
+        
+        # -- Match against known tool database --
+        tool_match = match_known_tool(exe_path, process_name)
+        tool_name = tool_match["name"] if tool_match else None
+        tool_category = tool_match["category"] if tool_match else None
+        risk_boost = tool_match["risk_boost"] if tool_match else 0
+        
         risk_score = calculate_risk_score(affinity.value, style_flags, title, exe_path, signature)
+        risk_score += risk_boost  # Add boost for known cheating tools
         risk_level = get_risk_level(risk_score)
         timestamp = datetime.now().isoformat()
 
@@ -539,7 +628,7 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
             "alert_type": "INVISIBLE_OVERLAY",
             "detection_method": detection_method,
             "window_title": title if title else "(no title)",
-            "process_name": os.path.basename(exe_path) if exe_path else "Unknown",
+            "process_name": process_name,
             "exe_path": exe_path if exe_path else "Unknown",
             "pid": pid,
             "sha256": file_hash,
@@ -551,6 +640,8 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
             "signature": signature,
             "risk_score": risk_score,
             "risk_level": risk_level,
+            "tool_name": tool_name,
+            "tool_category": tool_category,
         }
 
         # -- Capture visual evidence (P3: Screen Capture Comparison) --
@@ -574,11 +665,15 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
         sig_trusted = 'YES' if signature['is_trusted'] else 'NO'
 
         print(f"\n{'='*55}")
-        print(f"  [!] ALERT: INVISIBLE OVERLAY DETECTED")
+        if tool_name:
+            print(f"  [!] ALERT: {tool_name} DETECTED")
+            print(f"  [!] Category: {tool_category}")
+        else:
+            print(f"  [!] ALERT: INVISIBLE OVERLAY DETECTED")
         print(f"{'='*55}")
         print(f"  Timestamp:    {timestamp}")
         print(f"  Window:       '{title}'" if title else "  Window:       (no title)")
-        print(f"  Process:      {os.path.basename(exe_path)}" if exe_path else "  Process:      Unknown")
+        print(f"  Process:      {process_name}")
         print(f"  PID:          {pid}")
         print(f"  Exe Path:     {exe_path}" if exe_path else "  Exe Path:     Unknown")
         print(f"  SHA-256:      {file_hash}")
@@ -588,6 +683,8 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
         print(f"  Signed:       {sig_status} | Signer: {sig_signer}")
         print(f"  Trusted:      {sig_trusted}")
         print(f"  Risk Score:   {risk_score} ({risk_level})")
+        if tool_name:
+            print(f"  Known Tool:   {tool_name} [{tool_category}]")
         print(f"  Detected By:  {detection_method}")
         if evidence.get("capture_success"):
             print(f"  Screenshot:   {evidence['screenshot_real']}")
@@ -919,12 +1016,16 @@ def run_scanner():
     ensure_log_dir()
 
     print("=" * 55)
-    print("      DeGhost Scanner v4.0")
+    print("      DeGhost Scanner v5.0")
     print("      Multi-Threaded Detection Engine")
     print("=" * 55)
+    # Count unique tools in database
+    unique_tools = len(set(t["name"] for t in KNOWN_TOOLS.values()))
+    unique_cats = len(set(t["category"] for t in KNOWN_TOOLS.values()))
     print(f"\n  Session:     {SESSION_ID}")
     print(f"  Evidence:    {LOG_DIR}")
     print(f"  Dashboard:   http://localhost:8080")
+    print(f"  Tool DB:     {unique_tools} tools across {unique_cats} categories")
     print(f"  Started:     {datetime.now().isoformat()}")
     print(f"  [Heartbeat] Sending every 2s")
     print(f"  [Layer 3] Polling fallback active (every {POLL_INTERVAL}s)")
