@@ -794,6 +794,159 @@ def run_rat_check():
 
 
 # ═══════════════════════════════════════════
+#  Local LLM Server Detection (v5.0)
+# ═══════════════════════════════════════════
+
+# Known LLM server endpoints: (port, path, name, response_key)
+# response_key = JSON key in the response that confirms it's the right server
+LLM_ENDPOINTS = [
+    # Ollama — default API
+    {"port": 11434, "path": "/api/tags",       "name": "Ollama",          "confirm_key": "models"},
+    {"port": 11434, "path": "/",               "name": "Ollama",          "confirm_text": "Ollama"},
+    # LM Studio — OpenAI-compatible
+    {"port": 1234,  "path": "/v1/models",      "name": "LM Studio",      "confirm_key": "data"},
+    # text-generation-webui (oobabooga)
+    {"port": 5000,  "path": "/api/v1/model",   "name": "Text Gen WebUI",  "confirm_key": "result"},
+    {"port": 7860,  "path": "/api/v1/model",   "name": "Text Gen WebUI",  "confirm_key": "result"},
+    # KoboldCPP
+    {"port": 5001,  "path": "/api/v1/model",   "name": "KoboldCPP",      "confirm_key": "result"},
+    # vLLM — OpenAI-compatible
+    {"port": 8000,  "path": "/v1/models",      "name": "vLLM",           "confirm_key": "data"},
+    # GPT4All
+    {"port": 4891,  "path": "/v1/models",      "name": "GPT4All",        "confirm_key": "data"},
+    # Jan.ai — OpenAI-compatible
+    {"port": 1337,  "path": "/v1/models",      "name": "Jan.ai",         "confirm_key": "data"},
+    # LocalAI
+    {"port": 8080,  "path": "/v1/models",      "name": "LocalAI",        "confirm_key": "data"},
+    # llama.cpp server
+    {"port": 8081,  "path": "/v1/models",      "name": "llama.cpp",      "confirm_key": "data"},
+]
+
+# Track LLM servers already alerted this session (by port)
+_alerted_llm_ports = set()
+
+
+def probe_llm_endpoint(endpoint):
+    """Probe a single LLM endpoint. Returns detection info dict or None."""
+    port = endpoint["port"]
+    path = endpoint["path"]
+    name = endpoint["name"]
+    url = f"http://localhost:{port}{path}"
+    
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "DeGhost-Scanner/5.0"})
+        resp = urllib.request.urlopen(req, timeout=1.5)
+        body = resp.read().decode("utf-8", errors="replace")
+        
+        # Check confirmation
+        confirm_key = endpoint.get("confirm_key")
+        confirm_text = endpoint.get("confirm_text")
+        
+        if confirm_key:
+            try:
+                data = json.loads(body)
+                if confirm_key not in data:
+                    return None
+                # Extract model names if available
+                models = []
+                if confirm_key == "models" and isinstance(data.get("models"), list):
+                    models = [m.get("name", "unknown") for m in data["models"][:5]]
+                elif confirm_key == "data" and isinstance(data.get("data"), list):
+                    models = [m.get("id", "unknown") for m in data["data"][:5]]
+                elif confirm_key == "result":
+                    result = data.get("result", "")
+                    if result:
+                        models = [result]
+                
+                return {
+                    "name": name,
+                    "port": port,
+                    "url": url,
+                    "models": models,
+                    "response_size": len(body),
+                }
+            except (json.JSONDecodeError, KeyError):
+                return None
+        
+        if confirm_text and confirm_text.lower() in body.lower():
+            return {
+                "name": name,
+                "port": port,
+                "url": url,
+                "models": [],
+                "response_size": len(body),
+            }
+        
+        return None
+    except Exception:
+        return None
+
+
+def detect_local_llms():
+    """Scan all known LLM ports for running servers. Returns list of findings."""
+    findings = []
+    checked_ports = set()
+    
+    for endpoint in LLM_ENDPOINTS:
+        port = endpoint["port"]
+        # Skip if this port was already detected (avoid duplicate entries)
+        if port in checked_ports or port in _alerted_llm_ports:
+            continue
+        
+        result = probe_llm_endpoint(endpoint)
+        if result:
+            findings.append(result)
+            checked_ports.add(port)
+    
+    return findings
+
+
+def run_llm_check():
+    """Execute LLM detection and send alerts for each found server."""
+    findings = detect_local_llms()
+    if not findings:
+        return
+    
+    for llm in findings:
+        _alerted_llm_ports.add(llm["port"])
+        timestamp = datetime.now().isoformat()
+        model_list = ", ".join(llm["models"]) if llm["models"] else "Unknown"
+        
+        evidence = {
+            "timestamp": timestamp,
+            "session_id": SESSION_ID,
+            "alert_type": "LLM_SERVER_DETECTED",
+            "detection_method": "LLM_PORT_SCAN",
+            "process_name": f"localhost:{llm['port']}",
+            "window_title": f"LLM Server: {llm['name']}",
+            "pid": 0,
+            "risk_score": 75,
+            "risk_level": "High",
+            "tool_name": llm["name"],
+            "tool_category": "LLM Runner",
+            "exe_path": llm["url"],
+            "sha256": "N/A",
+            "display_affinity": "N/A",
+            "llm_models": llm["models"],
+            "llm_port": llm["port"],
+        }
+        
+        save_evidence(evidence)
+        session_events.append(evidence)
+        send_alert(evidence)
+        
+        print(f"\n{'='*55}")
+        print(f"  [!!] ALERT: LOCAL LLM SERVER DETECTED")
+        print(f"{'='*55}")
+        print(f"  Server:       {llm['name']}")
+        print(f"  Port:         {llm['port']}")
+        print(f"  URL:          {llm['url']}")
+        print(f"  Models:       {model_list}")
+        print(f"  Risk Score:   75 (High)")
+        print(f"{'='*55}\n")
+
+
+# ═══════════════════════════════════════════
 #  Self-Destruct Agent (v5.0)
 # ═══════════════════════════════════════════
 
@@ -1352,15 +1505,18 @@ _rat_poll_counter = 0
 
 def polling_loop():
     """Thread: Polling fallback — EnumWindows scan every N seconds.
-    Also runs periodic RAT detection every ~30s."""
+    Also runs periodic RAT detection every ~30s and LLM scan every ~60s."""
     global _rat_poll_counter
     while True:
         try:
             scan_windows()
-            # Run RAT check every 6th cycle (~30s at 5s interval)
             _rat_poll_counter += 1
+            # Run RAT check every 6th cycle (~30s at 5s interval)
             if _rat_poll_counter % 6 == 0:
                 run_rat_check()
+            # Run LLM check every 12th cycle (~60s at 5s interval)
+            if _rat_poll_counter % 12 == 0:
+                run_llm_check()
         except Exception as e:
             print(f"[POLL] Error: {e}")
         time.sleep(POLL_INTERVAL)
@@ -1406,6 +1562,7 @@ def run_scanner():
     print(f"\n  [Boot] Running environment integrity checks...")
     run_vm_check()
     run_rat_check()
+    run_llm_check()
 
     # Start heartbeat thread
     hb_thread = threading.Thread(target=heartbeat_loop, daemon=True, name="heartbeat")
