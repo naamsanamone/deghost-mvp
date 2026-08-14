@@ -1159,6 +1159,171 @@ def run_network_check():
 
 
 # ═══════════════════════════════════════════
+#  Browser URL / Tab Extraction (v5.0)
+# ═══════════════════════════════════════════
+
+# Browser process names (lowercase)
+BROWSER_PROCESSES = {
+    "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe",
+    "arc.exe", "opera.exe", "vivaldi.exe", "chromium.exe",
+    "iexplore.exe", "safari.exe",
+}
+
+# Suspicious patterns to match in browser window titles
+# Browser titles usually show: "Page Title - Browser Name"
+BROWSER_SUSPICIOUS_PATTERNS = {
+    # ── Interview Cheating Tools ──
+    "parakeet":         {"name": "Parakeet AI",       "category": "Interview Copilot", "risk": 90},
+    "final round ai":   {"name": "Final Round AI",    "category": "Interview Copilot", "risk": 90},
+    "finalroundai":     {"name": "Final Round AI",    "category": "Interview Copilot", "risk": 90},
+    "lockedin ai":      {"name": "LockedIn AI",       "category": "Interview Copilot", "risk": 90},
+    "interviewcoder":   {"name": "InterviewCoder",    "category": "Coding Copilot",    "risk": 90},
+    "interview pilot":  {"name": "Interview Pilot",   "category": "Interview Copilot", "risk": 90},
+    "cluely":           {"name": "Cluely",            "category": "Interview Copilot", "risk": 90},
+    # ── AI Chat Interfaces ──
+    "chatgpt":          {"name": "ChatGPT",           "category": "AI Chat",           "risk": 60},
+    "chat.openai":      {"name": "ChatGPT",           "category": "AI Chat",           "risk": 60},
+    "claude.ai":        {"name": "Claude",            "category": "AI Chat",           "risk": 60},
+    "gemini.google":    {"name": "Gemini",            "category": "AI Chat",           "risk": 50},
+    "perplexity":       {"name": "Perplexity",        "category": "AI Chat",           "risk": 60},
+    "deepseek":         {"name": "DeepSeek",          "category": "AI Chat",           "risk": 60},
+    "poe.com":          {"name": "Poe",               "category": "AI Chat",           "risk": 55},
+    "phind.com":        {"name": "Phind",             "category": "AI Chat",           "risk": 60},
+    "you.com/search":   {"name": "You.com AI",        "category": "AI Chat",           "risk": 50},
+    # ── Coding Assistants (web) ──
+    "replit":           {"name": "Replit AI",          "category": "Coding Assistant",  "risk": 50},
+    "cursor.sh":        {"name": "Cursor",            "category": "Coding Assistant",  "risk": 55},
+    "codeium":          {"name": "Codeium",           "category": "Coding Assistant",  "risk": 55},
+    "v0.dev":           {"name": "Vercel v0",         "category": "Coding Assistant",  "risk": 55},
+    "bolt.new":         {"name": "Bolt.new",          "category": "Coding Assistant",  "risk": 55},
+    # ── LLM Playgrounds ──
+    "playground.openai": {"name": "OpenAI Playground","category": "LLM Playground",    "risk": 70},
+    "console.anthropic": {"name": "Anthropic Console","category": "LLM Playground",    "risk": 70},
+    "aistudio.google":  {"name": "AI Studio",         "category": "LLM Playground",    "risk": 65},
+    "huggingface.co/chat": {"name": "HuggingChat",   "category": "LLM Playground",    "risk": 60},
+    "groq.com":         {"name": "Groq Playground",   "category": "LLM Playground",    "risk": 65},
+}
+
+# Track browser tabs already alerted this session (by pattern match)
+_alerted_browser_patterns = set()
+
+
+def scan_browser_tabs():
+    """Enumerate all browser windows and check titles for suspicious AI patterns.
+    
+    Uses EnumWindows + GetWindowThreadProcessId to find browser windows,
+    then checks their titles against BROWSER_SUSPICIOUS_PATTERNS.
+    No browser extension or admin rights required.
+    """
+    findings = []
+    
+    def _browser_callback(hwnd, lparam):
+        try:
+            # Only check visible windows
+            if not user32.IsWindowVisible(hwnd):
+                return True
+            
+            # Get PID and check if it's a browser
+            pid = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            
+            # Get process name for this PID
+            hProc = kernel32.OpenProcess(
+                PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, pid.value
+            )
+            if not hProc:
+                return True
+            
+            buf = ctypes.create_unicode_buffer(260)
+            proc_name = ""
+            if psapi.GetModuleFileNameExW(hProc, 0, buf, 260):
+                proc_name = os.path.basename(buf.value).lower()
+            kernel32.CloseHandle(hProc)
+            
+            if proc_name not in BROWSER_PROCESSES:
+                return True
+            
+            # Get window title
+            title = get_window_title(hwnd)
+            if not title or len(title) < 3:
+                return True
+            
+            title_lower = title.lower()
+            
+            # Check against suspicious patterns
+            for pattern, info in BROWSER_SUSPICIOUS_PATTERNS.items():
+                if pattern in title_lower and pattern not in _alerted_browser_patterns:
+                    findings.append({
+                        "pattern": pattern,
+                        "title": title,
+                        "browser": proc_name,
+                        "pid": pid.value,
+                        "name": info["name"],
+                        "category": info["category"],
+                        "risk": info["risk"],
+                    })
+                    break  # One match per window is enough
+        except Exception:
+            pass
+        return True
+    
+    try:
+        cb = WNDENUMPROC(_browser_callback)
+        user32.EnumWindows(cb, 0)
+    except Exception:
+        pass
+    
+    return findings
+
+
+def run_browser_check():
+    """Execute browser tab scan and send alerts for suspicious tabs."""
+    findings = scan_browser_tabs()
+    if not findings:
+        return
+    
+    for tab in findings:
+        _alerted_browser_patterns.add(tab["pattern"])
+        timestamp = datetime.now().isoformat()
+        
+        # Truncate title for cleaner display
+        display_title = tab["title"][:80] + "..." if len(tab["title"]) > 80 else tab["title"]
+        
+        evidence = {
+            "timestamp": timestamp,
+            "session_id": SESSION_ID,
+            "alert_type": "BROWSER_AI_DETECTED",
+            "detection_method": "BROWSER_TAB_SCAN",
+            "process_name": tab["browser"],
+            "window_title": display_title,
+            "pid": tab["pid"],
+            "risk_score": tab["risk"],
+            "risk_level": get_risk_level(tab["risk"]),
+            "tool_name": tab["name"],
+            "tool_category": tab["category"],
+            "exe_path": tab["browser"],
+            "sha256": "N/A",
+            "display_affinity": "N/A",
+            "browser_full_title": tab["title"],
+            "matched_pattern": tab["pattern"],
+        }
+        
+        save_evidence(evidence)
+        session_events.append(evidence)
+        send_alert(evidence)
+        
+        print(f"\n{'='*55}")
+        print(f"  [!!] ALERT: SUSPICIOUS BROWSER TAB DETECTED")
+        print(f"{'='*55}")
+        print(f"  Service:      {tab['name']}")
+        print(f"  Category:     {tab['category']}")
+        print(f"  Browser:      {tab['browser']}")
+        print(f"  Tab Title:    {display_title}")
+        print(f"  Risk Score:   {tab['risk']} ({get_risk_level(tab['risk'])})")
+        print(f"{'='*55}\n")
+
+
+# ═══════════════════════════════════════════
 #  Self-Destruct Agent (v5.0)
 # ═══════════════════════════════════════════
 
@@ -1726,10 +1891,11 @@ def polling_loop():
             # Run RAT check every 6th cycle (~30s at 5s interval)
             if _rat_poll_counter % 6 == 0:
                 run_rat_check()
-            # Run LLM + network check every 12th cycle (~60s at 5s interval)
+            # Run LLM + network + browser check every 12th cycle (~60s)
             if _rat_poll_counter % 12 == 0:
                 run_llm_check()
                 run_network_check()
+                run_browser_check()
         except Exception as e:
             print(f"[POLL] Error: {e}")
         time.sleep(POLL_INTERVAL)
@@ -1777,6 +1943,7 @@ def run_scanner():
     run_rat_check()
     run_llm_check()
     run_network_check()
+    run_browser_check()
 
     # Start heartbeat thread
     hb_thread = threading.Thread(target=heartbeat_loop, daemon=True, name="heartbeat")
