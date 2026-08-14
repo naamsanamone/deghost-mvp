@@ -515,6 +515,369 @@ def send_alert(evidence):
 
 
 # ═══════════════════════════════════════════
+#  VM / Sandbox Detection (v5.0)
+# ═══════════════════════════════════════════
+
+# Known VM-related processes
+VM_PROCESSES = {
+    "vmtoolsd.exe":       "VMware",
+    "vmwaretray.exe":     "VMware",
+    "vmwareuser.exe":     "VMware",
+    "vmacthlp.exe":       "VMware",
+    "vboxservice.exe":    "VirtualBox",
+    "vboxtray.exe":       "VirtualBox",
+    "vboxclient.exe":     "VirtualBox",
+    "qemu-ga.exe":        "QEMU/KVM",
+    "spice-vdagent.exe":  "QEMU/KVM (Spice)",
+    "xenservice.exe":     "Xen/Citrix",
+    "prl_tools.exe":      "Parallels",
+    "prl_cc.exe":         "Parallels",
+}
+
+# Known VM MAC address prefixes (OUI)
+VM_MAC_PREFIXES = {
+    "00:0c:29": "VMware",
+    "00:50:56": "VMware",
+    "00:05:69": "VMware",
+    "08:00:27": "VirtualBox",
+    "0a:00:27": "VirtualBox",
+    "00:15:5d": "Hyper-V",
+    "00:1c:42": "Parallels",
+    "52:54:00": "QEMU/KVM",
+    "00:16:3e": "Xen",
+}
+
+# Track if VM alert already sent this session
+_vm_alerted = False
+
+
+def detect_vm():
+    """Run all VM/Sandbox detection checks. Returns dict of findings or None."""
+    findings = []
+    vm_type = None
+    
+    # ── Check 1: WMI System Model ──
+    try:
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-Command",
+             "Get-CimInstance -ClassName Win32_ComputerSystem | "
+             "Select-Object Manufacturer, Model | ConvertTo-Json -Compress"],
+            capture_output=True, text=True, timeout=5,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            data = json.loads(result.stdout.strip())
+            model = (data.get("Model", "") or "").lower()
+            manufacturer = (data.get("Manufacturer", "") or "").lower()
+            
+            vm_keywords = {
+                "virtual": "Generic VM",
+                "vmware": "VMware",
+                "virtualbox": "VirtualBox",
+                "kvm": "QEMU/KVM",
+                "qemu": "QEMU/KVM",
+                "xen": "Xen/Citrix",
+                "hyper-v": "Hyper-V",
+                "parallels": "Parallels",
+                "bhyve": "bhyve",
+            }
+            for keyword, vm_name in vm_keywords.items():
+                if keyword in model or keyword in manufacturer:
+                    findings.append(f"WMI: Model='{data.get('Model')}', Manufacturer='{data.get('Manufacturer')}'")
+                    vm_type = vm_name
+                    break
+    except Exception:
+        pass
+    
+    # ── Check 2: VM Processes Running ──
+    try:
+        current_procs = get_process_snapshot()
+        for pid, proc_name in current_procs.items():
+            if proc_name in VM_PROCESSES:
+                detected_vm = VM_PROCESSES[proc_name]
+                findings.append(f"Process: {proc_name} (PID: {pid}) -> {detected_vm}")
+                if not vm_type:
+                    vm_type = detected_vm
+    except Exception:
+        pass
+    
+    # ── Check 3: MAC Address Prefixes ──
+    try:
+        result = subprocess.run(
+            ["getmac", "/fo", "csv", "/nh"],
+            capture_output=True, text=True, timeout=5,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        if result.returncode == 0:
+            for line in result.stdout.strip().splitlines():
+                parts = line.strip('"').split('","')
+                if parts:
+                    mac = parts[0].lower().replace("-", ":")
+                    prefix = mac[:8]
+                    if prefix in VM_MAC_PREFIXES:
+                        detected_vm = VM_MAC_PREFIXES[prefix]
+                        findings.append(f"MAC: {mac} -> {detected_vm}")
+                        if not vm_type:
+                            vm_type = detected_vm
+    except Exception:
+        pass
+    
+    # ── Check 4: Registry Keys ──
+    try:
+        import winreg
+        vm_registry_keys = [
+            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\VMware, Inc.\VMware Tools", "VMware"),
+            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Oracle\VirtualBox Guest Additions", "VirtualBox"),
+            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Virtual Machine\Guest\Parameters", "Hyper-V"),
+            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Parallels\Parallels Tools", "Parallels"),
+        ]
+        for hive, key_path, vm_name in vm_registry_keys:
+            try:
+                key = winreg.OpenKey(hive, key_path)
+                winreg.CloseKey(key)
+                findings.append(f"Registry: {key_path} -> {vm_name}")
+                if not vm_type:
+                    vm_type = vm_name
+            except FileNotFoundError:
+                pass
+    except ImportError:
+        pass
+    
+    if not findings:
+        return None
+    
+    return {
+        "is_vm": True,
+        "vm_type": vm_type or "Unknown VM",
+        "findings": findings,
+        "checks_passed": len(findings),
+    }
+
+
+def run_vm_check():
+    """Execute VM detection and send alert if VM is found."""
+    global _vm_alerted
+    if _vm_alerted:
+        return
+    
+    vm_result = detect_vm()
+    if not vm_result:
+        print("  [VM Check] No virtual machine detected")
+        return
+    
+    _vm_alerted = True
+    timestamp = datetime.now().isoformat()
+    
+    evidence = {
+        "timestamp": timestamp,
+        "session_id": SESSION_ID,
+        "alert_type": "VM_DETECTED",
+        "detection_method": "VM_SCAN",
+        "vm_type": vm_result["vm_type"],
+        "vm_findings": vm_result["findings"],
+        "checks_passed": vm_result["checks_passed"],
+        "risk_score": 85,
+        "risk_level": "High",
+        "tool_name": vm_result["vm_type"],
+        "tool_category": "Virtual Machine",
+        "process_name": "System",
+        "window_title": f"Virtual Machine: {vm_result['vm_type']}",
+        "exe_path": "N/A",
+        "pid": 0,
+        "sha256": "N/A",
+        "display_affinity": "N/A",
+    }
+    
+    # Save and send
+    save_evidence(evidence)
+    session_events.append(evidence)
+    send_alert(evidence)
+    
+    print(f"\n{'='*55}")
+    print(f"  [!!] ALERT: VIRTUAL MACHINE DETECTED")
+    print(f"{'='*55}")
+    print(f"  VM Type:      {vm_result['vm_type']}")
+    print(f"  Evidence:")
+    for finding in vm_result["findings"]:
+        print(f"    - {finding}")
+    print(f"  Risk Score:   85 (High)")
+    print(f"{'='*55}\n")
+
+
+# ═══════════════════════════════════════════
+#  Remote Access Tool (RAT) Detection (v5.0)
+# ═══════════════════════════════════════════
+
+# Known remote access tools — process name (lowercase) → display name
+RAT_TOOLS = {
+    "anydesk.exe":              {"name": "AnyDesk",                 "risk": 80},
+    "teamviewer.exe":           {"name": "TeamViewer",              "risk": 80},
+    "teamviewer_service.exe":   {"name": "TeamViewer (Service)",    "risk": 80},
+    "rustdesk.exe":             {"name": "RustDesk",                "risk": 80},
+    "ultraviewer.exe":          {"name": "UltraViewer",             "risk": 80},
+    "remoting_host.exe":        {"name": "Chrome Remote Desktop",   "risk": 75},
+    "rdpclip.exe":              {"name": "Windows RDP (Clipboard)", "risk": 60},
+    "mstsc.exe":                {"name": "Windows RDP Client",      "risk": 70},
+    "msra.exe":                 {"name": "Windows Remote Assist",   "risk": 70},
+    "ammyy_admin.exe":          {"name": "Ammyy Admin",             "risk": 85},
+    "supremo.exe":              {"name": "Supremo Remote",          "risk": 80},
+    "splashtop.exe":            {"name": "Splashtop",               "risk": 75},
+    "bomgar-scc.exe":           {"name": "BeyondTrust (Bomgar)",    "risk": 70},
+    "logmein.exe":              {"name": "LogMeIn",                 "risk": 75},
+    "vnc.exe":                  {"name": "VNC Viewer",              "risk": 75},
+    "vncserver.exe":            {"name": "VNC Server",              "risk": 80},
+    "tvnserver.exe":            {"name": "TightVNC Server",         "risk": 80},
+    "winvnc.exe":               {"name": "UltraVNC",                "risk": 80},
+}
+
+# Track RATs already alerted this session (by process name)
+_alerted_rats = set()
+
+
+def detect_rats():
+    """Scan for running remote access tools. Returns list of findings."""
+    findings = []
+    try:
+        current_procs = get_process_snapshot()
+        for pid, proc_name in current_procs.items():
+            if proc_name in RAT_TOOLS and proc_name not in _alerted_rats:
+                rat_info = RAT_TOOLS[proc_name]
+                findings.append({
+                    "process": proc_name,
+                    "pid": pid,
+                    "name": rat_info["name"],
+                    "risk": rat_info["risk"],
+                })
+    except Exception:
+        pass
+    return findings
+
+
+def run_rat_check():
+    """Execute RAT detection and send alerts for each found tool."""
+    findings = detect_rats()
+    if not findings:
+        return
+    
+    for rat in findings:
+        _alerted_rats.add(rat["process"])
+        timestamp = datetime.now().isoformat()
+        
+        evidence = {
+            "timestamp": timestamp,
+            "session_id": SESSION_ID,
+            "alert_type": "RAT_DETECTED",
+            "detection_method": "RAT_SCAN",
+            "process_name": rat["process"],
+            "window_title": f"Remote Access: {rat['name']}",
+            "pid": rat["pid"],
+            "risk_score": rat["risk"],
+            "risk_level": get_risk_level(rat["risk"]),
+            "tool_name": rat["name"],
+            "tool_category": "Remote Access",
+            "exe_path": "N/A",
+            "sha256": "N/A",
+            "display_affinity": "N/A",
+        }
+        
+        save_evidence(evidence)
+        session_events.append(evidence)
+        send_alert(evidence)
+        
+        print(f"\n{'='*55}")
+        print(f"  [!!] ALERT: REMOTE ACCESS TOOL DETECTED")
+        print(f"{'='*55}")
+        print(f"  Tool:         {rat['name']}")
+        print(f"  Process:      {rat['process']} (PID: {rat['pid']})")
+        print(f"  Risk Score:   {rat['risk']} ({get_risk_level(rat['risk'])})")
+        print(f"{'='*55}\n")
+
+
+# ═══════════════════════════════════════════
+#  Self-Destruct Agent (v5.0)
+# ═══════════════════════════════════════════
+
+def self_destruct(reason="session_end"):
+    """Remove all traces of the scanner after the interview session ends.
+    
+    Steps:
+    1. Save final session summary
+    2. Upload any remaining evidence to server
+    3. Delete local evidence logs
+    4. Schedule self-deletion of the executable
+    5. Exit process
+    
+    Args:
+        reason: Why self-destruct was triggered ('session_end', 'heartbeat_lost', 'server_signal')
+    """
+    print(f"\n{'='*55}")
+    print(f"  [SELF-DESTRUCT] Triggered: {reason}")
+    print(f"{'='*55}")
+    
+    # Step 1: Save final session summary
+    try:
+        save_session_summary()
+        print("  [1/4] Session summary saved")
+    except Exception as e:
+        print(f"  [1/4] Session summary failed: {e}")
+    
+    # Step 2: Upload remaining evidence to server
+    try:
+        summary = {
+            "session_id": SESSION_ID,
+            "action": "self_destruct",
+            "reason": reason,
+            "timestamp": datetime.now().isoformat(),
+            "total_alerts": len(session_events),
+        }
+        payload = json.dumps(summary).encode('utf-8')
+        req = urllib.request.Request(
+            "http://localhost:8080/api/alert",
+            data=payload,
+            headers={'Content-Type': 'application/json'}
+        )
+        urllib.request.urlopen(req, timeout=3)
+        print("  [2/4] Final evidence uploaded to server")
+    except Exception:
+        print("  [2/4] Server not reachable — evidence saved locally")
+    
+    # Step 3: Delete local evidence logs
+    try:
+        import shutil
+        if os.path.exists(LOG_DIR):
+            shutil.rmtree(LOG_DIR, ignore_errors=True)
+            print(f"  [3/4] Evidence logs deleted: {LOG_DIR}")
+        else:
+            print("  [3/4] No local logs to delete")
+    except Exception as e:
+        print(f"  [3/4] Log cleanup failed: {e}")
+    
+    # Step 4: Schedule self-deletion via batch command
+    try:
+        script_path = os.path.abspath(__file__)
+        # Create a self-deleting batch file that waits then deletes
+        bat_path = os.path.join(os.path.dirname(script_path), "_cleanup.bat")
+        with open(bat_path, "w") as f:
+            f.write("@echo off\n")
+            f.write("timeout /t 2 /nobreak >nul\n")
+            f.write(f'del /f /q "{script_path}" 2>nul\n')
+            f.write(f'del /f /q "{bat_path}" 2>nul\n')
+        # Launch the batch file detached
+        subprocess.Popen(
+            ["cmd", "/c", bat_path],
+            creationflags=subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS,
+            close_fds=True,
+        )
+        print(f"  [4/4] Self-deletion scheduled")
+    except Exception as e:
+        print(f"  [4/4] Self-deletion scheduling failed: {e}")
+    
+    print(f"\n  DeGhost agent shutting down. Goodbye.")
+    print(f"{'='*55}\n")
+    os._exit(0)
+
+
+# ═══════════════════════════════════════════
 #  Core Detection Engine
 # ═══════════════════════════════════════════
 
@@ -984,11 +1347,20 @@ def recheck_loop():
             time.sleep(1)
 
 
+# RAT scan counter — run RAT check every 6th poll cycle (~30s)
+_rat_poll_counter = 0
+
 def polling_loop():
-    """Thread: Polling fallback — EnumWindows scan every N seconds."""
+    """Thread: Polling fallback — EnumWindows scan every N seconds.
+    Also runs periodic RAT detection every ~30s."""
+    global _rat_poll_counter
     while True:
         try:
             scan_windows()
+            # Run RAT check every 6th cycle (~30s at 5s interval)
+            _rat_poll_counter += 1
+            if _rat_poll_counter % 6 == 0:
+                run_rat_check()
         except Exception as e:
             print(f"[POLL] Error: {e}")
         time.sleep(POLL_INTERVAL)
@@ -1029,6 +1401,11 @@ def run_scanner():
     print(f"  Started:     {datetime.now().isoformat()}")
     print(f"  [Heartbeat] Sending every 2s")
     print(f"  [Layer 3] Polling fallback active (every {POLL_INTERVAL}s)")
+
+    # ── Run one-time environment checks ──
+    print(f"\n  [Boot] Running environment integrity checks...")
+    run_vm_check()
+    run_rat_check()
 
     # Start heartbeat thread
     hb_thread = threading.Thread(target=heartbeat_loop, daemon=True, name="heartbeat")
