@@ -947,6 +947,218 @@ def run_llm_check():
 
 
 # ═══════════════════════════════════════════
+#  DNS / Network Inspection (v5.0)
+# ═══════════════════════════════════════════
+
+# Suspicious AI-related domains — domain substring → {name, category, risk}
+AI_DOMAINS = {
+    # ── LLM API Providers ──
+    "api.openai.com":           {"name": "OpenAI API",          "category": "LLM API",          "risk": 70},
+    "api.anthropic.com":        {"name": "Anthropic API",       "category": "LLM API",          "risk": 70},
+    "generativelanguage.googleapis.com": {"name": "Gemini API", "category": "LLM API",          "risk": 65},
+    "api.groq.com":             {"name": "Groq API",            "category": "LLM API",          "risk": 70},
+    "api.mistral.ai":           {"name": "Mistral API",         "category": "LLM API",          "risk": 70},
+    "api.cohere.ai":            {"name": "Cohere API",          "category": "LLM API",          "risk": 65},
+    "api.together.xyz":         {"name": "Together AI",         "category": "LLM API",          "risk": 65},
+    "api.fireworks.ai":         {"name": "Fireworks AI",        "category": "LLM API",          "risk": 65},
+    "api.deepseek.com":         {"name": "DeepSeek API",        "category": "LLM API",          "risk": 70},
+    "api.perplexity.ai":        {"name": "Perplexity API",      "category": "LLM API",          "risk": 70},
+    # ── Chat Interfaces ──
+    "chatgpt.com":              {"name": "ChatGPT",             "category": "AI Chat",          "risk": 50},
+    "chat.openai.com":          {"name": "ChatGPT",             "category": "AI Chat",          "risk": 50},
+    "claude.ai":                {"name": "Claude",              "category": "AI Chat",          "risk": 50},
+    "gemini.google.com":        {"name": "Gemini",              "category": "AI Chat",          "risk": 45},
+    "perplexity.ai":            {"name": "Perplexity",          "category": "AI Chat",          "risk": 50},
+    "poe.com":                  {"name": "Poe",                 "category": "AI Chat",          "risk": 50},
+    "you.com":                  {"name": "You.com",             "category": "AI Chat",          "risk": 45},
+    "phind.com":                {"name": "Phind",               "category": "AI Chat",          "risk": 55},
+    "deepseek.com":             {"name": "DeepSeek",            "category": "AI Chat",          "risk": 50},
+    # ── Interview Cheating Tools ──
+    "parakeet.ai":              {"name": "Parakeet AI",         "category": "Interview Copilot", "risk": 90},
+    "finalroundai.com":         {"name": "Final Round AI",      "category": "Interview Copilot", "risk": 90},
+    "lockedinai.com":           {"name": "LockedIn AI",         "category": "Interview Copilot", "risk": 90},
+    "interviewcoder.co":        {"name": "InterviewCoder",      "category": "Coding Copilot",   "risk": 90},
+    "cluely.com":               {"name": "Cluely",              "category": "Interview Copilot", "risk": 90},
+    "interviewpilot.io":        {"name": "Interview Pilot",     "category": "Interview Copilot", "risk": 90},
+    # ── Coding Assistants ──
+    "copilot.github.com":       {"name": "GitHub Copilot",      "category": "Coding Assistant",  "risk": 55},
+    "codeium.com":              {"name": "Codeium",             "category": "Coding Assistant",  "risk": 55},
+    "cursor.sh":                {"name": "Cursor",              "category": "Coding Assistant",  "risk": 55},
+    "tabnine.com":              {"name": "Tabnine",             "category": "Coding Assistant",  "risk": 50},
+    "replit.com":               {"name": "Replit AI",           "category": "Coding Assistant",  "risk": 45},
+    # ── Remote Access ──
+    "anydesk.com":              {"name": "AnyDesk",             "category": "Remote Access",     "risk": 75},
+    "teamviewer.com":           {"name": "TeamViewer",          "category": "Remote Access",     "risk": 75},
+    "rustdesk.com":             {"name": "RustDesk",            "category": "Remote Access",     "risk": 75},
+}
+
+# Track domains already alerted this session
+_alerted_domains = set()
+
+
+def scan_dns_cache():
+    """Parse Windows DNS cache for AI-related domain lookups.
+    Uses 'ipconfig /displaydns' — no admin rights required.
+    Returns list of matched domain info dicts.
+    """
+    findings = []
+    try:
+        result = subprocess.run(
+            ["ipconfig", "/displaydns"],
+            capture_output=True, text=True, timeout=10,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        if result.returncode != 0:
+            return findings
+        
+        output = result.stdout.lower()
+        for domain, info in AI_DOMAINS.items():
+            if domain.lower() in output and domain not in _alerted_domains:
+                findings.append({
+                    "domain": domain,
+                    "name": info["name"],
+                    "category": info["category"],
+                    "risk": info["risk"],
+                    "source": "DNS_CACHE",
+                })
+    except Exception:
+        pass
+    return findings
+
+
+def scan_active_connections():
+    """Check active TCP connections for AI service IPs/domains.
+    Uses 'netstat -no' — no admin rights required.
+    Returns list of matched connection info dicts.
+    """
+    findings = []
+    try:
+        # Get active connections with PIDs
+        result = subprocess.run(
+            ["netstat", "-no"],
+            capture_output=True, text=True, timeout=10,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        if result.returncode != 0:
+            return findings
+        
+        # Also resolve DNS to check domain → IP mapping
+        # Use a secondary DNS query for known high-risk domains
+        dns_result = subprocess.run(
+            ["powershell", "-NoProfile", "-Command",
+             "Get-DnsClientCache | Select-Object Entry, Data | ConvertTo-Json -Compress"],
+            capture_output=True, text=True, timeout=5,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        
+        dns_map = {}  # IP → domain
+        if dns_result.returncode == 0 and dns_result.stdout.strip():
+            try:
+                cache = json.loads(dns_result.stdout.strip())
+                if isinstance(cache, dict):
+                    cache = [cache]
+                for entry in cache:
+                    domain = (entry.get("Entry", "") or "").lower()
+                    ip = (entry.get("Data", "") or "")
+                    if ip:
+                        dns_map[ip] = domain
+            except (json.JSONDecodeError, TypeError):
+                pass
+        
+        # Parse netstat output for ESTABLISHED connections
+        for line in result.stdout.splitlines():
+            line = line.strip()
+            if "ESTABLISHED" not in line:
+                continue
+            parts = line.split()
+            if len(parts) < 5:
+                continue
+            remote_addr = parts[2]  # e.g., 104.18.32.47:443
+            pid = parts[4]
+            
+            # Check if remote IP maps to a known AI domain
+            remote_ip = remote_addr.rsplit(":", 1)[0] if ":" in remote_addr else remote_addr
+            mapped_domain = dns_map.get(remote_ip, "")
+            
+            if mapped_domain:
+                for domain, info in AI_DOMAINS.items():
+                    if domain in mapped_domain and domain not in _alerted_domains:
+                        findings.append({
+                            "domain": domain,
+                            "name": info["name"],
+                            "category": info["category"],
+                            "risk": info["risk"],
+                            "source": "ACTIVE_CONNECTION",
+                            "remote_addr": remote_addr,
+                            "pid": pid,
+                        })
+                        break
+    except Exception:
+        pass
+    return findings
+
+
+def run_network_check():
+    """Execute DNS + network inspection and send alerts."""
+    # Run both checks
+    dns_findings = scan_dns_cache()
+    net_findings = scan_active_connections()
+    
+    # Merge and deduplicate by domain
+    all_findings = {}
+    for f in dns_findings + net_findings:
+        domain = f["domain"]
+        if domain not in all_findings:
+            all_findings[domain] = f
+        elif f["source"] == "ACTIVE_CONNECTION":
+            # Active connection is stronger evidence — upgrade
+            all_findings[domain] = f
+    
+    if not all_findings:
+        return
+    
+    for domain, finding in all_findings.items():
+        _alerted_domains.add(domain)
+        timestamp = datetime.now().isoformat()
+        
+        evidence = {
+            "timestamp": timestamp,
+            "session_id": SESSION_ID,
+            "alert_type": "NETWORK_AI_DETECTED",
+            "detection_method": finding["source"],
+            "process_name": f"Network: {finding['name']}",
+            "window_title": f"AI Service: {finding['name']} ({finding['domain']})",
+            "pid": int(finding.get("pid", 0)),
+            "risk_score": finding["risk"],
+            "risk_level": get_risk_level(finding["risk"]),
+            "tool_name": finding["name"],
+            "tool_category": finding["category"],
+            "exe_path": finding["domain"],
+            "sha256": "N/A",
+            "display_affinity": "N/A",
+            "network_domain": finding["domain"],
+            "network_source": finding["source"],
+        }
+        
+        save_evidence(evidence)
+        session_events.append(evidence)
+        send_alert(evidence)
+        
+        source_label = "DNS Cache" if finding["source"] == "DNS_CACHE" else "Active Connection"
+        print(f"\n{'='*55}")
+        print(f"  [!!] ALERT: AI SERVICE NETWORK ACTIVITY")
+        print(f"{'='*55}")
+        print(f"  Service:      {finding['name']}")
+        print(f"  Domain:       {finding['domain']}")
+        print(f"  Category:     {finding['category']}")
+        print(f"  Detected Via: {source_label}")
+        if finding.get("remote_addr"):
+            print(f"  Remote Addr:  {finding['remote_addr']}")
+        print(f"  Risk Score:   {finding['risk']} ({get_risk_level(finding['risk'])})")
+        print(f"{'='*55}\n")
+
+
+# ═══════════════════════════════════════════
 #  Self-Destruct Agent (v5.0)
 # ═══════════════════════════════════════════
 
@@ -1514,9 +1726,10 @@ def polling_loop():
             # Run RAT check every 6th cycle (~30s at 5s interval)
             if _rat_poll_counter % 6 == 0:
                 run_rat_check()
-            # Run LLM check every 12th cycle (~60s at 5s interval)
+            # Run LLM + network check every 12th cycle (~60s at 5s interval)
             if _rat_poll_counter % 12 == 0:
                 run_llm_check()
+                run_network_check()
         except Exception as e:
             print(f"[POLL] Error: {e}")
         time.sleep(POLL_INTERVAL)
@@ -1563,6 +1776,7 @@ def run_scanner():
     run_vm_check()
     run_rat_check()
     run_llm_check()
+    run_network_check()
 
     # Start heartbeat thread
     hb_thread = threading.Thread(target=heartbeat_loop, daemon=True, name="heartbeat")
