@@ -1324,6 +1324,202 @@ def run_browser_check():
 
 
 # ═══════════════════════════════════════════
+#  Microphone Tap Detection (v5.0)
+# ═══════════════════════════════════════════
+
+# Legitimate apps that are EXPECTED to use the microphone during interviews
+MIC_WHITELIST = {
+    "zoom.exe", "zoom", "teams.exe", "teams", "ms-teams.exe",
+    "webex.exe", "ciscowebex.exe", "slack.exe",
+    "discord.exe", "skype.exe", "googlemeetapp",
+    "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe",  # browser-based calls
+    "opera.exe", "vivaldi.exe", "arc.exe",
+    "sndvol.exe", "audiodg.exe",  # Windows audio system
+    "svchost.exe", "runtimebroker.exe",  # System services
+}
+
+# Suspicious apps that should NOT be using the mic
+MIC_SUSPICIOUS_KEYWORDS = {
+    "parakeet":      {"name": "Parakeet AI",      "category": "Interview Copilot", "risk": 95},
+    "finalround":    {"name": "Final Round AI",   "category": "Interview Copilot", "risk": 95},
+    "lockedin":      {"name": "LockedIn AI",      "category": "Interview Copilot", "risk": 95},
+    "cluely":        {"name": "Cluely",           "category": "Interview Copilot", "risk": 95},
+    "interviewpilot":{"name": "Interview Pilot",  "category": "Interview Copilot", "risk": 95},
+    "chiku":         {"name": "Chiku AI",         "category": "AI Assistant",      "risk": 90},
+    "whisper":       {"name": "Whisper (STT)",    "category": "Speech-to-Text",    "risk": 80},
+    "vosk":          {"name": "Vosk (STT)",       "category": "Speech-to-Text",    "risk": 80},
+    "deepgram":      {"name": "Deepgram",         "category": "Speech-to-Text",    "risk": 80},
+    "assemblyai":    {"name": "AssemblyAI",       "category": "Speech-to-Text",    "risk": 80},
+    "recorder":      {"name": "Audio Recorder",   "category": "Recording",         "risk": 60},
+    "audacity":      {"name": "Audacity",         "category": "Recording",         "risk": 55},
+    "obs":           {"name": "OBS Studio",       "category": "Recording",         "risk": 50},
+    "obs64":         {"name": "OBS Studio",       "category": "Recording",         "risk": 50},
+    "streamlabs":    {"name": "Streamlabs",       "category": "Recording",         "risk": 50},
+}
+
+# Track mic alerts this session
+_alerted_mic_apps = set()
+
+
+def get_mic_using_apps():
+    """Query Windows for apps currently using or permitted to use the microphone.
+    
+    Method 1: Registry — Check microphone permission grants
+    Method 2: PowerShell — Query active audio capture processes
+    
+    Returns list of {app_name, source} dicts.
+    """
+    mic_apps = []
+    
+    # ── Method 1: Registry microphone permissions ──
+    try:
+        import winreg
+        # Windows stores mic permissions per-app under this key
+        mic_key_paths = [
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone",
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\NonPackaged",
+        ]
+        for key_path in mic_key_paths:
+            try:
+                key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path)
+                i = 0
+                while True:
+                    try:
+                        subkey_name = winreg.EnumKey(key, i)
+                        try:
+                            subkey = winreg.OpenKey(key, subkey_name)
+                            # Check LastUsedTimeStop — if 0, app is currently using mic
+                            try:
+                                stop_time, _ = winreg.QueryValueEx(subkey, "LastUsedTimeStop")
+                                start_time, _ = winreg.QueryValueEx(subkey, "LastUsedTimeStart")
+                                # stop_time == 0 means mic is CURRENTLY in use
+                                if stop_time == 0 and start_time > 0:
+                                    mic_apps.append({
+                                        "app_name": subkey_name,
+                                        "source": "REGISTRY_ACTIVE",
+                                    })
+                            except FileNotFoundError:
+                                pass
+                            winreg.CloseKey(subkey)
+                        except Exception:
+                            pass
+                        i += 1
+                    except OSError:
+                        break
+                winreg.CloseKey(key)
+            except FileNotFoundError:
+                pass
+    except ImportError:
+        pass
+    
+    # ── Method 2: PowerShell — Active audio capture processes ──
+    try:
+        ps_cmd = (
+            "Get-Process | Where-Object {"
+            "$_.Modules.ModuleName -match 'audioses|mmdevapi|wdmaud|portcls' "
+            "-or $_.Name -match 'audiodg'"
+            "} | Select-Object Name, Id | ConvertTo-Json -Compress"
+        )
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps_cmd],
+            capture_output=True, text=True, timeout=8,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            try:
+                data = json.loads(result.stdout.strip())
+                if isinstance(data, dict):
+                    data = [data]
+                for proc in data:
+                    name = (proc.get("Name", "") or "").lower()
+                    pid = proc.get("Id", 0)
+                    if name:
+                        mic_apps.append({
+                            "app_name": name,
+                            "pid": pid,
+                            "source": "AUDIO_MODULE",
+                        })
+            except (json.JSONDecodeError, TypeError):
+                pass
+    except Exception:
+        pass
+    
+    return mic_apps
+
+
+def run_mic_check():
+    """Execute microphone tap detection and alert on suspicious apps."""
+    mic_apps = get_mic_using_apps()
+    if not mic_apps:
+        return
+    
+    for app in mic_apps:
+        app_name = app["app_name"].lower()
+        # Extract just the exe name from registry paths like "C:#Users#...#app.exe"
+        if "#" in app_name:
+            app_name = app_name.split("#")[-1].replace(".exe", "")
+        app_name_clean = app_name.replace(".exe", "").strip()
+        
+        # Skip whitelisted apps
+        if any(w in app_name_clean for w in MIC_WHITELIST):
+            continue
+        
+        # Skip if already alerted
+        if app_name_clean in _alerted_mic_apps:
+            continue
+        
+        # Check if it matches a known suspicious tool
+        matched_tool = None
+        for keyword, info in MIC_SUSPICIOUS_KEYWORDS.items():
+            if keyword in app_name_clean:
+                matched_tool = info
+                break
+        
+        # If not a known tool, still flag as unknown mic user (lower risk)
+        if not matched_tool:
+            matched_tool = {
+                "name": f"Unknown App ({app_name_clean})",
+                "category": "Unknown Mic User",
+                "risk": 45,
+            }
+        
+        _alerted_mic_apps.add(app_name_clean)
+        timestamp = datetime.now().isoformat()
+        
+        evidence = {
+            "timestamp": timestamp,
+            "session_id": SESSION_ID,
+            "alert_type": "MIC_TAP_DETECTED",
+            "detection_method": app.get("source", "MIC_SCAN"),
+            "process_name": app_name_clean,
+            "window_title": f"Microphone Access: {matched_tool['name']}",
+            "pid": app.get("pid", 0),
+            "risk_score": matched_tool["risk"],
+            "risk_level": get_risk_level(matched_tool["risk"]),
+            "tool_name": matched_tool["name"],
+            "tool_category": matched_tool["category"],
+            "exe_path": app["app_name"],
+            "sha256": "N/A",
+            "display_affinity": "N/A",
+            "mic_source": app.get("source", "UNKNOWN"),
+        }
+        
+        save_evidence(evidence)
+        session_events.append(evidence)
+        send_alert(evidence)
+        
+        print(f"\n{'='*55}")
+        print(f"  [!!] ALERT: UNAUTHORIZED MICROPHONE ACCESS")
+        print(f"{'='*55}")
+        print(f"  App:          {matched_tool['name']}")
+        print(f"  Category:     {matched_tool['category']}")
+        print(f"  Process:      {app_name_clean}")
+        print(f"  Detected Via: {app.get('source', 'UNKNOWN')}")
+        print(f"  Risk Score:   {matched_tool['risk']} ({get_risk_level(matched_tool['risk'])})")
+        print(f"{'='*55}\n")
+
+
+# ═══════════════════════════════════════════
 #  Self-Destruct Agent (v5.0)
 # ═══════════════════════════════════════════
 
@@ -1891,11 +2087,12 @@ def polling_loop():
             # Run RAT check every 6th cycle (~30s at 5s interval)
             if _rat_poll_counter % 6 == 0:
                 run_rat_check()
-            # Run LLM + network + browser check every 12th cycle (~60s)
+            # Run LLM + network + browser + mic check every 12th cycle (~60s)
             if _rat_poll_counter % 12 == 0:
                 run_llm_check()
                 run_network_check()
                 run_browser_check()
+                run_mic_check()
         except Exception as e:
             print(f"[POLL] Error: {e}")
         time.sleep(POLL_INTERVAL)
@@ -1944,6 +2141,7 @@ def run_scanner():
     run_llm_check()
     run_network_check()
     run_browser_check()
+    run_mic_check()
 
     # Start heartbeat thread
     hb_thread = threading.Thread(target=heartbeat_loop, daemon=True, name="heartbeat")
