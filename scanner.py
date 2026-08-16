@@ -1510,6 +1510,10 @@ def run_mic_check():
             app_name = app_name.split("#")[-1].replace(".exe", "")
         app_name_clean = app_name.replace(".exe", "").strip()
         
+        # Skip unresolvable / garbage process names
+        if len(app_name_clean) < 3 or app_name_clean in ("?", "??", "n/a", "unknown", "none"):
+            continue
+        
         # Skip whitelisted apps
         if any(w in app_name_clean for w in MIC_WHITELIST):
             continue
