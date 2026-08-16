@@ -1520,6 +1520,302 @@ def run_mic_check():
 
 
 # ═══════════════════════════════════════════
+#  Clipboard Monitoring (v5.0 — Phase 3A.1)
+# ═══════════════════════════════════════════
+
+# Clipboard Win32 constants
+CF_UNICODETEXT = 13
+CF_TEXT = 1
+GMEM_MOVEABLE = 0x0002
+
+# ─── Clipboard State Tracking ───
+_clipboard_last_seq = 0         # Last seen clipboard sequence number
+_clipboard_events = []          # Recent clipboard events for frequency analysis
+_clipboard_alerted_hashes = set()  # Avoid duplicate alerts for same content
+
+# ─── Clipboard Source Whitelist ───
+# Processes that legitimately copy/paste during interviews
+CLIPBOARD_WHITELIST = {
+    # Code editors (candidate's own work)
+    "code.exe", "devenv.exe", "idea64.exe", "pycharm64.exe",
+    "webstorm64.exe", "rider64.exe", "sublime_text.exe", "notepad++.exe",
+    "notepad.exe", "atom.exe",
+    # Interview platforms
+    "zoom.exe", "teams.exe", "slack.exe", "webex.exe",
+    # System
+    "explorer.exe", "searchui.exe", "shellexperiencehost.exe",
+    # Terminal
+    "windowsterminal.exe", "cmd.exe", "powershell.exe", "pwsh.exe",
+    "conhost.exe", "wt.exe",
+}
+
+# ─── Suspicious Clipboard Source Patterns ───
+CLIPBOARD_SUSPICIOUS_SOURCES = {
+    # AI tools
+    "chatgpt": {"name": "ChatGPT Desktop", "risk": 90, "category": "AI Assistant"},
+    "claude": {"name": "Claude Desktop", "risk": 90, "category": "AI Assistant"},
+    "copilot": {"name": "GitHub Copilot", "risk": 75, "category": "AI Coding"},
+    "cursor": {"name": "Cursor Editor", "risk": 80, "category": "AI Coding"},
+    "windsurf": {"name": "Windsurf Editor", "risk": 80, "category": "AI Coding"},
+    "cluely": {"name": "Cluely", "risk": 95, "category": "Interview Copilot"},
+    "parakeet": {"name": "Parakeet AI", "risk": 95, "category": "Interview Copilot"},
+    "interviewcoder": {"name": "InterviewCoder", "risk": 95, "category": "Interview Copilot"},
+    "finalround": {"name": "Final Round AI", "risk": 95, "category": "Interview Copilot"},
+    # Browsers (could be copying from AI sites)
+    "chrome.exe": {"name": "Chrome", "risk": 40, "category": "Browser"},
+    "msedge.exe": {"name": "Edge", "risk": 40, "category": "Browser"},
+    "firefox.exe": {"name": "Firefox", "risk": 40, "category": "Browser"},
+}
+
+
+def get_clipboard_text():
+    """Read current clipboard text content using Win32 API."""
+    text = ""
+    try:
+        if user32.OpenClipboard(0):
+            try:
+                # Try Unicode first
+                handle = user32.GetClipboardData(CF_UNICODETEXT)
+                if handle:
+                    ptr = kernel32.GlobalLock(handle)
+                    if ptr:
+                        try:
+                            text = ctypes.wstring_at(ptr)
+                        finally:
+                            kernel32.GlobalUnlock(handle)
+                else:
+                    # Fallback to ANSI text
+                    handle = user32.GetClipboardData(CF_TEXT)
+                    if handle:
+                        ptr = kernel32.GlobalLock(handle)
+                        if ptr:
+                            try:
+                                text = ctypes.string_at(ptr).decode('utf-8', errors='replace')
+                            finally:
+                                kernel32.GlobalUnlock(handle)
+            finally:
+                user32.CloseClipboard()
+    except Exception:
+        pass
+    return text
+
+
+def get_clipboard_owner_process():
+    """Identify which process last wrote to the clipboard."""
+    try:
+        hwnd_owner = user32.GetClipboardOwner()
+        if hwnd_owner:
+            pid = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(hwnd_owner, ctypes.byref(pid))
+            if pid.value:
+                h_process = kernel32.OpenProcess(
+                    PROCESS_QUERY_INFORMATION | PROCESS_VM_READ,
+                    False, pid.value
+                )
+                if h_process:
+                    try:
+                        exe_buf = (ctypes.c_char * 1024)()
+                        length = psapi.GetModuleFileNameExA(h_process, None, exe_buf, 1024)
+                        if length:
+                            exe_path = exe_buf.value.decode('utf-8', errors='replace')
+                            return {
+                                "pid": pid.value,
+                                "exe_path": exe_path,
+                                "exe_name": os.path.basename(exe_path).lower(),
+                            }
+                    finally:
+                        kernel32.CloseHandle(h_process)
+    except Exception:
+        pass
+    return {"pid": 0, "exe_path": "unknown", "exe_name": "unknown"}
+
+
+def analyze_clipboard_content(text):
+    """Analyze clipboard text for AI-generated content signals."""
+    signals = []
+    length = len(text)
+
+    # Signal 1: Content length — AI answers are typically verbose
+    if length > 1500:
+        signals.append(("VERY_LONG_PASTE", f"{length} chars — likely AI-generated", 30))
+    elif length > 800:
+        signals.append(("LONG_PASTE", f"{length} chars — possibly AI-generated", 15))
+    elif length > 400:
+        signals.append(("MEDIUM_PASTE", f"{length} chars — monitor", 5))
+
+    # Signal 2: Code block markers (AI output often has markdown)
+    if "```" in text:
+        signals.append(("CODE_BLOCK_MARKERS", "Contains markdown code fences", 15))
+
+    # Signal 3: Structured list patterns (AI loves numbered lists)
+    import re
+    numbered_lines = re.findall(r'^\d+[\.\)]\s', text, re.MULTILINE)
+    if len(numbered_lines) >= 4:
+        signals.append(("STRUCTURED_LIST", f"{len(numbered_lines)} numbered items — AI pattern", 10))
+
+    # Signal 4: Explanation patterns common in AI output
+    ai_phrases = [
+        "here's how", "here is a", "let me explain", "the approach is",
+        "time complexity", "space complexity", "edge cases",
+        "step 1", "step 2", "first,", "second,", "finally,",
+        "this solution", "the key insight", "we can use",
+    ]
+    phrase_count = sum(1 for p in ai_phrases if p.lower() in text.lower())
+    if phrase_count >= 3:
+        signals.append(("AI_LANGUAGE_PATTERN", f"{phrase_count} AI-typical phrases detected", 20))
+
+    return signals
+
+
+def run_clipboard_check():
+    """Monitor clipboard for suspicious paste activity."""
+    global _clipboard_last_seq
+
+    try:
+        # Get current clipboard sequence number (changes on every clipboard update)
+        current_seq = user32.GetClipboardSequenceNumber()
+
+        if current_seq == 0:
+            return  # API failed
+
+        # First run — just record the baseline
+        if _clipboard_last_seq == 0:
+            _clipboard_last_seq = current_seq
+            print(f"  [Clipboard] Monitoring initialized (seq: {current_seq})")
+            return
+
+        # No change since last check
+        if current_seq == _clipboard_last_seq:
+            return
+
+        # Clipboard changed — analyze it
+        _clipboard_last_seq = current_seq
+        now = time.time()
+        timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+
+        # Get clipboard content
+        text = get_clipboard_text()
+        if not text or len(text) < 50:
+            return  # Too short to be suspicious
+
+        # Deduplicate — don't alert on same content twice
+        content_hash = hashlib.sha256(text[:500].encode('utf-8', errors='replace')).hexdigest()[:16]
+        if content_hash in _clipboard_alerted_hashes:
+            return
+        _clipboard_alerted_hashes.add(content_hash)
+
+        # Keep hash set manageable
+        if len(_clipboard_alerted_hashes) > 200:
+            _clipboard_alerted_hashes.clear()
+
+        # Get source process
+        owner = get_clipboard_owner_process()
+        owner_exe = owner["exe_name"]
+
+        # Track event frequency
+        _clipboard_events.append(now)
+        # Keep only events from last 60 seconds
+        while _clipboard_events and now - _clipboard_events[0] > 60:
+            _clipboard_events.pop(0)
+
+        # Check if source is whitelisted
+        is_whitelisted = owner_exe in CLIPBOARD_WHITELIST
+
+        # Check if source is a known suspicious tool
+        matched_source = None
+        for pattern, info in CLIPBOARD_SUSPICIOUS_SOURCES.items():
+            if pattern in owner_exe:
+                matched_source = info
+                break
+
+        # Analyze content for AI signals
+        content_signals = analyze_clipboard_content(text)
+
+        # Calculate risk score
+        risk_score = 0
+
+        # Source-based risk
+        if matched_source:
+            risk_score = matched_source["risk"]
+        elif not is_whitelisted:
+            risk_score = 45  # Unknown source
+
+        # Content-based risk boost
+        for signal_name, signal_desc, signal_boost in content_signals:
+            risk_score = min(100, risk_score + signal_boost)
+
+        # Frequency boost: multiple pastes in 60 seconds
+        if len(_clipboard_events) >= 5:
+            risk_score = min(100, risk_score + 15)
+            content_signals.append(("RAPID_PASTE", f"{len(_clipboard_events)} pastes in 60s", 15))
+        elif len(_clipboard_events) >= 3:
+            risk_score = min(100, risk_score + 5)
+
+        # Determine alert threshold
+        if risk_score < 30:
+            return  # Not suspicious enough
+
+        # Determine severity
+        if risk_score >= 80:
+            severity = "CRITICAL"
+        elif risk_score >= 50:
+            severity = "HIGH"
+        else:
+            severity = "MEDIUM"
+
+        # Build alert
+        text_preview = text[:150].replace('\n', ' ').replace('\r', '')
+        if len(text) > 150:
+            text_preview += "..."
+
+        source_label = matched_source["name"] if matched_source else owner_exe
+        category_label = matched_source["category"] if matched_source else "Unknown"
+
+        evidence = {
+            "timestamp": timestamp,
+            "session_id": SESSION_ID,
+            "alert_type": "CLIPBOARD_SUSPICIOUS",
+            "detection_method": "CLIPBOARD_MONITOR",
+            "process_name": source_label,
+            "window_title": f"Clipboard: {len(text)} chars from {source_label}",
+            "pid": owner["pid"],
+            "risk_score": risk_score,
+            "risk_level": get_risk_level(risk_score),
+            "tool_name": source_label,
+            "tool_category": category_label,
+            "exe_path": owner["exe_path"],
+            "sha256": content_hash,
+            "display_affinity": "N/A",
+            "clipboard_length": len(text),
+            "clipboard_preview": text_preview,
+            "clipboard_signals": [s[0] for s in content_signals],
+            "clipboard_source_whitelisted": is_whitelisted,
+            "clipboard_paste_count_60s": len(_clipboard_events),
+        }
+
+        save_evidence(evidence)
+        session_events.append(evidence)
+        send_alert(evidence)
+
+        print(f"\n{'='*55}")
+        print(f"  [!!] ALERT: SUSPICIOUS CLIPBOARD ACTIVITY")
+        print(f"{'='*55}")
+        print(f"  Source:       {source_label} (PID: {owner['pid']})")
+        print(f"  Category:     {category_label}")
+        print(f"  Content:      {len(text)} chars")
+        print(f"  Preview:      {text_preview[:80]}")
+        print(f"  Severity:     {severity}")
+        print(f"  Risk Score:   {risk_score} ({get_risk_level(risk_score)})")
+        if content_signals:
+            print(f"  Signals:      {', '.join(s[0] for s in content_signals)}")
+        print(f"  Pastes/60s:   {len(_clipboard_events)}")
+        print(f"{'='*55}\n")
+
+    except Exception as e:
+        print(f"  [Clipboard] Error: {e}")
+
+
+# ═══════════════════════════════════════════
 #  Self-Destruct Agent (v5.0)
 # ═══════════════════════════════════════════
 
@@ -2083,6 +2379,7 @@ def polling_loop():
     while True:
         try:
             scan_windows()
+            run_clipboard_check()  # Every cycle (5s) — pastes are time-critical
             _rat_poll_counter += 1
             # Run RAT check every 6th cycle (~30s at 5s interval)
             if _rat_poll_counter % 6 == 0:
@@ -2142,6 +2439,7 @@ def run_scanner():
     run_network_check()
     run_browser_check()
     run_mic_check()
+    run_clipboard_check()
 
     # Start heartbeat thread
     hb_thread = threading.Thread(target=heartbeat_loop, daemon=True, name="heartbeat")
