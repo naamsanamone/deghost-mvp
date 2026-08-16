@@ -2443,7 +2443,7 @@ def polling_loop():
                 run_llm_check()
                 run_network_check()
                 run_browser_check()
-                run_mic_check()
+                # run_mic_check()  # Disabled — too many false positives, revisit later
         except Exception as e:
             print(f"[POLL] Error: {e}")
         time.sleep(POLL_INTERVAL)
@@ -2492,7 +2492,7 @@ def run_scanner():
     run_llm_check()
     run_network_check()
     run_browser_check()
-    run_mic_check()
+    # run_mic_check()  # Disabled — too many false positives, revisit later
     run_clipboard_check()
 
     # Start heartbeat thread
