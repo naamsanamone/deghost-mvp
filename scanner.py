@@ -78,6 +78,81 @@ SERVER_URL = "http://localhost:8080/api/alert"
 LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "evidence_logs")
 SESSION_ID = f"DG-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
 
+# ─── Unified Integrity Score (0-100) ───
+# Starts at 100 (clean). Deductions ONLY from:
+#   - Overlay detection (WDA_EXCLUDEFROMCAPTURE / invisible windows)
+#   - Process/tool detection (KNOWN_TOOLS matches)
+#   - Browser tab detection (ChatGPT, Claude, etc. open in browser)
+# NOT affected by: LLM, RAT, VM, DNS, Microphone, Clipboard (informational only)
+_integrity_score = 100
+_integrity_deductions = []  # Track what caused each deduction
+
+# Alert types that affect integrity score
+SCORE_AFFECTING_ALERTS = {
+    "OVERLAY_DETECTED",      # WDA_EXCLUDEFROMCAPTURE / stealth window
+    "BROWSER_AI_DETECTED",   # AI tool open in browser tab
+}
+# Note: Process/tool matches are part of overlay detection alerts
+
+# Deduction rules by risk score
+def deduct_integrity(alert_type, risk_score, tool_name):
+    """Deduct from integrity score based on detection severity.
+    Only overlay + process + browser alerts affect the score."""
+    global _integrity_score
+
+    if alert_type not in SCORE_AFFECTING_ALERTS:
+        return  # Informational only — no score impact
+
+    # Prevent duplicate deductions for same tool
+    if tool_name in [d["tool"] for d in _integrity_deductions]:
+        return
+
+    # Calculate deduction based on risk score
+    if risk_score >= 90:
+        deduction = 30  # Critical: overlay detected
+    elif risk_score >= 70:
+        deduction = 20  # High: known cheat tool
+    elif risk_score >= 50:
+        deduction = 15  # Medium: suspicious tool
+    elif risk_score >= 30:
+        deduction = 10  # Low: browser AI tab
+    else:
+        deduction = 5   # Minimal
+
+    _integrity_score = max(0, _integrity_score - deduction)
+    _integrity_deductions.append({
+        "tool": tool_name,
+        "alert_type": alert_type,
+        "deduction": deduction,
+        "score_after": _integrity_score,
+        "timestamp": datetime.now().isoformat(),
+    })
+
+    # Color label
+    if _integrity_score >= 80:
+        label = "GREEN ✅"
+    elif _integrity_score >= 50:
+        label = "YELLOW ⚠️"
+    else:
+        label = "RED 🔴"
+
+    print(f"  [Score] Integrity: {_integrity_score}/100 ({label}) — deducted {deduction} for {tool_name}")
+
+
+def get_integrity_score():
+    """Return current integrity score and breakdown."""
+    if _integrity_score >= 80:
+        label = "clean"
+    elif _integrity_score >= 50:
+        label = "warning"
+    else:
+        label = "critical"
+    return {
+        "score": _integrity_score,
+        "label": label,
+        "deductions": _integrity_deductions,
+    }
+
 # Define EnumWindowsProc type
 WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
@@ -622,7 +697,19 @@ def save_session_summary():
 # ═══════════════════════════════════════════
 
 def send_alert(evidence):
-    """Send enriched alert to the DeGhost dashboard server."""
+    """Send enriched alert to the DeGhost dashboard server.
+    Also updates integrity score for score-affecting alert types."""
+    # Update integrity score (only overlay + browser alerts affect it)
+    alert_type = evidence.get("alert_type", "")
+    risk_score = evidence.get("risk_score", 0)
+    tool_name = evidence.get("tool_name", evidence.get("process_name", "Unknown"))
+    deduct_integrity(alert_type, risk_score, tool_name)
+
+    # Add current integrity score to the evidence payload
+    score_info = get_integrity_score()
+    evidence["integrity_score"] = score_info["score"]
+    evidence["integrity_label"] = score_info["label"]
+
     payload = json.dumps(evidence).encode('utf-8')
     try:
         req = urllib.request.Request(
@@ -2323,6 +2410,7 @@ def send_heartbeat():
         "session_id": SESSION_ID,
         "alerts_sent": len(session_events),
         "active_pids": active_pids,
+        "integrity": get_integrity_score(),
     }).encode('utf-8')
     try:
         req = urllib.request.Request(

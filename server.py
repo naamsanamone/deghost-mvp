@@ -56,7 +56,7 @@ def save_history():
 alerts = []           # Currently active threats
 alert_history = load_history()  # Resolved past threats (persisted to disk)
 session_start = datetime.now().isoformat()
-last_heartbeat = {"timestamp": None, "alive": False}
+last_heartbeat = {"timestamp": None, "alive": False, "integrity": {"score": 100, "label": "clean", "deductions": []}}
 lock = threading.Lock()
 alerted_exes = {}  # Server-side dedup: exe_path -> last_seen_time
 DEDUP_WINDOW = 30  # seconds — allow re-detection after this window
@@ -231,6 +231,9 @@ class DeGhostHandler(http.server.SimpleHTTPRequestHandler):
                 with lock:
                     last_heartbeat['timestamp'] = data.get('timestamp', datetime.now().isoformat())
                     last_heartbeat['alive'] = True
+                    # Update integrity score from scanner
+                    if 'integrity' in data:
+                        last_heartbeat['integrity'] = data['integrity']
 
                     # PID-based resolution: resolve alerts whose PID is no longer active
                     active_pids = data.get('active_pids', None)

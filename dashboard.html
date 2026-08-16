@@ -658,8 +658,8 @@
                 <div class="metric-value blue" id="metric-duration">00:00</div>
             </div>
             <div class="metric-card">
-                <div class="metric-label">Risk Score</div>
-                <div class="metric-value purple" id="metric-risk-score">0</div>
+                <div class="metric-label">Integrity Score</div>
+                <div class="metric-value green" id="metric-integrity" style="font-size: 2rem;">100</div>
             </div>
             <div class="metric-card">
                 <div class="metric-label">Agent Heartbeat</div>
@@ -956,6 +956,7 @@
             const metricStatus = document.getElementById('metric-status');
             const metricThreats = document.getElementById('metric-threats');
             const metricRiskScore = document.getElementById('metric-risk-score');
+            const metricIntegrity = document.getElementById('metric-integrity');
             const alertBadge = document.getElementById('alert-badge');
             const emptyState = document.getElementById('empty-state');
             const alertsTable = document.getElementById('alerts-table');
@@ -963,6 +964,10 @@
 
             const status = data.status || 'clean';
             const maxScore = data.max_risk_score || 0;
+            
+            // Integrity Score from heartbeat
+            const integrity = data.heartbeat?.integrity || {score: 100, label: 'clean'};
+            const intScore = integrity.score;
 
             let foundTools = [];
             if (data.alerts && data.alerts.length > 0) {
@@ -974,18 +979,14 @@
                 banner.className = 'status-banner critical';
                 statusIcon.textContent = '🚨';
                 statusTitle.textContent = `CRITICAL — Integrity Violation Detected`;
-                statusSubtitle.innerHTML = demoMode
-                    ? `${data.alert_count} hidden AI overlay(s) found${toolsStr} &middot; Severity: CRITICAL`
-                    : `${data.alert_count} hidden AI overlay(s) found${toolsStr} &middot; Risk Score: ${maxScore}`;
+                statusSubtitle.innerHTML = `${data.alert_count} hidden AI overlay(s) found${toolsStr} &middot; Integrity: ${intScore}/100`;
                 metricStatus.textContent = status.toUpperCase();
                 metricStatus.className = 'metric-value red';
             } else if (status === 'medium') {
                 banner.className = 'status-banner critical';
                 statusIcon.textContent = '⚠️';
                 statusTitle.textContent = 'MEDIUM RISK — Suspicious Activity';
-                statusSubtitle.innerHTML = demoMode
-                    ? `${data.alert_count} event(s) found${toolsStr} &middot; Severity: MEDIUM`
-                    : `${data.alert_count} event(s) found${toolsStr} &middot; Risk Score: ${maxScore}`;
+                statusSubtitle.innerHTML = `${data.alert_count} event(s) found${toolsStr} &middot; Integrity: ${intScore}/100`;
                 metricStatus.textContent = 'MEDIUM';
                 metricStatus.className = 'metric-value yellow';
             } else {
@@ -998,15 +999,21 @@
             }
 
             metricThreats.textContent = data.alert_count;
-            if (demoMode) {
-                const riskLabel = maxScore >= 90 ? 'CRITICAL' : maxScore >= 61 ? 'HIGH' : maxScore >= 31 ? 'MED' : 'LOW';
-                metricRiskScore.textContent = riskLabel;
-            } else {
-                metricRiskScore.textContent = maxScore;
+
+            // Update Integrity Score display
+            if (metricIntegrity) {
+                metricIntegrity.textContent = intScore;
+                if (intScore >= 80) {
+                    metricIntegrity.className = 'metric-value green';
+                    metricIntegrity.style.fontSize = '2rem';
+                } else if (intScore >= 50) {
+                    metricIntegrity.className = 'metric-value yellow';
+                    metricIntegrity.style.fontSize = '2rem';
+                } else {
+                    metricIntegrity.className = 'metric-value red';
+                    metricIntegrity.style.fontSize = '2rem';
+                }
             }
-            if (maxScore >= 90) metricRiskScore.className = 'metric-value red';
-            else if (maxScore >= 61) metricRiskScore.className = 'metric-value yellow';
-            else metricRiskScore.className = 'metric-value purple';
 
             // Heartbeat
             const hb = data.heartbeat;
