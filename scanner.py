@@ -137,7 +137,10 @@ class PROCESSENTRY32(ctypes.Structure):
 # Each entry: process_pattern → {name, category, risk_boost}
 # Patterns are matched against lowercase process name (without .exe) and full exe path
 KNOWN_TOOLS = {
-    # ── Interview Copilots (real-time answer overlays) ──
+    # ══════════════════════════════════════════
+    #  TIER 1: Interview Copilots (CRITICAL)
+    #  Real-time answer overlays — highest risk
+    # ══════════════════════════════════════════
     "parakeet":            {"name": "Parakeet AI",          "category": "Interview Copilot", "risk_boost": 50},
     "parakeetai":          {"name": "Parakeet AI",          "category": "Interview Copilot", "risk_boost": 50},
     "parakeet-desktop":    {"name": "Parakeet AI",          "category": "Interview Copilot", "risk_boost": 50},
@@ -153,16 +156,40 @@ KNOWN_TOOLS = {
     "interview-helper":    {"name": "Interview Helper",     "category": "Interview Copilot", "risk_boost": 50},
     "interviewhelper":     {"name": "Interview Helper",     "category": "Interview Copilot", "risk_boost": 50},
     "aceround":            {"name": "AceRound AI",          "category": "Interview Copilot", "risk_boost": 50},
+    "outsmartly":          {"name": "Outsmartly AI",        "category": "Interview Copilot", "risk_boost": 50},
+    "sensei-ai":           {"name": "Sensei AI",            "category": "Interview Copilot", "risk_boost": 50},
+    "senseiai":            {"name": "Sensei AI",            "category": "Interview Copilot", "risk_boost": 50},
+    "hireshark":           {"name": "HireShark",            "category": "Interview Copilot", "risk_boost": 50},
+    "exponent-ai":         {"name": "Exponent AI",          "category": "Interview Copilot", "risk_boost": 50},
+    "exponentai":          {"name": "Exponent AI",          "category": "Interview Copilot", "risk_boost": 50},
+    "pramp-cheat":         {"name": "Pramp Cheat Tool",     "category": "Interview Copilot", "risk_boost": 50},
+    "interview-gpt":       {"name": "Interview GPT",        "category": "Interview Copilot", "risk_boost": 50},
+    "interviewgpt":        {"name": "Interview GPT",        "category": "Interview Copilot", "risk_boost": 50},
+    "hirelytics":          {"name": "Hirelytics AI",        "category": "Interview Copilot", "risk_boost": 50},
+    "offergoose":          {"name": "OfferGoose",           "category": "Interview Copilot", "risk_boost": 50},
+    "algocademy":          {"name": "AlgoCademy",           "category": "Interview Copilot", "risk_boost": 45},
+    "transparent-overlay": {"name": "Transparent Overlay",  "category": "Interview Copilot", "risk_boost": 50},
+    "ghostoverlay":        {"name": "Ghost Overlay",        "category": "Interview Copilot", "risk_boost": 50},
 
-    # ── Coding Copilots (stealth code assistants) ──
+    # ══════════════════════════════════════════
+    #  TIER 1: Coding Copilots (CRITICAL)
+    #  Stealth code generation during interviews
+    # ══════════════════════════════════════════
     "interviewcoder":      {"name": "InterviewCoder",       "category": "Coding Copilot",    "risk_boost": 50},
     "interview-coder":     {"name": "InterviewCoder",       "category": "Coding Copilot",    "risk_boost": 50},
     "shadecoder":          {"name": "ShadeCoder",           "category": "Coding Copilot",    "risk_boost": 50},
     "stealthcoder":        {"name": "StealthCoder",         "category": "Coding Copilot",    "risk_boost": 50},
     "crackitx":            {"name": "CrackItX",             "category": "Coding Copilot",    "risk_boost": 50},
     "codeassist":          {"name": "CodeAssist",           "category": "Coding Copilot",    "risk_boost": 50},
+    "leetcode-helper":     {"name": "LeetCode Helper",      "category": "Coding Copilot",    "risk_boost": 50},
+    "leetcodehelper":      {"name": "LeetCode Helper",      "category": "Coding Copilot",    "risk_boost": 50},
+    "hackerrank-solver":   {"name": "HackerRank Solver",    "category": "Coding Copilot",    "risk_boost": 50},
+    "codesolver":          {"name": "CodeSolver AI",        "category": "Coding Copilot",    "risk_boost": 50},
 
-    # ── AI Assistants (overlay/stealth tools) ──
+    # ══════════════════════════════════════════
+    #  TIER 1: Stealth AI Assistants (CRITICAL)
+    #  Overlay/invisible window tools
+    # ══════════════════════════════════════════
     "cluely":              {"name": "Cluely",               "category": "AI Assistant",      "risk_boost": 50},
     "chiku":               {"name": "Chiku AI",             "category": "AI Assistant",      "risk_boost": 50},
     "chikuai":             {"name": "Chiku AI",             "category": "AI Assistant",      "risk_boost": 50},
@@ -177,14 +204,51 @@ KNOWN_TOOLS = {
     "aioverlay":           {"name": "AI Overlay",           "category": "AI Assistant",      "risk_boost": 50},
     "subcue":              {"name": "SubCue AI",            "category": "AI Assistant",      "risk_boost": 50},
     "uihost":              {"name": "UI Host (Overlay)",    "category": "AI Assistant",      "risk_boost": 30},
+    "smartwhisper":        {"name": "SmartWhisper",         "category": "AI Assistant",      "risk_boost": 50},
+    "whisperbox":          {"name": "WhisperBox",           "category": "AI Assistant",      "risk_boost": 50},
+    "invisibleai":         {"name": "InvisibleAI",          "category": "AI Assistant",      "risk_boost": 50},
+    "stealthgpt":          {"name": "StealthGPT",           "category": "AI Assistant",      "risk_boost": 50},
+    "hiddenai":            {"name": "HiddenAI",             "category": "AI Assistant",      "risk_boost": 50},
 
-    # ── Desktop AI Applications ──
+    # ══════════════════════════════════════════
+    #  TIER 2: Desktop AI Applications (HIGH)
+    #  Legitimate apps, suspicious during interviews
+    # ══════════════════════════════════════════
     "chatgpt":             {"name": "ChatGPT Desktop",      "category": "Desktop AI",        "risk_boost": 30},
     "claude":              {"name": "Claude Desktop",       "category": "Desktop AI",        "risk_boost": 30},
     "gemini":              {"name": "Gemini Desktop",       "category": "Desktop AI",        "risk_boost": 20},
     "copilot":             {"name": "Microsoft Copilot",    "category": "Desktop AI",        "risk_boost": 15},
+    "mscopilot":           {"name": "Microsoft Copilot",    "category": "Desktop AI",        "risk_boost": 15},
+    "mscopilot_proxy":     {"name": "Microsoft Copilot",    "category": "Desktop AI",        "risk_boost": 15},
+    "deepseek":            {"name": "DeepSeek Desktop",     "category": "Desktop AI",        "risk_boost": 30},
+    "perplexity":          {"name": "Perplexity Desktop",   "category": "Desktop AI",        "risk_boost": 30},
+    "poe":                 {"name": "Poe AI",               "category": "Desktop AI",        "risk_boost": 25},
 
-    # ── Local LLM Runners ──
+    # ══════════════════════════════════════════
+    #  TIER 2: AI Code Editors (HIGH)
+    #  IDE-level AI coding assistance
+    # ══════════════════════════════════════════
+    "cursor":              {"name": "Cursor Editor",        "category": "AI Code Editor",    "risk_boost": 35},
+    "cursor.exe":          {"name": "Cursor Editor",        "category": "AI Code Editor",    "risk_boost": 35},
+    "windsurf":            {"name": "Windsurf (Codeium)",   "category": "AI Code Editor",    "risk_boost": 35},
+    "windsurf.exe":        {"name": "Windsurf (Codeium)",   "category": "AI Code Editor",    "risk_boost": 35},
+    "bolt":                {"name": "Bolt.new Desktop",     "category": "AI Code Editor",    "risk_boost": 30},
+    "replit":              {"name": "Replit Desktop",       "category": "AI Code Editor",    "risk_boost": 25},
+    "amazon-q":            {"name": "Amazon Q Developer",   "category": "AI Code Editor",    "risk_boost": 30},
+    "amazonq":             {"name": "Amazon Q Developer",   "category": "AI Code Editor",    "risk_boost": 30},
+    "tabnine":             {"name": "Tabnine AI",           "category": "AI Code Editor",    "risk_boost": 25},
+    "codeium":             {"name": "Codeium",              "category": "AI Code Editor",    "risk_boost": 25},
+    "supermaven":          {"name": "Supermaven",           "category": "AI Code Editor",    "risk_boost": 25},
+    "cody":                {"name": "Sourcegraph Cody",     "category": "AI Code Editor",    "risk_boost": 25},
+    "sourcegraph":         {"name": "Sourcegraph Cody",     "category": "AI Code Editor",    "risk_boost": 20},
+    "continue":            {"name": "Continue.dev",         "category": "AI Code Editor",    "risk_boost": 20},
+    "aider":               {"name": "Aider",                "category": "AI Code Editor",    "risk_boost": 30},
+    "github-copilot":      {"name": "GitHub Copilot",       "category": "AI Code Editor",    "risk_boost": 20},
+
+    # ══════════════════════════════════════════
+    #  TIER 2: Local LLM Runners (HIGH)
+    #  Running AI models locally to avoid network detection
+    # ══════════════════════════════════════════
     "ollama":              {"name": "Ollama",               "category": "LLM Runner",        "risk_boost": 40},
     "lm-studio":           {"name": "LM Studio",            "category": "LLM Runner",        "risk_boost": 40},
     "lmstudio":            {"name": "LM Studio",            "category": "LLM Runner",        "risk_boost": 40},
@@ -194,6 +258,63 @@ KNOWN_TOOLS = {
     "jan":                 {"name": "Jan.ai",               "category": "LLM Runner",        "risk_boost": 35},
     "vllm":                {"name": "vLLM",                 "category": "LLM Runner",        "risk_boost": 40},
     "text-generation":     {"name": "Text Gen WebUI",       "category": "LLM Runner",        "risk_boost": 35},
+    "localai":             {"name": "LocalAI",              "category": "LLM Runner",        "risk_boost": 40},
+    "llamafile":           {"name": "LlamaFile",            "category": "LLM Runner",        "risk_boost": 40},
+    "mlx-server":          {"name": "MLX Server",           "category": "LLM Runner",        "risk_boost": 35},
+    "openinterpreter":     {"name": "Open Interpreter",     "category": "LLM Runner",        "risk_boost": 40},
+    "open-interpreter":    {"name": "Open Interpreter",     "category": "LLM Runner",        "risk_boost": 40},
+    "msty":                {"name": "Msty.app",             "category": "LLM Runner",        "risk_boost": 35},
+
+    # ══════════════════════════════════════════
+    #  TIER 3: Browser AI Extensions (MEDIUM)
+    #  Chrome/Edge extensions with desktop processes
+    # ══════════════════════════════════════════
+    "monica":              {"name": "Monica AI",            "category": "AI Extension",      "risk_boost": 25},
+    "monicaai":            {"name": "Monica AI",            "category": "AI Extension",      "risk_boost": 25},
+    "merlin":              {"name": "Merlin AI",            "category": "AI Extension",      "risk_boost": 25},
+    "merlinai":            {"name": "Merlin AI",            "category": "AI Extension",      "risk_boost": 25},
+    "maxai":               {"name": "MaxAI",                "category": "AI Extension",      "risk_boost": 25},
+    "sider":               {"name": "Sider AI",             "category": "AI Extension",      "risk_boost": 25},
+    "siderai":             {"name": "Sider AI",             "category": "AI Extension",      "risk_boost": 25},
+    "harpa":               {"name": "Harpa AI",             "category": "AI Extension",      "risk_boost": 25},
+    "jasper":              {"name": "Jasper AI",             "category": "AI Extension",      "risk_boost": 20},
+    "writesonic":          {"name": "Writesonic",           "category": "AI Extension",      "risk_boost": 20},
+    "compose-ai":          {"name": "Compose AI",           "category": "AI Extension",      "risk_boost": 25},
+    "hyperwrite":          {"name": "HyperWrite",           "category": "AI Extension",      "risk_boost": 25},
+    "textblaze":           {"name": "Text Blaze",           "category": "AI Extension",      "risk_boost": 15},
+
+    # ══════════════════════════════════════════
+    #  TIER 3: Voice / Speech-to-Text (MEDIUM)
+    #  Could transcribe questions for AI to answer
+    # ══════════════════════════════════════════
+    "otter":               {"name": "Otter.ai",             "category": "Voice/STT",         "risk_boost": 30},
+    "otterai":             {"name": "Otter.ai",             "category": "Voice/STT",         "risk_boost": 30},
+    "fireflies":           {"name": "Fireflies.ai",         "category": "Voice/STT",         "risk_boost": 30},
+    "firefliesai":         {"name": "Fireflies.ai",         "category": "Voice/STT",         "risk_boost": 30},
+    "krisp":               {"name": "Krisp AI",             "category": "Voice/STT",         "risk_boost": 20},
+    "whisper":             {"name": "Whisper (OpenAI STT)", "category": "Voice/STT",         "risk_boost": 35},
+    "vosk":                {"name": "Vosk (Offline STT)",   "category": "Voice/STT",         "risk_boost": 35},
+    "deepgram":            {"name": "Deepgram",             "category": "Voice/STT",         "risk_boost": 30},
+    "assemblyai":          {"name": "AssemblyAI",           "category": "Voice/STT",         "risk_boost": 30},
+    "tactiq":              {"name": "Tactiq",               "category": "Voice/STT",         "risk_boost": 25},
+    "notta":               {"name": "Notta AI",             "category": "Voice/STT",         "risk_boost": 25},
+    "tldv":                {"name": "tl;dv",                "category": "Voice/STT",         "risk_boost": 25},
+    "fathom":              {"name": "Fathom",               "category": "Voice/STT",         "risk_boost": 25},
+    "grain":               {"name": "Grain",                "category": "Voice/STT",         "risk_boost": 25},
+
+    # ══════════════════════════════════════════
+    #  TIER 3: Screen Recording / Sharing (MEDIUM)
+    #  Could be sharing screen to accomplice
+    # ══════════════════════════════════════════
+    "obs64":               {"name": "OBS Studio",           "category": "Screen Recording",  "risk_boost": 20},
+    "obs":                 {"name": "OBS Studio",           "category": "Screen Recording",  "risk_boost": 20},
+    "streamlabs":          {"name": "Streamlabs",           "category": "Screen Recording",  "risk_boost": 20},
+    "loom":                {"name": "Loom",                 "category": "Screen Recording",  "risk_boost": 15},
+    "screenpal":           {"name": "ScreenPal",            "category": "Screen Recording",  "risk_boost": 15},
+    "bandicam":            {"name": "Bandicam",             "category": "Screen Recording",  "risk_boost": 20},
+    "camtasia":            {"name": "Camtasia",             "category": "Screen Recording",  "risk_boost": 15},
+    "sharex":              {"name": "ShareX",               "category": "Screen Recording",  "risk_boost": 10},
+    "screenrec":           {"name": "ScreenRec",            "category": "Screen Recording",  "risk_boost": 15},
 }
 
 # Build a flat set for fast substring matching (backward compat with process watcher)
