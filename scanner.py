@@ -1329,13 +1329,63 @@ def run_browser_check():
 
 # Legitimate apps that are EXPECTED to use the microphone during interviews
 MIC_WHITELIST = {
+    # Interview / communication platforms
     "zoom.exe", "zoom", "teams.exe", "teams", "ms-teams.exe",
     "webex.exe", "ciscowebex.exe", "slack.exe",
     "discord.exe", "skype.exe", "googlemeetapp",
-    "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe",  # browser-based calls
-    "opera.exe", "vivaldi.exe", "arc.exe",
-    "sndvol.exe", "audiodg.exe",  # Windows audio system
-    "svchost.exe", "runtimebroker.exe",  # System services
+    # Browsers (used for video calls)
+    "chrome.exe", "chrome", "msedge.exe", "msedge", "firefox.exe", "firefox",
+    "brave.exe", "brave", "opera.exe", "vivaldi.exe", "arc.exe",
+    # Windows audio system processes
+    "audiodg.exe", "audiodg",           # Windows Audio Device Graph Isolation
+    "sndvol.exe", "sndvol",             # Windows Volume Mixer
+    "audiosr", "audiosrv",               # Windows Audio Service
+    # Windows system processes (load audio DLLs normally)
+    "svchost.exe", "svchost",           # Service Host (many audio services run here)
+    "runtimebroker.exe", "runtimebroker", # Runtime Broker (UWP app permissions)
+    "sihost.exe", "sihost",              # Shell Infrastructure Host
+    "explorer.exe", "explorer",          # Windows Explorer
+    "shellexperiencehost.exe", "shellexperiencehost",  # Shell Experience Host
+    "taskhostw.exe", "taskhostw",        # Task Host Window
+    "systemsettings.exe", "systemsettings",  # Windows Settings
+    "searchhost.exe", "searchhost",      # Windows Search
+    "startmenuexperiencehost.exe", "startmenuexperiencehost",
+    "lockapp.exe", "lockapp",
+    "backgroundtaskhost.exe", "backgroundtaskhost",
+    "dwm.exe", "dwm",                   # Desktop Window Manager
+    "conhost.exe", "conhost",
+    "csrss.exe", "csrss",
+    "winlogon.exe", "winlogon",
+    "lsass.exe", "lsass",
+    "spoolsv.exe", "spoolsv",
+    "dllhost.exe", "dllhost",
+    "wmiprvse.exe", "wmiprvse",
+    "wudfhost.exe", "wudfhost",
+    "dashost.exe", "dashost",            # Device Association Framework
+    "ctfmon.exe", "ctfmon",              # Input method
+    "fontdrvhost.exe", "fontdrvhost",
+    "securityhealthservice.exe",
+    "msiexec.exe", "msiexec",
+    "smartscreen.exe", "smartscreen",
+    # Audio driver processes (Realtek, Intel, etc.)
+    "rtkauduservice64", "rtkauduservice", "rtkaudioservice",
+    "ravbg64.exe", "ravbg64",            # Realtek Audio
+    "rtkngui64.exe", "rtkngui64",        # Realtek HD Audio Manager
+    "maaboron", "maxoto",                 # Realtek variants
+    "nahimic", "nahimicservice",          # Nahimic (MSI/Lenovo audio)
+    "dolbydam", "dolbydax",               # Dolby Audio
+    "wavessvc64", "wavesmaxxaudioservice", # Waves MaxxAudio
+    "hardwareaudiocodec",
+    # Common utilities (not suspicious)
+    "snippingtool.exe", "snippingtool",  # Snipping Tool
+    "snipingtool", "screenclip",
+    "calculatorapp", "calculator",
+    "notepad.exe", "notepad",
+    "mspaint.exe", "mspaint",
+    "wordpad.exe",
+    # DeGhost itself
+    "antigravity", "deghost", "trustlayer", "scanner",
+    "python.exe", "python", "pythonw.exe", "pythonw",
 }
 
 # Suspicious apps that should NOT be using the mic
