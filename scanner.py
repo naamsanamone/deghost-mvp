@@ -1655,7 +1655,10 @@ def get_clipboard_text():
 
 
 def get_clipboard_owner_process():
-    """Identify which process last wrote to the clipboard."""
+    """Identify which process last wrote to the clipboard.
+    Falls back to foreground window if clipboard owner is unavailable
+    (common with browsers like Chrome/Edge)."""
+    # Method 1: Try GetClipboardOwner (works for most apps)
     try:
         hwnd_owner = user32.GetClipboardOwner()
         if hwnd_owner:
@@ -1676,12 +1679,42 @@ def get_clipboard_owner_process():
                                 "pid": pid.value,
                                 "exe_path": exe_path,
                                 "exe_name": os.path.basename(exe_path).lower(),
+                                "method": "clipboard_owner",
                             }
                     finally:
                         kernel32.CloseHandle(h_process)
     except Exception:
         pass
-    return {"pid": 0, "exe_path": "unknown", "exe_name": "unknown"}
+
+    # Method 2: Fallback — use foreground window (the window user just copied from)
+    try:
+        hwnd_fg = user32.GetForegroundWindow()
+        if hwnd_fg:
+            pid = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(hwnd_fg, ctypes.byref(pid))
+            if pid.value:
+                h_process = kernel32.OpenProcess(
+                    PROCESS_QUERY_INFORMATION | PROCESS_VM_READ,
+                    False, pid.value
+                )
+                if h_process:
+                    try:
+                        exe_buf = (ctypes.c_char * 1024)()
+                        length = psapi.GetModuleFileNameExA(h_process, None, exe_buf, 1024)
+                        if length:
+                            exe_path = exe_buf.value.decode('utf-8', errors='replace')
+                            return {
+                                "pid": pid.value,
+                                "exe_path": exe_path,
+                                "exe_name": os.path.basename(exe_path).lower(),
+                                "method": "foreground_window",
+                            }
+                    finally:
+                        kernel32.CloseHandle(h_process)
+    except Exception:
+        pass
+
+    return {"pid": 0, "exe_path": "unknown", "exe_name": "unknown", "method": "none"}
 
 
 def analyze_clipboard_content(text):
@@ -1749,8 +1782,12 @@ def run_clipboard_check():
 
         # Get clipboard content
         text = get_clipboard_text()
-        if not text or len(text) < 50:
+        if not text or len(text) < 20:
             return  # Too short to be suspicious
+
+        # Log every clipboard change for debugging
+        preview_short = text[:60].replace('\n', ' ').replace('\r', '')
+        print(f"  [Clipboard] Change detected: {len(text)} chars — \"{preview_short}...\"")
 
         # Deduplicate — don't alert on same content twice
         content_hash = hashlib.sha256(text[:500].encode('utf-8', errors='replace')).hexdigest()[:16]
