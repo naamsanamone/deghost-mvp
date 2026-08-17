@@ -89,7 +89,7 @@ _integrity_deductions = []  # Track what caused each deduction
 
 # Alert types that affect integrity score
 SCORE_AFFECTING_ALERTS = {
-    "OVERLAY_DETECTED",      # WDA_EXCLUDEFROMCAPTURE / stealth window
+    "INVISIBLE_OVERLAY",     # WDA_EXCLUDEFROMCAPTURE / stealth window
     "BROWSER_AI_DETECTED",   # AI tool open in browser tab
 }
 # Note: Process/tool matches are part of overlay detection alerts
