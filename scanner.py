@@ -104,8 +104,9 @@ _integrity_deductions = []  # Track what caused each deduction
 SCORE_AFFECTING_ALERTS = {
     "INVISIBLE_OVERLAY",     # WDA_EXCLUDEFROMCAPTURE / stealth window
     "BROWSER_AI_DETECTED",   # AI tool open in browser tab
+    "NETWORK_AI_DETECTED",   # AI service detected via DNS/network connection
 }
-# Note: Process/tool matches are part of overlay detection alerts
+# Note: VM, RAT, LLM, Clipboard, Microphone are informational only
 
 # Deduction rules by risk score
 def deduct_integrity(alert_type, risk_score, tool_name):
