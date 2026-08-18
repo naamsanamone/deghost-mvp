@@ -59,17 +59,21 @@
         <div class="live-grid">
             <!-- Left column: Score (auto-refreshes every 3s) -->
             <div id="score-section"
+                 {% if session.status == 'active' %}
                  hx-get="/web/sessions/{{ session.id }}/score"
-                 hx-trigger="every 3s"
-                 hx-swap="innerHTML">
+                 hx-trigger="every 5s"
+                 hx-swap="innerHTML"
+                 {% endif %}>
                 {% include 'partials/score.html' %}
             </div>
 
             <!-- Right column: Alerts (auto-refreshes every 3s) -->
             <div id="alerts-section"
+                 {% if session.status == 'active' %}
                  hx-get="/web/sessions/{{ session.id }}/alerts"
-                 hx-trigger="every 3s"
-                 hx-swap="innerHTML">
+                 hx-trigger="every 5s"
+                 hx-swap="innerHTML"
+                 {% endif %}>
                 <div class="card" style="max-height:80vh;overflow-y:auto">
                     <div class="card-header">
                         <span class="card-title">Alert Timeline</span>
