@@ -1,0 +1,88 @@
+import json
+from fastapi import APIRouter, Depends, HTTPException, Header
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from database import get_db
+from models import Alert, Session
+from typing import Dict, Any, Optional
+from jose import jwt, JWTError
+from config import settings
+from routers.websocket_router import manager
+
+router = APIRouter()
+
+
+async def get_session_from_token(authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_db)):
+    """Extract session_id from Bearer token (session token or user token)."""
+    if not authorization or not authorization.startswith("Bearer "):
+        return None
+    token = authorization.split(" ", 1)[1]
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        return payload
+    except JWTError:
+        return None
+
+
+@router.post("/alerts")
+async def ingest_alert(alert_data: Dict[str, Any], db: AsyncSession = Depends(get_db)):
+    """Ingest alert from scanner agent."""
+    session_id = alert_data.get("session_id")
+
+    new_alert = Alert(
+        session_id=session_id,
+        alert_type=alert_data.get("alert_type", "UNKNOWN"),
+        severity=alert_data.get("severity"),
+        process_name=alert_data.get("process_name"),
+        tool_name=alert_data.get("tool_name"),
+        tool_category=alert_data.get("tool_category"),
+        details_json=json.dumps(alert_data),
+        risk_score=alert_data.get("risk_score", 0),
+        integrity_score=alert_data.get("integrity_score", 100),
+        status="active",
+    )
+    db.add(new_alert)
+    await db.commit()
+    await db.refresh(new_alert)
+
+    # Broadcast to WebSocket subscribers
+    await manager.broadcast(str(session_id), {
+        "event": "alert",
+        "data": {
+            "id": str(new_alert.id),
+            "alert_type": new_alert.alert_type,
+            "tool_name": new_alert.tool_name,
+            "risk_score": new_alert.risk_score,
+            "process_name": new_alert.process_name,
+            "detected_at": str(new_alert.detected_at),
+        }
+    })
+
+    return {"status": "received", "alert_id": str(new_alert.id)}
+
+
+@router.post("/heartbeat")
+async def ingest_heartbeat(heartbeat_data: Dict[str, Any], db: AsyncSession = Depends(get_db)):
+    """Receive heartbeat from scanner, update session integrity score."""
+    session_id = heartbeat_data.get("session_id")
+    integrity = heartbeat_data.get("integrity", {})
+    score = integrity.get("score", 100)
+
+    if session_id:
+        result = await db.execute(select(Session).where(Session.id == session_id))
+        session = result.scalar_one_or_none()
+        if session:
+            session.integrity_score = score
+            await db.commit()
+
+        # Broadcast heartbeat to dashboard
+        await manager.broadcast(str(session_id), {
+            "event": "heartbeat",
+            "data": {
+                "integrity_score": score,
+                "alerts_sent": heartbeat_data.get("alerts_sent", 0),
+                "timestamp": heartbeat_data.get("timestamp"),
+            }
+        })
+
+    return {"status": "ok"}

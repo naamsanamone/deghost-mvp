@@ -1,0 +1,110 @@
+from datetime import datetime
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select, func
+from sqlalchemy.ext.asyncio import AsyncSession
+from database import get_db
+from models import Session, Alert
+from schemas import SessionCreate, SessionResponse, SessionListResponse, SessionJoin, SessionJoinResponse
+from auth import get_current_user, generate_session_code, create_access_token
+
+router = APIRouter()
+
+
+def session_to_response(session, alert_count=0):
+    """Convert SQLAlchemy Session model to SessionResponse dict."""
+    return SessionResponse(
+        id=str(session.id),
+        code=session.code,
+        status=session.status,
+        integrity_score=session.integrity_score,
+        candidate_name=session.candidate_name,
+        position=session.position,
+        platform=session.platform,
+        started_at=session.started_at,
+        ended_at=session.ended_at,
+        alert_count=alert_count,
+    )
+
+
+@router.post("/sessions", response_model=SessionResponse)
+async def create_session(request: SessionCreate, current_user=Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    code = generate_session_code()
+
+    new_session = Session(
+        code=code,
+        org_id=current_user.org_id,
+        recruiter_id=str(current_user.id),
+        candidate_name=request.candidate_name,
+        candidate_email=request.candidate_email,
+        position=request.position,
+        platform=request.platform,
+        status="pending",
+    )
+    db.add(new_session)
+    await db.commit()
+    await db.refresh(new_session)
+
+    return session_to_response(new_session)
+
+
+@router.get("/sessions")
+async def list_sessions(current_user=Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Session).where(Session.org_id == current_user.org_id))
+    sessions = result.scalars().all()
+
+    session_responses = []
+    for s in sessions:
+        # Count alerts per session
+        count_result = await db.execute(select(func.count(Alert.id)).where(Alert.session_id == s.id))
+        alert_count = count_result.scalar() or 0
+        session_responses.append(session_to_response(s, alert_count))
+
+    return {"sessions": [sr.model_dump() for sr in session_responses], "total": len(session_responses)}
+
+
+@router.get("/sessions/{session_id}", response_model=SessionResponse)
+async def get_session(session_id: str, current_user=Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Session).where(Session.id == session_id, Session.org_id == current_user.org_id))
+    session = result.scalar_one_or_none()
+
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    count_result = await db.execute(select(func.count(Alert.id)).where(Alert.session_id == session.id))
+    alert_count = count_result.scalar() or 0
+    return session_to_response(session, alert_count)
+
+
+@router.post("/sessions/join")
+async def join_session(request: SessionJoin, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Session).where(Session.code == request.code.upper()))
+    session = result.scalar_one_or_none()
+
+    if not session:
+        raise HTTPException(status_code=404, detail="Invalid session code")
+
+    session.status = "active"
+    if not session.started_at:
+        session.started_at = datetime.utcnow()
+    await db.commit()
+    await db.refresh(session)
+
+    session_token = create_access_token(data={"session_id": str(session.id)})
+
+    return {"session_token": session_token, "session_id": str(session.id)}
+
+
+@router.patch("/sessions/{session_id}/end", response_model=SessionResponse)
+async def end_session(session_id: str, current_user=Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Session).where(Session.id == session_id, Session.org_id == current_user.org_id))
+    session = result.scalar_one_or_none()
+
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    session.status = "completed"
+    session.ended_at = datetime.utcnow()
+    await db.commit()
+    await db.refresh(session)
+
+    return session_to_response(session)
