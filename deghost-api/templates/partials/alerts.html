@@ -1,0 +1,29 @@
+<div class="card" style="max-height:80vh;overflow-y:auto">
+    <div class="card-header">
+        <span class="card-title">Alert Timeline</span>
+        <span class="badge badge-blue">{{ alerts|length }}</span>
+    </div>
+    {% if alerts %}
+    <div class="timeline">
+        {% for alert in alerts %}
+            {% set sev = 'critical' if alert.risk_score and alert.risk_score >= 150 else ('warning' if alert.risk_score and alert.risk_score >= 50 else 'info') %}
+            <div class="timeline-item {{ sev }} fade-in">
+                <div class="timeline-time">{{ alert.detected_at }}</div>
+                <div class="timeline-title">{{ alert.alert_type }}</div>
+                <div class="timeline-detail">
+                    {{ alert.tool_name or alert.process_name or 'Unknown' }}
+                    <span class="badge badge-{% if sev == 'critical' %}red{% elif sev == 'warning' %}yellow{% else %}blue{% endif %}" style="margin-left:8px">
+                        Risk: {{ alert.risk_score or 0 }}
+                    </span>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="icon">✅</div>
+        <div class="title">No alerts detected</div>
+        <div class="desc">The scanner hasn't detected any suspicious activity yet.</div>
+    </div>
+    {% endif %}
+</div>

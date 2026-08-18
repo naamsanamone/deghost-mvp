@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — DeGhost{% endblock %}
+
+{% block body %}
+<div class="app-container">
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="logo">
+            <span class="logo-icon">🛡️</span>
+            <div>
+                <span class="logo-text">DeGhost</span>
+                <span class="logo-version">v6.0</span>
+            </div>
+        </div>
+        <div class="nav-section">
+            <div class="nav-label">MAIN</div>
+            <a href="/web/dashboard" class="nav-item active"><span class="icon">📋</span> Sessions</a>
+            <a href="/web/sessions/new" class="nav-item"><span class="icon">➕</span> New Session</a>
+        </div>
+        <div class="sidebar-footer">
+            <div class="user-info">
+                <div class="user-avatar">{{ user.name[0]|upper if user and user.name else 'U' }}</div>
+                <div>
+                    <div class="user-name">{{ user.name if user else 'User' }}</div>
+                    <div class="user-org">{{ user._org_name if user else '' }}</div>
+                </div>
+            </div>
+            <a href="/web/logout" class="nav-item" style="margin-top:8px"><span class="icon">🚪</span> Logout</a>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <div class="page-header" style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+                <h1 class="page-title">Sessions</h1>
+                <p class="page-subtitle">{{ total_sessions }} total · {{ active_sessions }} active</p>
+            </div>
+            <a href="/web/sessions/new" class="btn btn-primary">➕ New Session</a>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value">{{ total_sessions }}</div>
+                <div class="stat-label">Total Sessions</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" style="color:var(--accent-green)">{{ active_sessions }}</div>
+                <div class="stat-label">Active Now</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" style="color:{% if avg_score >= 80 %}var(--accent-green){% elif avg_score >= 50 %}var(--accent-yellow){% else %}var(--accent-red){% endif %}">{{ avg_score }}</div>
+                <div class="stat-label">Avg Integrity Score</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" style="color:var(--accent-red)">{{ total_alerts }}</div>
+                <div class="stat-label">Total Alerts</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <table class="session-table">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Candidate</th>
+                        <th>Position</th>
+                        <th>Status</th>
+                        <th>Score</th>
+                        <th>Alerts</th>
+                        <th>Created</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if sessions %}
+                        {% for s in sessions %}
+                        <tr onclick="window.location='/web/sessions/{{ s.id }}'" style="cursor:pointer">
+                            <td><code style="font-family:'JetBrains Mono',monospace;color:var(--accent-blue)">{{ s.code }}</code></td>
+                            <td><strong>{{ s.candidate_name or '—' }}</strong></td>
+                            <td>{{ s.position or '—' }}</td>
+                            <td>
+                                {% if s.status == 'active' %}
+                                    <span class="badge badge-green"><span class="pulse-dot"></span> Active</span>
+                                {% elif s.status == 'completed' %}
+                                    <span class="badge badge-blue">Completed</span>
+                                {% else %}
+                                    <span class="badge badge-gray">Pending</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span style="color:{% if s.integrity_score >= 80 %}var(--accent-green){% elif s.integrity_score >= 50 %}var(--accent-yellow){% else %}var(--accent-red){% endif %};font-weight:700">
+                                    {{ s.integrity_score }}
+                                </span>
+                            </td>
+                            <td>{{ s._alert_count if s._alert_count else 0 }}</td>
+                            <td style="color:var(--text-muted);font-size:13px">{{ s.started_at if s.started_at else '—' }}</td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="7">
+                                <div class="empty-state">
+                                    <div class="icon">📋</div>
+                                    <div class="title">No sessions yet</div>
+                                    <div class="desc">Create your first interview session to get started.</div>
+                                    <a href="/web/sessions/new" class="btn btn-primary">➕ Create Session</a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}{% if session %}Session Created{% else %}New Session{% endif %} — DeGhost{% endblock %}
+
+{% block body %}
+<div class="app-container">
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="logo">
+            <span class="logo-icon">🛡️</span>
+            <div>
+                <span class="logo-text">DeGhost</span>
+                <span class="logo-version">v6.0</span>
+            </div>
+        </div>
+        <div class="nav-section">
+            <div class="nav-label">MAIN</div>
+            <a href="/web/dashboard" class="nav-item"><span class="icon">📋</span> Sessions</a>
+            <a href="/web/sessions/new" class="nav-item active"><span class="icon">➕</span> New Session</a>
+        </div>
+        <div class="sidebar-footer">
+            <div class="user-info">
+                <div class="user-avatar">{{ user.name[0]|upper if user and user.name else 'U' }}</div>
+                <div>
+                    <div class="user-name">{{ user.name if user else 'User' }}</div>
+                    <div class="user-org">{{ user._org_name if user else '' }}</div>
+                </div>
+            </div>
+            <a href="/web/logout" class="nav-item" style="margin-top:8px"><span class="icon">🚪</span> Logout</a>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        {% if session %}
+        <!-- ── Success: Session Created ── -->
+        <div class="page-header" style="text-align:center">
+            <h1 class="page-title">✅ Session Created!</h1>
+            <p class="page-subtitle">Share this code with the candidate</p>
+        </div>
+
+        <div class="session-code-container slide-up">
+            <div class="session-code" onclick="navigator.clipboard.writeText('{{ session.code }}');this.style.opacity='0.5';setTimeout(()=>this.style.opacity='1',300)">
+                {{ session.code }}
+            </div>
+            <p class="session-code-hint">Click the code to copy · Candidate runs: <code style="font-family:'JetBrains Mono',monospace;color:var(--accent-blue)">python scanner.py {{ session.code }}</code></p>
+        </div>
+
+        <div class="card fade-in" style="max-width:500px;margin:24px auto">
+            <div style="font-size:14px;color:var(--text-secondary)">
+                <p style="margin:8px 0"><strong style="color:var(--text-primary)">Candidate:</strong> {{ session.candidate_name or 'N/A' }}</p>
+                <p style="margin:8px 0"><strong style="color:var(--text-primary)">Position:</strong> {{ session.position or 'N/A' }}</p>
+                <p style="margin:8px 0"><strong style="color:var(--text-primary)">Platform:</strong> {{ session.platform or 'N/A' }}</p>
+                <p style="margin:8px 0"><strong style="color:var(--text-primary)">Status:</strong> <span class="badge badge-gray">Pending</span></p>
+            </div>
+            <div style="margin-top:20px;display:flex;gap:12px">
+                <a href="/web/sessions/{{ session.id }}" class="btn btn-primary">📡 View Live Session</a>
+                <a href="/web/dashboard" class="btn btn-secondary">← Back to Dashboard</a>
+            </div>
+        </div>
+
+        {% else %}
+        <!-- ── Form: Create New Session ── -->
+        <div class="page-header">
+            <h1 class="page-title">Create New Session</h1>
+            <p class="page-subtitle">Set up monitoring for an interview</p>
+        </div>
+
+        <div class="card" style="max-width:560px">
+            <form method="POST" action="/web/sessions/new">
+                <div class="form-group">
+                    <label class="form-label">Candidate Name *</label>
+                    <input type="text" name="candidate_name" class="form-input" placeholder="e.g. John Doe" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Candidate Email</label>
+                    <input type="email" name="candidate_email" class="form-input" placeholder="e.g. john@email.com">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Position</label>
+                    <input type="text" name="position" class="form-input" placeholder="e.g. Backend Engineer">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Interview Platform</label>
+                    <select name="platform" class="form-input">
+                        <option value="zoom">Zoom</option>
+                        <option value="teams">Microsoft Teams</option>
+                        <option value="meet">Google Meet</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary btn-lg" style="width:100%;justify-content:center">
+                    🚀 Create Session
+                </button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

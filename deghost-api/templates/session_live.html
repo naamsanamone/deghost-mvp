@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}Live Session — DeGhost{% endblock %}
+
+{% block body %}
+<div class="app-container">
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="logo">
+            <span class="logo-icon">🛡️</span>
+            <div>
+                <span class="logo-text">DeGhost</span>
+                <span class="logo-version">v6.0</span>
+            </div>
+        </div>
+        <div class="nav-section">
+            <div class="nav-label">MAIN</div>
+            <a href="/web/dashboard" class="nav-item"><span class="icon">📋</span> Sessions</a>
+            <a href="/web/sessions/new" class="nav-item"><span class="icon">➕</span> New Session</a>
+        </div>
+        <div class="sidebar-footer">
+            <div class="user-info">
+                <div class="user-avatar">{{ user.name[0]|upper if user and user.name else 'U' }}</div>
+                <div>
+                    <div class="user-name">{{ user.name if user else 'User' }}</div>
+                    <div class="user-org">{{ user._org_name if user else '' }}</div>
+                </div>
+            </div>
+            <a href="/web/logout" class="nav-item" style="margin-top:8px"><span class="icon">🚪</span> Logout</a>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <div class="live-header">
+            <div>
+                <h1 class="page-title">
+                    {% if session.status == 'active' %}<span class="pulse-dot"></span>{% endif %}
+                    {{ session.candidate_name or 'Unknown Candidate' }}
+                </h1>
+                <p class="page-subtitle">
+                    {{ session.position or 'N/A' }} · Code: <strong>{{ session.code }}</strong> ·
+                    {% if session.status == 'active' %}
+                        <span class="badge badge-green">● Live</span>
+                    {% elif session.status == 'completed' %}
+                        <span class="badge badge-blue">Completed</span>
+                    {% else %}
+                        <span class="badge badge-gray">{{ session.status }}</span>
+                    {% endif %}
+                </p>
+            </div>
+            {% if session.status == 'active' %}
+            <form action="/web/sessions/{{ session.id }}/end" method="POST">
+                <button type="submit" class="btn btn-danger">⏹ End Session</button>
+            </form>
+            {% endif %}
+        </div>
+
+        <div class="live-grid">
+            <!-- Left column: Score (auto-refreshes every 3s) -->
+            <div id="score-section"
+                 hx-get="/web/sessions/{{ session.id }}/score"
+                 hx-trigger="every 3s"
+                 hx-swap="innerHTML">
+                {% include 'partials/score.html' %}
+            </div>
+
+            <!-- Right column: Alerts (auto-refreshes every 3s) -->
+            <div id="alerts-section"
+                 hx-get="/web/sessions/{{ session.id }}/alerts"
+                 hx-trigger="every 3s"
+                 hx-swap="innerHTML">
+                <div class="card" style="max-height:80vh;overflow-y:auto">
+                    <div class="card-header">
+                        <span class="card-title">Alert Timeline</span>
+                        <span class="badge badge-blue">{{ alerts|length }}</span>
+                    </div>
+                    {% include 'partials/alerts.html' %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

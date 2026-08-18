@@ -1,0 +1,49 @@
+<div class="card live-score-section fade-in">
+    <div style="text-align:center;margin:1rem 0">
+        {% set score = session.integrity_score if session.integrity_score is not none else 100 %}
+        {% if score >= 80 %}
+            {% set stroke_color = '#3fb950' %}
+            {% set score_label = 'Clean' %}
+        {% elif score >= 50 %}
+            {% set stroke_color = '#d29922' %}
+            {% set score_label = 'Warning' %}
+        {% else %}
+            {% set stroke_color = '#f85149' %}
+            {% set score_label = 'Critical' %}
+        {% endif %}
+        {% set dashoffset = 408.4 - (408.4 * score / 100) %}
+
+        <div class="score-ring" style="margin:0 auto">
+            <svg width="160" height="160" viewBox="0 0 160 160">
+                <circle cx="80" cy="80" r="65" class="track"/>
+                <circle cx="80" cy="80" r="65" class="progress"
+                        stroke="{{ stroke_color }}"
+                        stroke-dasharray="408.4"
+                        stroke-dashoffset="{{ dashoffset }}"
+                        style="transform:rotate(-90deg);transform-origin:center;transition:stroke-dashoffset 0.8s ease"/>
+            </svg>
+            <div class="value" style="color:{{ stroke_color }}">
+                {{ score }}
+                <span class="label">/ 100</span>
+            </div>
+        </div>
+        <div style="margin-top:8px">
+            <span class="badge {% if score >= 80 %}badge-green{% elif score >= 50 %}badge-yellow{% else %}badge-red{% endif %}">{{ score_label }}</span>
+        </div>
+    </div>
+
+    <div style="margin-top:24px;font-size:14px;color:var(--text-secondary)">
+        <p style="margin:8px 0"><strong style="color:var(--text-primary)">Candidate:</strong> {{ session.candidate_name or 'N/A' }}</p>
+        <p style="margin:8px 0"><strong style="color:var(--text-primary)">Position:</strong> {{ session.position or 'N/A' }}</p>
+        <p style="margin:8px 0"><strong style="color:var(--text-primary)">Code:</strong> <code style="font-family:'JetBrains Mono',monospace;color:var(--accent-blue)">{{ session.code }}</code></p>
+        <p style="margin:8px 0"><strong style="color:var(--text-primary)">Status:</strong>
+            {% if session.status == 'active' %}
+                <span class="badge badge-green"><span class="pulse-dot"></span> Active</span>
+            {% elif session.status == 'completed' %}
+                <span class="badge badge-blue">Completed</span>
+            {% else %}
+                <span class="badge badge-gray">{{ session.status|capitalize }}</span>
+            {% endif %}
+        </p>
+    </div>
+</div>
