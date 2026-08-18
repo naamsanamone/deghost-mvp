@@ -20,6 +20,7 @@ Evidence collection:
 import ctypes
 from ctypes import wintypes
 import time
+import sys
 import hashlib
 import os
 import json
@@ -74,9 +75,21 @@ RISK_SCORES = {
 }
 
 # ─── Configuration ───
-SERVER_URL = "http://localhost:8080/api/alert"
+# Cloud API (production) or local dashboard (dev)
+CLOUD_API_URL = os.environ.get("DEGHOST_API", "http://localhost:9090")
+LOCAL_DASHBOARD_URL = "http://localhost:8080"
+SERVER_URL = LOCAL_DASHBOARD_URL + "/api/alert"  # Legacy local dashboard
 LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "evidence_logs")
 SESSION_ID = f"DG-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+
+# Cloud session state (set after joining via session code)
+CLOUD_SESSION_ID = None    # UUID from cloud API
+CLOUD_SESSION_TOKEN = None  # JWT for authenticating scanner requests
+CLOUD_CONNECTED = False     # True if successfully joined a cloud session
+
+# Retry queue for failed cloud uploads
+_alert_retry_queue = []  # List of (evidence_dict, retry_count) tuples
+MAX_RETRIES = 3
 
 # ─── Unified Integrity Score (0-100) ───
 # Starts at 100 (clean). Deductions ONLY from:
@@ -693,11 +706,92 @@ def save_session_summary():
 
 
 # ═══════════════════════════════════════════
+#  Cloud Session Management
+# ═══════════════════════════════════════════
+
+def join_cloud_session(code):
+    """Join a cloud session using a 6-digit recruiter code.
+    Returns True on success, False on failure."""
+    global CLOUD_SESSION_ID, CLOUD_SESSION_TOKEN, CLOUD_CONNECTED, SESSION_ID
+    try:
+        payload = json.dumps({"code": code.upper().strip()}).encode('utf-8')
+        req = urllib.request.Request(
+            f"{CLOUD_API_URL}/api/v1/sessions/join",
+            data=payload,
+            headers={'Content-Type': 'application/json'}
+        )
+        resp = urllib.request.urlopen(req, timeout=10)
+        data = json.loads(resp.read().decode('utf-8'))
+        CLOUD_SESSION_TOKEN = data.get("session_token")
+        CLOUD_SESSION_ID = data.get("session_id")
+        CLOUD_CONNECTED = True
+        SESSION_ID = CLOUD_SESSION_ID  # Use cloud session ID for local logs too
+        print(f"  [Cloud] Connected to session: {CLOUD_SESSION_ID[:8]}...")
+        return True
+    except urllib.error.HTTPError as e:
+        print(f"  [Cloud] Invalid session code: {e.code}")
+        return False
+    except Exception as e:
+        print(f"  [Cloud] Connection failed: {e}")
+        print(f"  [Cloud] Falling back to local-only mode")
+        return False
+
+
+def _send_to_cloud(endpoint, payload_dict):
+    """Send data to cloud API with Bearer auth. Returns True on success."""
+    if not CLOUD_CONNECTED or not CLOUD_SESSION_TOKEN:
+        return False
+    try:
+        payload = json.dumps(payload_dict).encode('utf-8')
+        req = urllib.request.Request(
+            f"{CLOUD_API_URL}{endpoint}",
+            data=payload,
+            headers={
+                'Content-Type': 'application/json',
+                'Authorization': f'Bearer {CLOUD_SESSION_TOKEN}',
+            }
+        )
+        urllib.request.urlopen(req, timeout=5)
+        return True
+    except Exception:
+        return False
+
+
+def _send_to_local(evidence):
+    """Send alert to local dashboard server (legacy)."""
+    try:
+        payload = json.dumps(evidence).encode('utf-8')
+        req = urllib.request.Request(
+            SERVER_URL,
+            data=payload,
+            headers={'Content-Type': 'application/json'}
+        )
+        urllib.request.urlopen(req, timeout=2)
+    except Exception:
+        pass  # Local dashboard might not be running
+
+
+def _flush_retry_queue():
+    """Retry sending failed alerts to cloud API."""
+    global _alert_retry_queue
+    if not _alert_retry_queue or not CLOUD_CONNECTED:
+        return
+    still_failed = []
+    for evidence, retries in _alert_retry_queue:
+        if _send_to_cloud("/api/v1/alerts", evidence):
+            pass  # Success, drop from queue
+        elif retries < MAX_RETRIES:
+            still_failed.append((evidence, retries + 1))
+        # else: exceeded retries, drop silently (local log still has it)
+    _alert_retry_queue = still_failed
+
+
+# ═══════════════════════════════════════════
 #  Dashboard Communication
 # ═══════════════════════════════════════════
 
 def send_alert(evidence):
-    """Send enriched alert to the DeGhost dashboard server.
+    """Send enriched alert to cloud API and/or local dashboard.
     Also updates integrity score for score-affecting alert types."""
     # Update integrity score (only overlay + browser alerts affect it)
     alert_type = evidence.get("alert_type", "")
@@ -710,16 +804,17 @@ def send_alert(evidence):
     evidence["integrity_score"] = score_info["score"]
     evidence["integrity_label"] = score_info["label"]
 
-    payload = json.dumps(evidence).encode('utf-8')
-    try:
-        req = urllib.request.Request(
-            SERVER_URL,
-            data=payload,
-            headers={'Content-Type': 'application/json'}
-        )
-        urllib.request.urlopen(req, timeout=2)
-    except Exception:
-        pass  # Server might not be running; evidence is still saved to disk
+    # Ensure session_id uses cloud ID if connected
+    if CLOUD_CONNECTED and CLOUD_SESSION_ID:
+        evidence["session_id"] = CLOUD_SESSION_ID
+
+    # Send to cloud API (primary)
+    if CLOUD_CONNECTED:
+        if not _send_to_cloud("/api/v1/alerts", evidence):
+            _alert_retry_queue.append((evidence.copy(), 0))
+
+    # Send to local dashboard (always, as fallback)
+    _send_to_local(evidence)
 
 
 # ═══════════════════════════════════════════
@@ -2381,7 +2476,7 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
     return True
 
 def send_heartbeat():
-    """Send heartbeat to the dashboard server so it knows the scanner is alive.
+    """Send heartbeat to cloud API and local dashboard.
     Includes active_pids — list of PIDs currently using WDA stealth."""
     # Quick scan: find all PIDs currently using WDA_EXCLUDEFROMCAPTURE or WDA_MONITOR
     active_pids = []
@@ -2405,16 +2500,25 @@ def send_heartbeat():
     except Exception:
         pass
 
-    payload = json.dumps({
+    heartbeat_data = {
         "timestamp": datetime.now().isoformat(),
-        "session_id": SESSION_ID,
+        "session_id": CLOUD_SESSION_ID or SESSION_ID,
         "alerts_sent": len(session_events),
         "active_pids": active_pids,
         "integrity": get_integrity_score(),
-    }).encode('utf-8')
+    }
+
+    # Send to cloud API
+    if CLOUD_CONNECTED:
+        _send_to_cloud("/api/v1/heartbeat", heartbeat_data)
+        # Flush retry queue on heartbeat cycle
+        _flush_retry_queue()
+
+    # Send to local dashboard
     try:
+        payload = json.dumps(heartbeat_data).encode('utf-8')
         req = urllib.request.Request(
-            "http://localhost:8080/api/heartbeat",
+            LOCAL_DASHBOARD_URL + "/api/heartbeat",
             data=payload,
             headers={'Content-Type': 'application/json'}
         )
@@ -2717,16 +2821,43 @@ def run_scanner():
     ensure_log_dir()
 
     print("=" * 55)
-    print("      DeGhost Scanner v5.0")
-    print("      Multi-Threaded Detection Engine")
+    print("      DeGhost Scanner v6.0")
+    print("      Cloud-Connected Detection Engine")
     print("=" * 55)
+
     # Count unique tools in database
     unique_tools = len(set(t["name"] for t in KNOWN_TOOLS.values()))
     unique_cats = len(set(t["category"] for t in KNOWN_TOOLS.values()))
-    print(f"\n  Session:     {SESSION_ID}")
-    print(f"  Evidence:    {LOG_DIR}")
-    print(f"  Dashboard:   http://localhost:8080")
+
+    # ── Cloud session join ──
+    print(f"\n  Cloud API:   {CLOUD_API_URL}")
     print(f"  Tool DB:     {unique_tools} tools across {unique_cats} categories")
+    print()
+
+    # Check if session code provided via env var or command line
+    session_code = os.environ.get("DEGHOST_SESSION_CODE", "")
+    if len(sys.argv) > 1 and len(sys.argv[1]) == 6:
+        session_code = sys.argv[1]
+
+    if not session_code:
+        print("  Enter 6-digit session code (or press Enter for local-only):")
+        try:
+            session_code = input("  > ").strip()
+        except (EOFError, KeyboardInterrupt):
+            session_code = ""
+
+    if session_code:
+        join_cloud_session(session_code)
+    else:
+        print("  [Cloud] Skipped - running in local-only mode")
+
+    # Print session info
+    mode = "CLOUD + LOCAL" if CLOUD_CONNECTED else "LOCAL ONLY"
+    print(f"\n  Mode:        {mode}")
+    print(f"  Session:     {SESSION_ID}")
+    print(f"  Evidence:    {LOG_DIR}")
+    if not CLOUD_CONNECTED:
+        print(f"  Dashboard:   http://localhost:8080")
     print(f"  Started:     {datetime.now().isoformat()}")
     print(f"  [Heartbeat] Sending every 2s")
     print(f"  [Layer 3] Polling fallback active (every {POLL_INTERVAL}s)")
