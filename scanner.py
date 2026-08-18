@@ -690,20 +690,24 @@ def save_evidence(evidence):
 
 def save_session_summary():
     """Save a complete session summary JSON file on exit."""
-    ensure_log_dir()
-    summary = {
-        "session_id": SESSION_ID,
-        "session_start": session_start_time,
-        "session_end": datetime.now().isoformat(),
-        "total_alerts": len(session_events),
-        "max_risk_score": max((e["risk_score"] for e in session_events), default=0),
-        "overall_risk_level": get_risk_level(max((e["risk_score"] for e in session_events), default=0)),
-        "events": session_events,
-    }
-    summary_file = os.path.join(LOG_DIR, f"{SESSION_ID}_summary.json")
-    with open(summary_file, "w", encoding="utf-8") as f:
-        json.dump(summary, f, indent=2, ensure_ascii=False)
-    print(f"\n[Evidence] Session summary saved: {summary_file}")
+    try:
+        ensure_log_dir()
+        summary = {
+            "session_id": SESSION_ID,
+            "session_start": datetime.now().isoformat(),
+            "session_end": datetime.now().isoformat(),
+            "total_alerts": len(session_events),
+            "integrity": get_integrity_score(),
+            "max_risk_score": max((e.get("risk_score", 0) for e in session_events), default=0),
+            "overall_risk_level": get_risk_level(max((e.get("risk_score", 0) for e in session_events), default=0)),
+            "events": session_events,
+        }
+        summary_file = os.path.join(LOG_DIR, f"{SESSION_ID}_summary.json")
+        with open(summary_file, "w", encoding="utf-8") as f:
+            json.dump(summary, f, indent=2, ensure_ascii=False)
+        print(f"\n[Evidence] Session summary saved: {summary_file}")
+    except Exception as e:
+        print(f"\n[Evidence] Failed to save summary: {e}")
 
 
 # ═══════════════════════════════════════════
@@ -2930,6 +2934,6 @@ if __name__ == "__main__":
         run_scanner()
     except KeyboardInterrupt:
         print("\n[Scanner] Stopped by user.")
+        end_cloud_session()   # Signal cloud FIRST (before anything that might crash)
         save_session_summary()
-        end_cloud_session()
         print(f"[Scanner] Total alerts this session: {len(session_events)}")
