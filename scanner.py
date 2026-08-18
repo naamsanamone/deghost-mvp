@@ -2895,6 +2895,32 @@ def run_scanner():
     polling_loop()
 
 
+def end_cloud_session():
+    """Notify cloud API that the session has ended."""
+    if not CLOUD_CONNECTED or not CLOUD_SESSION_ID:
+        return
+    try:
+        payload = json.dumps({
+            "session_id": CLOUD_SESSION_ID,
+            "integrity": get_integrity_score(),
+            "status": "completed",
+            "total_alerts": len(session_events),
+        }).encode('utf-8')
+        req = urllib.request.Request(
+            f"{CLOUD_API_URL}/api/v1/sessions/{CLOUD_SESSION_ID}/scanner-end",
+            data=payload,
+            headers={
+                'Content-Type': 'application/json',
+                'Authorization': f'Bearer {CLOUD_SESSION_TOKEN}',
+            },
+            method='POST',
+        )
+        urllib.request.urlopen(req, timeout=5)
+        print("  [Cloud] Session ended in cloud")
+    except Exception as e:
+        print(f"  [Cloud] Failed to end session: {e}")
+
+
 # ═══════════════════════════════════════════
 #  Main Entry Point
 # ═══════════════════════════════════════════
@@ -2905,5 +2931,5 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         print("\n[Scanner] Stopped by user.")
         save_session_summary()
+        end_cloud_session()
         print(f"[Scanner] Total alerts this session: {len(session_events)}")
-

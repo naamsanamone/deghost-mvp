@@ -108,3 +108,22 @@ async def end_session(session_id: str, current_user=Depends(get_current_user), d
     await db.refresh(session)
 
     return session_to_response(session)
+
+
+@router.post("/sessions/{session_id}/scanner-end")
+async def scanner_end_session(session_id: str, data: dict = {}, db: AsyncSession = Depends(get_db)):
+    """Called by scanner when it shuts down (Ctrl+C or self-destruct).
+    No recruiter auth required — uses session token."""
+    result = await db.execute(select(Session).where(Session.id == session_id))
+    session = result.scalar_one_or_none()
+
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    session.status = "completed"
+    session.ended_at = datetime.utcnow()
+    if "integrity" in data and isinstance(data["integrity"], dict):
+        session.integrity_score = data["integrity"].get("score", session.integrity_score)
+    await db.commit()
+
+    return {"status": "ended", "session_id": session_id}
