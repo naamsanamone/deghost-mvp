@@ -47,6 +47,13 @@
                     {% else %}
                         <span class="badge badge-gray">{{ session.status }}</span>
                     {% endif %}
+                    {% if session.precheck_passed == 'passed' %}
+                        · <span class="badge badge-green">✅ Pre-check Passed</span>
+                    {% elif session.precheck_passed == 'failed' %}
+                        · <span class="badge badge-red">❌ Pre-check Failed</span>
+                    {% elif session.precheck_passed %}
+                        · <span class="badge badge-yellow">⚠ Pre-check: {{ session.precheck_passed }}</span>
+                    {% endif %}
                 </p>
             </div>
             {% if session.status == 'active' %}
@@ -55,6 +62,32 @@
             </form>
             {% endif %}
         </div>
+
+        {% if session.precheck_results %}
+        <div class="card fade-in" style="margin-bottom:24px;padding:16px 20px">
+            <div class="card-header" style="margin-bottom:12px">
+                <span class="card-title">🔍 Pre-Interview Environment Check</span>
+                {% if session.precheck_passed == 'passed' %}
+                    <span class="badge badge-green">All Clear</span>
+                {% else %}
+                    <span class="badge badge-red">Issues Found</span>
+                {% endif %}
+            </div>
+            {% for check in precheck_items %}
+            <div style="display:flex;align-items:center;gap:10px;padding:6px 0;font-size:14px">
+                {% if check.status == 'pass' %}
+                    <span style="color:var(--accent-green);font-size:16px">✅</span>
+                {% elif check.status == 'warning' %}
+                    <span style="color:var(--accent-yellow);font-size:16px">⚠️</span>
+                {% else %}
+                    <span style="color:var(--accent-red);font-size:16px">❌</span>
+                {% endif %}
+                <strong style="min-width:180px">{{ check.name }}</strong>
+                <span style="color:var(--text-secondary)">{{ check.detail }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
 
         <div class="live-grid">
             <!-- Left column: Score (auto-refreshes every 3s) -->

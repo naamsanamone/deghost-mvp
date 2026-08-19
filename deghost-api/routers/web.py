@@ -174,7 +174,18 @@ async def session_live(request: Request, session_id: str):
         )
         alerts = alerts_result.scalars().all()
 
-    return render(request, "session_live.html", {"user": user, "session": session, "alerts": alerts})
+    # Parse precheck results JSON for template
+    precheck_items = []
+    if session.precheck_results:
+        try:
+            import json as json_mod
+            precheck_items = json_mod.loads(session.precheck_results)
+        except:
+            pass
+
+    return render(request, "session_live.html", {
+        "user": user, "session": session, "alerts": alerts, "precheck_items": precheck_items,
+    })
 
 
 @router.post("/web/sessions/{session_id}/end")

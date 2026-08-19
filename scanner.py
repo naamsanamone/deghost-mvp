@@ -2814,6 +2814,254 @@ def heartbeat_loop():
         time.sleep(2)
 
 
+def run_precheck():
+    """Run pre-interview environment check.
+    Scans the system and shows results to the candidate.
+    Candidate can fix issues and re-check before the interview starts.
+    This is a UNIQUE DIFFERENTIATOR — no competitor does this."""
+    print()
+    print("  " + "=" * 55)
+    print("  PRE-INTERVIEW ENVIRONMENT CHECK")
+    print("  " + "=" * 55)
+    print()
+
+    while True:
+        checks = []
+        all_clear = True
+
+        # Check 1: Virtual Machine / Sandbox
+        print("  Checking environment...", end="\r")
+        vm_found = False
+        try:
+            # Quick VM check using the same logic as run_vm_check but without alerting
+            import platform
+            sys_info = platform.platform().lower()
+            vm_indicators = ['vmware', 'virtualbox', 'hyper-v', 'qemu', 'xen', 'parallels']
+            for indicator in vm_indicators:
+                if indicator in sys_info:
+                    vm_found = True
+                    break
+            # Check common VM registry keys / processes
+            vm_processes = ['vmtoolsd.exe', 'vmwaretray.exe', 'vboxservice.exe', 'vboxtray.exe']
+            snapshot = ctypes.windll.kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
+            if snapshot != -1:
+                pe = PROCESSENTRY32()
+                pe.dwSize = ctypes.sizeof(PROCESSENTRY32)
+                if ctypes.windll.kernel32.Process32First(snapshot, ctypes.byref(pe)):
+                    while True:
+                        try:
+                            proc_name = pe.szExeFile.decode('utf-8', errors='ignore').lower()
+                            if proc_name in vm_processes:
+                                vm_found = True
+                                break
+                        except:
+                            pass
+                        if not ctypes.windll.kernel32.Process32Next(snapshot, ctypes.byref(pe)):
+                            break
+                ctypes.windll.kernel32.CloseHandle(snapshot)
+        except:
+            pass
+
+        if vm_found:
+            checks.append({"name": "Virtual Machine", "status": "warning", "detail": "VM/sandbox detected — may affect monitoring"})
+        else:
+            checks.append({"name": "Virtual Machine", "status": "pass", "detail": "No VM detected"})
+
+        # Check 2: Remote Access Tools (RAT)
+        rat_found = []
+        rat_processes = {
+            'anydesk.exe': 'AnyDesk', 'teamviewer.exe': 'TeamViewer',
+            'rustdesk.exe': 'RustDesk', 'ultraviewer_desktop.exe': 'UltraViewer',
+            'ammyy.exe': 'Ammyy Admin', 'screenconnect.clientservice.exe': 'ConnectWise',
+        }
+        try:
+            snapshot = ctypes.windll.kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
+            if snapshot != -1:
+                pe = PROCESSENTRY32()
+                pe.dwSize = ctypes.sizeof(PROCESSENTRY32)
+                if ctypes.windll.kernel32.Process32First(snapshot, ctypes.byref(pe)):
+                    while True:
+                        try:
+                            proc_name = pe.szExeFile.decode('utf-8', errors='ignore').lower()
+                            if proc_name in rat_processes:
+                                rat_found.append(rat_processes[proc_name])
+                        except:
+                            pass
+                        if not ctypes.windll.kernel32.Process32Next(snapshot, ctypes.byref(pe)):
+                            break
+                ctypes.windll.kernel32.CloseHandle(snapshot)
+        except:
+            pass
+
+        if rat_found:
+            checks.append({"name": "Remote Access Tools", "status": "fail", "detail": f"Found: {', '.join(set(rat_found))} — please close"})
+            all_clear = False
+        else:
+            checks.append({"name": "Remote Access Tools", "status": "pass", "detail": "No remote access tools running"})
+
+        # Check 3: AI Overlay Tools (the big ones)
+        overlay_found = []
+        # Build lookup from KNOWN_TOOLS: keys are process name patterns,
+        # values have "category" and "name" — match Interview Copilot, Coding Copilot, AI Assistant
+        overlay_processes = {}
+        for proc_pattern, tool_data in KNOWN_TOOLS.items():
+            if tool_data.get("category") in ["Interview Copilot", "Coding Copilot", "AI Assistant"]:
+                # Keys may or may not have .exe — check both forms
+                overlay_processes[proc_pattern.lower()] = tool_data["name"]
+                overlay_processes[proc_pattern.lower() + ".exe"] = tool_data["name"]
+        try:
+            snapshot = ctypes.windll.kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
+            if snapshot != -1:
+                pe = PROCESSENTRY32()
+                pe.dwSize = ctypes.sizeof(PROCESSENTRY32)
+                if ctypes.windll.kernel32.Process32First(snapshot, ctypes.byref(pe)):
+                    while True:
+                        try:
+                            proc_name = pe.szExeFile.decode('utf-8', errors='ignore').lower()
+                            if proc_name in overlay_processes:
+                                overlay_found.append(overlay_processes[proc_name])
+                            # Also check without .exe extension
+                            proc_base = proc_name.rsplit('.', 1)[0] if '.' in proc_name else proc_name
+                            if proc_base in overlay_processes:
+                                overlay_found.append(overlay_processes[proc_base])
+                        except:
+                            pass
+                        if not ctypes.windll.kernel32.Process32Next(snapshot, ctypes.byref(pe)):
+                            break
+                ctypes.windll.kernel32.CloseHandle(snapshot)
+        except:
+            pass
+
+        if overlay_found:
+            checks.append({"name": "AI Overlay Tools", "status": "fail", "detail": f"Found: {', '.join(set(overlay_found))} — please close before interview"})
+            all_clear = False
+        else:
+            checks.append({"name": "AI Overlay Tools", "status": "pass", "detail": "No AI overlay tools detected"})
+
+        # Check 4: AI Services via Network (DNS cache)
+        ai_network_found = []
+        try:
+            result = subprocess.run(['ipconfig', '/displaydns'], capture_output=True, text=True, timeout=5, creationflags=0x08000000)
+            dns_output = result.stdout.lower()
+            ai_domains = {
+                'chatgpt.com': 'ChatGPT', 'chat.openai.com': 'ChatGPT',
+                'claude.ai': 'Claude', 'gemini.google.com': 'Gemini',
+                'copilot.microsoft.com': 'Copilot',
+            }
+            for domain, name in ai_domains.items():
+                if domain in dns_output:
+                    ai_network_found.append(name)
+        except:
+            pass
+
+        if ai_network_found:
+            checks.append({"name": "AI Services (Network)", "status": "warning", "detail": f"Recent: {', '.join(set(ai_network_found))} — close browser tabs"})
+        else:
+            checks.append({"name": "AI Services (Network)", "status": "pass", "detail": "No AI service connections detected"})
+
+        # Check 5: Screen sharing / recording
+        screen_tools = []
+        screen_processes = {
+            'obs64.exe': 'OBS Studio', 'obs32.exe': 'OBS Studio',
+            'streamlabs.exe': 'Streamlabs', 'loom.exe': 'Loom',
+            'screenpal.exe': 'ScreenPal',
+        }
+        try:
+            snapshot = ctypes.windll.kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
+            if snapshot != -1:
+                pe = PROCESSENTRY32()
+                pe.dwSize = ctypes.sizeof(PROCESSENTRY32)
+                if ctypes.windll.kernel32.Process32First(snapshot, ctypes.byref(pe)):
+                    while True:
+                        try:
+                            proc_name = pe.szExeFile.decode('utf-8', errors='ignore').lower()
+                            if proc_name in screen_processes:
+                                screen_tools.append(screen_processes[proc_name])
+                        except:
+                            pass
+                        if not ctypes.windll.kernel32.Process32Next(snapshot, ctypes.byref(pe)):
+                            break
+                ctypes.windll.kernel32.CloseHandle(snapshot)
+        except:
+            pass
+
+        if screen_tools:
+            checks.append({"name": "Screen Recording", "status": "warning", "detail": f"Found: {', '.join(set(screen_tools))} — consider closing"})
+        else:
+            checks.append({"name": "Screen Recording", "status": "pass", "detail": "No screen recording software detected"})
+
+        # ── Display Results ──
+        print("  " + "-" * 55)
+        print("  ENVIRONMENT CHECK RESULTS")
+        print("  " + "-" * 55)
+
+        fail_count = 0
+        warn_count = 0
+        for check in checks:
+            if check["status"] == "pass":
+                icon = "  [PASS]"
+            elif check["status"] == "warning":
+                icon = "  [WARN]"
+                warn_count += 1
+            else:
+                icon = "  [FAIL]"
+                fail_count += 1
+            print(f"{icon}  {check['name']}")
+            print(f"          {check['detail']}")
+
+        print("  " + "-" * 55)
+
+        # ── Send results to cloud ──
+        precheck_status = "passed" if all_clear else "failed"
+        if CLOUD_CONNECTED and CLOUD_SESSION_ID:
+            try:
+                payload = json.dumps({
+                    "status": precheck_status,
+                    "checks": checks,
+                    "fail_count": fail_count,
+                    "warn_count": warn_count,
+                }).encode('utf-8')
+                req = urllib.request.Request(
+                    f"{CLOUD_API_URL}/api/v1/sessions/{CLOUD_SESSION_ID}/precheck",
+                    data=payload,
+                    headers={
+                        'Content-Type': 'application/json',
+                        'Authorization': f'Bearer {CLOUD_SESSION_TOKEN}',
+                    },
+                )
+                urllib.request.urlopen(req, timeout=5)
+            except:
+                pass
+
+        if all_clear and warn_count == 0:
+            print()
+            print("  ALL CLEAR! Your environment is clean.")
+            print("  Starting interview monitoring...")
+            print()
+            break
+        elif all_clear:  # warnings only, no fails
+            print()
+            print(f"  {warn_count} warning(s) found (non-blocking).")
+            print("  Starting interview monitoring...")
+            print()
+            break
+        else:
+            print()
+            print(f"  {fail_count} issue(s) found that must be resolved.")
+            print("  Please close the detected tools, then:")
+            print()
+            try:
+                user_input = input("  Press Enter to re-check, or type 'skip' to proceed anyway: ").strip().lower()
+                if user_input == 'skip':
+                    print("  Proceeding with issues (will be flagged in report)...")
+                    print()
+                    break
+            except (EOFError, KeyboardInterrupt):
+                print("\n  Skipping pre-check...")
+                break
+            print()
+
+
 
 def run_scanner():
     """Main entry point — starts all detection threads.
@@ -2866,6 +3114,9 @@ def run_scanner():
     print(f"  Started:     {datetime.now().isoformat()}")
     print(f"  [Heartbeat] Sending every 2s")
     print(f"  [Layer 3] Polling fallback active (every {POLL_INTERVAL}s)")
+
+    # ── Pre-interview environment check (UNIQUE DIFFERENTIATOR) ──
+    run_precheck()
 
     # ── Run one-time environment checks ──
     print(f"\n  [Boot] Running environment integrity checks...")

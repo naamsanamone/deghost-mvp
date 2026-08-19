@@ -41,6 +41,9 @@ class Session(Base):
     consent_given_at = Column(DateTime, nullable=True)
     started_at = Column(DateTime, default=get_utc_now)
     ended_at = Column(DateTime, nullable=True)
+    precheck_passed = Column(String, nullable=True)  # 'passed', 'failed', None
+    precheck_results = Column(Text, nullable=True)   # JSON string of check results
+    precheck_at = Column(DateTime, nullable=True)
 
 class Alert(Base):
     __tablename__ = "alerts"

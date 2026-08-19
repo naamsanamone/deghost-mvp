@@ -127,3 +127,23 @@ async def scanner_end_session(session_id: str, data: dict = {}, db: AsyncSession
     await db.commit()
 
     return {"status": "ended", "session_id": session_id}
+
+
+@router.post("/sessions/{session_id}/precheck")
+async def submit_precheck(session_id: str, data: dict, db: AsyncSession = Depends(get_db)):
+    """Called by scanner after pre-interview environment check."""
+    import json as json_mod
+    result = await db.execute(select(Session).where(Session.id == session_id))
+    session = result.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    session.precheck_passed = data.get("status", "unknown")
+    session.precheck_results = json_mod.dumps(data.get("checks", []))
+    session.precheck_at = datetime.utcnow()
+    
+    if data.get("status") == "passed":
+        session.status = "active"  # Move from pending to active
+    
+    await db.commit()
+    return {"status": "ok", "precheck": session.precheck_passed}
