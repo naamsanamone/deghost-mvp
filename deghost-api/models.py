@@ -1,11 +1,11 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 from sqlalchemy import Column, String, Integer, DateTime, ForeignKey, Text
 from sqlalchemy.orm import relationship
 from database import Base
 
 def get_utc_now():
-    return datetime.now(timezone.utc)
+    return datetime.utcnow()
 
 class Org(Base):
     __tablename__ = "orgs"
