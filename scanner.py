@@ -76,7 +76,7 @@ RISK_SCORES = {
 
 # ─── Configuration ───
 # Cloud API (production) or local dashboard (dev)
-CLOUD_API_URL = os.environ.get("DEGHOST_API", "http://localhost:9090")
+CLOUD_API_URL = os.environ.get("DEGHOST_API", "https://deghost-mvp.onrender.com")
 LOCAL_DASHBOARD_URL = "http://localhost:8080"
 SERVER_URL = LOCAL_DASHBOARD_URL + "/api/alert"  # Legacy local dashboard
 LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "evidence_logs")
