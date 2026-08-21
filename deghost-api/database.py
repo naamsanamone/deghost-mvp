@@ -1,23 +1,17 @@
-import ssl
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from sqlalchemy.orm import declarative_base
 from config import settings
 
-# Configure engine based on database type
+# Configure engine — let asyncpg handle SSL natively
 connect_args = {}
 engine_kwargs = {}
 
 if settings.DATABASE_URL.startswith("postgresql"):
-    # Supabase requires SSL
-    ssl_context = ssl.create_default_context()
-    ssl_context.check_hostname = False
-    ssl_context.verify_mode = ssl.CERT_NONE
-    connect_args = {"ssl": ssl_context}
-
-    # Supabase transaction pooler (port 6543) doesn't support prepared statements
-    if "pooler.supabase.co" in settings.DATABASE_URL or ":6543" in settings.DATABASE_URL:
-        connect_args["prepared_statement_cache_size"] = 0
-        engine_kwargs["pool_pre_ping"] = True
+    # Supabase pooler: disable prepared statement cache
+    connect_args["prepared_statement_cache_size"] = 0
+    engine_kwargs["pool_pre_ping"] = True
+    # Let asyncpg handle SSL automatically via server_settings
+    connect_args["server_settings"] = {}
 
 engine = create_async_engine(
     settings.DATABASE_URL,
