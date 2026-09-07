@@ -1,11 +1,12 @@
 """Web routes for the recruiter dashboard — serves HTML pages with Jinja2 + HTMX."""
+import json as json_mod
 from datetime import datetime
 from fastapi import APIRouter, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select, func
-from models import User, Org, Session, Alert
-from auth import hash_password, verify_password, create_access_token, generate_session_code
+from sqlalchemy import select, func, distinct
+from models import User, Org, Session, Alert, Webhook
+from auth import hash_password, verify_password, create_access_token, generate_session_code, generate_api_key
 from database import async_session_maker
 from jose import jwt, JWTError
 from config import settings
@@ -49,7 +50,7 @@ async def get_web_user(request: Request):
 async def login_page(request: Request):
     user = await get_web_user(request)
     if user:
-        return RedirectResponse("/web/dashboard", status_code=302)
+        return RedirectResponse("/web/overview", status_code=302)
     return render(request, "login.html")
 
 
@@ -61,7 +62,7 @@ async def login_submit(request: Request, email: str = Form(...), password: str =
     if not user or not verify_password(password, user.password_hash):
         return render(request, "login.html", {"error": "Invalid email or password"})
     token = create_access_token(data={"sub": user.email})
-    response = RedirectResponse("/web/dashboard", status_code=302)
+    response = RedirectResponse("/web/overview", status_code=302)
     response.set_cookie("token", token, httponly=True, max_age=86400)
     return response
 
@@ -82,7 +83,7 @@ async def signup_submit(request: Request, email: str = Form(...), password: str 
         await db.commit()
         await db.refresh(new_user)
     token = create_access_token(data={"sub": new_user.email})
-    response = RedirectResponse("/web/dashboard", status_code=302)
+    response = RedirectResponse("/web/overview", status_code=302)
     response.set_cookie("token", token, httponly=True, max_age=86400)
     return response
 
@@ -94,7 +95,63 @@ async def logout():
     return response
 
 
-# ── Dashboard ──
+# ── Overview ──
+
+@router.get("/web/overview", response_class=HTMLResponse)
+async def overview(request: Request):
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    async with async_session_maker() as db:
+        # Sessions
+        result = await db.execute(select(Session).where(Session.org_id == user.org_id))
+        sessions = result.scalars().all()
+        total_sessions = len(sessions)
+        active_sessions = sum(1 for s in sessions if s.status == "active")
+        scores = [s.integrity_score for s in sessions if s.integrity_score is not None]
+        avg_score = int(sum(scores) / len(scores)) if scores else 100
+
+        # Alerts
+        session_ids = [s.id for s in sessions]
+        total_alerts = 0
+        recent_alerts = []
+        if session_ids:
+            count_result = await db.execute(
+                select(func.count(Alert.id)).where(Alert.session_id.in_(session_ids))
+            )
+            total_alerts = count_result.scalar() or 0
+
+            recent_result = await db.execute(
+                select(Alert).where(Alert.session_id.in_(session_ids)).order_by(Alert.detected_at.desc()).limit(10)
+            )
+            recent_alerts = recent_result.scalars().all()
+            # Add session code to each alert
+            session_map = {s.id: s.code for s in sessions}
+            for a in recent_alerts:
+                a._session_code = session_map.get(a.session_id, "???")
+
+        # Unique tools and candidates
+        tools_detected = len(set(a.tool_name for a in recent_alerts if a.tool_name)) if recent_alerts else 0
+        if session_ids:
+            tools_result = await db.execute(
+                select(distinct(Alert.tool_name)).where(Alert.session_id.in_(session_ids), Alert.tool_name.isnot(None))
+            )
+            tools_detected = len(tools_result.scalars().all())
+
+        candidates = set(s.candidate_name for s in sessions if s.candidate_name)
+        total_candidates = len(candidates)
+
+    return render(request, "overview.html", {
+        "user": user, "active_page": "overview",
+        "total_sessions": total_sessions, "active_sessions": active_sessions,
+        "avg_score": avg_score, "total_alerts": total_alerts,
+        "tools_detected": tools_detected, "total_candidates": total_candidates,
+        "recent_alerts": recent_alerts,
+    })
+
+
+# ── Sessions (Dashboard) ──
 
 @router.get("/web/dashboard", response_class=HTMLResponse)
 async def dashboard(request: Request):
@@ -118,7 +175,7 @@ async def dashboard(request: Request):
             total_alerts += s._alert_count
 
     return render(request, "dashboard.html", {
-        "user": user, "sessions": sessions,
+        "user": user, "sessions": sessions, "active_page": "sessions",
         "total_sessions": total_sessions, "active_sessions": active_sessions,
         "avg_score": avg_score, "total_alerts": total_alerts,
     })
@@ -131,7 +188,7 @@ async def new_session_page(request: Request):
     user = await get_web_user(request)
     if not user:
         return RedirectResponse("/web/login", status_code=302)
-    return render(request, "session_new.html", {"user": user})
+    return render(request, "session_new.html", {"user": user, "active_page": "sessions"})
 
 
 @router.post("/web/sessions/new", response_class=HTMLResponse)
@@ -152,7 +209,7 @@ async def create_session(request: Request, candidate_name: str = Form(""), candi
         await db.commit()
         await db.refresh(new_session)
 
-    return render(request, "session_new.html", {"user": user, "session": new_session})
+    return render(request, "session_new.html", {"user": user, "session": new_session, "active_page": "sessions"})
 
 
 # ── Live Session ──
@@ -178,13 +235,13 @@ async def session_live(request: Request, session_id: str):
     precheck_items = []
     if session.precheck_results:
         try:
-            import json as json_mod
             precheck_items = json_mod.loads(session.precheck_results)
         except:
             pass
 
     return render(request, "session_live.html", {
-        "user": user, "session": session, "alerts": alerts, "precheck_items": precheck_items,
+        "user": user, "session": session, "alerts": alerts,
+        "precheck_items": precheck_items, "active_page": "sessions",
     })
 
 
@@ -203,6 +260,354 @@ async def end_session(request: Request, session_id: str):
             await db.commit()
 
     return RedirectResponse(f"/web/sessions/{session_id}", status_code=302)
+
+
+# ── Candidates ──
+
+@router.get("/web/candidates", response_class=HTMLResponse)
+async def candidates_page(request: Request):
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    async with async_session_maker() as db:
+        result = await db.execute(select(Session).where(Session.org_id == user.org_id))
+        sessions = result.scalars().all()
+
+        # Group by candidate name
+        candidate_map = {}
+        for s in sessions:
+            name = s.candidate_name or "Unknown"
+            if name not in candidate_map:
+                candidate_map[name] = {
+                    "name": name,
+                    "email": s.candidate_email or "",
+                    "session_count": 0,
+                    "scores": [],
+                    "last_session_date": None,
+                }
+            candidate_map[name]["session_count"] += 1
+            if s.integrity_score is not None:
+                candidate_map[name]["scores"].append(s.integrity_score)
+            if s.started_at:
+                if not candidate_map[name]["last_session_date"] or s.started_at > candidate_map[name]["last_session_date"]:
+                    candidate_map[name]["last_session_date"] = s.started_at
+
+        candidates = []
+        for c in candidate_map.values():
+            avg = int(sum(c["scores"]) / len(c["scores"])) if c["scores"] else 100
+            status = "Clean" if avg >= 80 else ("Warning" if avg >= 60 else "Flagged")
+            candidates.append({
+                "name": c["name"], "email": c["email"],
+                "session_count": c["session_count"], "avg_score": avg,
+                "last_session_date": c["last_session_date"],
+                "status": status,
+            })
+        candidates.sort(key=lambda x: x["avg_score"])
+
+    return render(request, "candidates.html", {
+        "user": user, "active_page": "candidates", "candidates": candidates,
+    })
+
+
+# ── Global Alerts ──
+
+@router.get("/web/alerts", response_class=HTMLResponse)
+async def alerts_page(request: Request):
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    async with async_session_maker() as db:
+        # Get all sessions for this org
+        sess_result = await db.execute(select(Session).where(Session.org_id == user.org_id))
+        sessions = sess_result.scalars().all()
+        session_ids = [s.id for s in sessions]
+        session_map = {s.id: s for s in sessions}
+
+        alerts = []
+        if session_ids:
+            alerts_result = await db.execute(
+                select(Alert).where(Alert.session_id.in_(session_ids)).order_by(Alert.detected_at.desc())
+            )
+            alerts = alerts_result.scalars().all()
+            for a in alerts:
+                s = session_map.get(a.session_id)
+                a._session_code = s.code if s else "???"
+                a._candidate_name = s.candidate_name if s else "Unknown"
+
+    return render(request, "alerts_page.html", {
+        "user": user, "active_page": "alerts", "alerts": alerts,
+    })
+
+
+# ── Detected Tools ──
+
+@router.get("/web/tools", response_class=HTMLResponse)
+async def tools_page(request: Request):
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    # Tool database categories (from scanner's KNOWN_TOOLS)
+    categories = [
+        {"name": "AI Interview Copilots", "icon": "🤖", "tools": [
+            "Parakeet AI", "Interview Copilot", "Final Round AI", "Interviews by AI",
+            "InterviewPal", "AI Apply", "Sensei AI", "Interview Genie", "CoderPad AI",
+        ]},
+        {"name": "Screen Overlay Tools", "icon": "🖥️", "tools": [
+            "Cluely", "Chegg", "Course Hero", "iClicker", "Glass",
+            "Recall AI", "Smart Overlay", "Screen Assist",
+        ]},
+        {"name": "Remote Access (RAT)", "icon": "🔓", "tools": [
+            "TeamViewer", "AnyDesk", "RustDesk", "UltraVNC", "TightVNC",
+            "RealVNC", "ConnectWise", "Splashtop", "Chrome Remote Desktop",
+        ]},
+        {"name": "AI Assistants", "icon": "💬", "tools": [
+            "ChatGPT", "Claude", "Gemini", "Copilot", "Perplexity",
+            "Phind", "DeepSeek", "Cursor AI", "Windsurf",
+        ]},
+        {"name": "Screen Recording", "icon": "📹", "tools": [
+            "OBS Studio", "Loom", "Camtasia", "Bandicam", "ShareX",
+            "ScreenPal", "Screencastify",
+        ]},
+        {"name": "Virtual Display", "icon": "🖥️", "tools": [
+            "Virtual Display Manager", "spacedesk", "Parsec",
+            "Moonlight", "Sunshine", "Virtual Desktop",
+        ]},
+        {"name": "Browser Extensions", "icon": "🌐", "tools": [
+            "ChatGPT Browser", "Claude Browser", "Bard Tab",
+            "StackOverflow AI", "GitHub Copilot Chat",
+        ]},
+        {"name": "Automation", "icon": "⚡", "tools": [
+            "AutoHotkey", "AutoIt", "Macro Recorder",
+            "TinyTask", "RoboTask",
+        ]},
+        {"name": "Network/VPN", "icon": "🌍", "tools": [
+            "NordVPN", "ExpressVPN", "Surfshark", "ProtonVPN",
+            "Windscribe", "Mullvad", "WireGuard",
+        ]},
+    ]
+
+    total_tools = sum(len(c["tools"]) for c in categories)
+    for c in categories:
+        c["count"] = len(c["tools"])
+
+    # Get actual detections from this org's sessions
+    async with async_session_maker() as db:
+        sess_result = await db.execute(select(Session).where(Session.org_id == user.org_id))
+        sessions = sess_result.scalars().all()
+        session_ids = [s.id for s in sessions]
+
+        detections = []
+        if session_ids:
+            det_result = await db.execute(
+                select(
+                    Alert.tool_name,
+                    Alert.tool_category,
+                    func.count(Alert.id).label("times"),
+                    func.max(Alert.detected_at).label("last_seen"),
+                    func.max(Alert.risk_score).label("max_risk"),
+                ).where(
+                    Alert.session_id.in_(session_ids),
+                    Alert.tool_name.isnot(None),
+                ).group_by(Alert.tool_name, Alert.tool_category)
+            )
+            for row in det_result:
+                risk_level = "Critical" if row.max_risk >= 80 else ("High" if row.max_risk >= 60 else ("Medium" if row.max_risk >= 40 else "Low"))
+                detections.append({
+                    "tool_name": row.tool_name,
+                    "category": row.tool_category or "Unknown",
+                    "times_detected": row.times,
+                    "last_detected": row.last_seen,
+                    "risk_level": risk_level,
+                })
+            detections.sort(key=lambda x: x["times_detected"], reverse=True)
+
+    return render(request, "tools.html", {
+        "user": user, "active_page": "tools",
+        "categories": categories, "total_tools": total_tools,
+        "total_categories": len(categories), "detections": detections,
+    })
+
+
+# ── Reports ──
+
+@router.get("/web/reports", response_class=HTMLResponse)
+async def reports_page(request: Request):
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    async with async_session_maker() as db:
+        result = await db.execute(
+            select(Session).where(
+                Session.org_id == user.org_id,
+                Session.status.in_(["completed", "active"]),
+            ).order_by(Session.started_at.desc())
+        )
+        sessions = result.scalars().all()
+
+        for s in sessions:
+            count_result = await db.execute(select(func.count(Alert.id)).where(Alert.session_id == s.id))
+            s._alert_count = count_result.scalar() or 0
+
+    return render(request, "reports.html", {
+        "user": user, "active_page": "reports", "sessions": sessions,
+    })
+
+
+# ── Analytics ──
+
+@router.get("/web/analytics", response_class=HTMLResponse)
+async def analytics_page(request: Request):
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    async with async_session_maker() as db:
+        result = await db.execute(select(Session).where(Session.org_id == user.org_id).order_by(Session.started_at))
+        sessions = result.scalars().all()
+        session_ids = [s.id for s in sessions]
+
+        # Sessions over time (by date)
+        sessions_by_date = {}
+        for s in sessions:
+            if s.started_at:
+                date_key = s.started_at.strftime("%Y-%m-%d")
+                sessions_by_date[date_key] = sessions_by_date.get(date_key, 0) + 1
+
+        # Score distribution
+        score_buckets = {"90-100": 0, "80-89": 0, "70-79": 0, "60-69": 0, "50-59": 0, "0-49": 0}
+        for s in sessions:
+            sc = s.integrity_score or 100
+            if sc >= 90: score_buckets["90-100"] += 1
+            elif sc >= 80: score_buckets["80-89"] += 1
+            elif sc >= 70: score_buckets["70-79"] += 1
+            elif sc >= 60: score_buckets["60-69"] += 1
+            elif sc >= 50: score_buckets["50-59"] += 1
+            else: score_buckets["0-49"] += 1
+
+        # Top tools
+        tools_count = {}
+        severity_count = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
+        if session_ids:
+            alerts_result = await db.execute(
+                select(Alert).where(Alert.session_id.in_(session_ids))
+            )
+            alerts = alerts_result.scalars().all()
+            for a in alerts:
+                if a.tool_name:
+                    tools_count[a.tool_name] = tools_count.get(a.tool_name, 0) + 1
+                sev = (a.severity or "LOW").upper()
+                if sev in severity_count:
+                    severity_count[sev] += 1
+
+        # Sort top tools
+        top_tools = sorted(tools_count.items(), key=lambda x: x[1], reverse=True)[:10]
+
+    chart_data = {
+        "sessions_labels": list(sessions_by_date.keys()),
+        "sessions_data": list(sessions_by_date.values()),
+        "score_labels": list(score_buckets.keys()),
+        "score_data": list(score_buckets.values()),
+        "tools_labels": [t[0] for t in top_tools],
+        "tools_data": [t[1] for t in top_tools],
+        "severity_labels": list(severity_count.keys()),
+        "severity_data": list(severity_count.values()),
+    }
+
+    return render(request, "analytics.html", {
+        "user": user, "active_page": "analytics",
+        "chart_data": json_mod.dumps(chart_data),
+        "has_data": len(sessions) > 0,
+    })
+
+
+# ── Integrations ──
+
+@router.get("/web/integrations", response_class=HTMLResponse)
+async def integrations_page(request: Request):
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    async with async_session_maker() as db:
+        # Get org
+        org_result = await db.execute(select(Org).where(Org.id == user.org_id))
+        org = org_result.scalar_one_or_none()
+
+        # API key display
+        api_key_display = None
+        api_key_count = 0
+        if org and org.api_key_hash:
+            api_key_display = "sk_live_****...****"
+            api_key_count = 1
+
+        # Webhooks
+        wh_result = await db.execute(select(Webhook).where(Webhook.org_id == user.org_id))
+        webhooks = wh_result.scalars().all()
+
+    return render(request, "integrations.html", {
+        "user": user, "active_page": "integrations",
+        "api_key_display": api_key_display, "api_key_count": api_key_count,
+        "webhooks": webhooks, "webhook_count": len(webhooks),
+        "org_id": user.org_id,
+    })
+
+
+@router.post("/web/integrations/api-key")
+async def generate_api_key_web(request: Request):
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    async with async_session_maker() as db:
+        org_result = await db.execute(select(Org).where(Org.id == user.org_id))
+        org = org_result.scalar_one_or_none()
+        if org:
+            raw_key = generate_api_key()
+            org.api_key_hash = hash_password(raw_key)
+            await db.commit()
+
+    # Show the key once (in a flash message or query param)
+    return RedirectResponse(f"/web/integrations?new_key={raw_key}", status_code=302)
+
+
+@router.post("/web/integrations/webhook")
+async def add_webhook(request: Request, url: str = Form(...), events: str = Form("")):
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    async with async_session_maker() as db:
+        import secrets
+        new_wh = Webhook(
+            org_id=user.org_id,
+            url=url,
+            events=events,
+            secret=secrets.token_hex(16),
+        )
+        db.add(new_wh)
+        await db.commit()
+
+    return RedirectResponse("/web/integrations", status_code=302)
+
+
+@router.post("/web/integrations/webhook/{webhook_id}/delete")
+async def delete_webhook(request: Request, webhook_id: str):
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    async with async_session_maker() as db:
+        result = await db.execute(select(Webhook).where(Webhook.id == webhook_id, Webhook.org_id == user.org_id))
+        wh = result.scalar_one_or_none()
+        if wh:
+            await db.delete(wh)
+            await db.commit()
+
+    return RedirectResponse("/web/integrations", status_code=302)
 
 
 # ── HTMX Partials ──

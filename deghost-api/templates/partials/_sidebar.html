@@ -1,0 +1,37 @@
+<!-- Sidebar Navigation — shared across all dashboard pages -->
+<!-- Requires: user object, active_page string -->
+
+<div class="sidebar">
+    <div class="logo">
+        <span class="logo-icon">🛡️</span>
+        <div>
+            <span class="logo-text">DeGhost</span>
+            <span class="logo-version">v6.0</span>
+        </div>
+    </div>
+
+    <a href="/web/sessions/new" class="btn btn-primary sidebar-new-btn">+ New Session</a>
+
+    <div class="nav-section">
+        <div class="nav-label">WORKSPACE</div>
+        <a href="/web/overview" class="nav-item {{ 'active' if active_page == 'overview' else '' }}"><span class="icon">📊</span> Overview</a>
+        <a href="/web/dashboard" class="nav-item {{ 'active' if active_page == 'sessions' else '' }}"><span class="icon">📋</span> Sessions</a>
+        <a href="/web/candidates" class="nav-item {{ 'active' if active_page == 'candidates' else '' }}"><span class="icon">👤</span> Candidates</a>
+        <a href="/web/alerts" class="nav-item {{ 'active' if active_page == 'alerts' else '' }}"><span class="icon">🔔</span> Alerts</a>
+        <a href="/web/tools" class="nav-item {{ 'active' if active_page == 'tools' else '' }}"><span class="icon">🔍</span> Detected Tools</a>
+        <a href="/web/reports" class="nav-item {{ 'active' if active_page == 'reports' else '' }}"><span class="icon">📄</span> Reports</a>
+        <a href="/web/analytics" class="nav-item {{ 'active' if active_page == 'analytics' else '' }}"><span class="icon">📈</span> Analytics</a>
+        <a href="/web/integrations" class="nav-item {{ 'active' if active_page == 'integrations' else '' }}"><span class="icon">🔗</span> Integrations</a>
+    </div>
+
+    <div class="sidebar-footer">
+        <div class="user-info">
+            <div class="user-avatar">{{ user.name[0]|upper if user and user.name else 'U' }}</div>
+            <div>
+                <div class="user-name">{{ user.name if user else 'User' }}</div>
+                <div class="user-org">{{ user._org_name if user else '' }}</div>
+            </div>
+        </div>
+        <a href="/web/logout" class="nav-item" style="margin-top:8px"><span class="icon">🚪</span> Logout</a>
+    </div>
+</div>

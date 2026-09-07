@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% block title %}Detected Tools — DeGhost{% endblock %}
+
+{% block body %}
+<div class="app-container">
+    {% set active_page = 'tools' %}
+    {% include 'partials/_sidebar.html' %}
+
+    <div class="main-content">
+        <div class="page-header">
+            <h1 class="page-title">Detected Tools</h1>
+            <p class="page-subtitle">Monitoring {{ total_tools }} tools across {{ total_categories }} categories</p>
+        </div>
+
+        <div class="search-bar" style="margin-bottom:24px">
+            <input type="text" class="form-input" placeholder="Search tools..." id="toolSearch" onkeyup="filterTools()">
+        </div>
+
+        <div class="categories-grid" id="categoriesGrid">
+            {% for cat in categories %}
+            <div class="tool-category-card">
+                <div class="tool-cat-header">
+                    <span>{{ cat.icon }}</span> {{ cat.name }}
+                </div>
+                <div class="tool-cat-count">{{ cat.count }} tools</div>
+                <div class="tool-list">
+                    {% for t in cat.tools %}
+                    <span class="tool-pill">{{ t }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="card" style="margin-top:32px">
+            <div class="card-header">
+                <span class="card-title">Tool Detections from Sessions</span>
+            </div>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Tool Name</th>
+                        <th>Category</th>
+                        <th>Times Detected</th>
+                        <th>Last Seen</th>
+                        <th>Risk Level</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if detections %}
+                        {% for d in detections %}
+                        <tr>
+                            <td><strong>{{ d.tool_name }}</strong></td>
+                            <td>{{ d.category }}</td>
+                            <td>{{ d.times_detected }}</td>
+                            <td style="color:var(--text-muted);font-size:13px">{{ d.last_detected }}</td>
+                            <td>
+                                {% if d.risk_level == 'critical' %}
+                                    <span class="badge badge-red">Critical</span>
+                                {% elif d.risk_level == 'high' %}
+                                    <span class="badge badge-red">High</span>
+                                {% elif d.risk_level == 'medium' %}
+                                    <span class="badge badge-yellow">Medium</span>
+                                {% else %}
+                                    <span class="badge badge-gray">Low</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="5">
+                                <div class="empty-state">
+                                    <div class="icon">🔍</div>
+                                    <div class="title">No detections yet</div>
+                                    <div class="desc">Tool detections will appear here as sessions are completed.</div>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+function filterTools() {
+    const query = document.getElementById('toolSearch').value.toLowerCase();
+    document.querySelectorAll('.tool-category-card').forEach(card => {
+        const text = card.textContent.toLowerCase();
+        card.style.display = text.includes(query) ? '' : 'none';
+    });
+    document.querySelectorAll('.data-table tbody tr').forEach(row => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(query) ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}

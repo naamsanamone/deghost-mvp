@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% set active_page = 'overview' %}
+{% block title %}Overview — DeGhost{% endblock %}
+{% block body %}
+<div class="app-container">
+    {% include 'partials/_sidebar.html' %}
+    <div class="main-content">
+        <div class="page-header">
+            <h1>Overview</h1>
+            <p class="subtitle">Welcome back, {{ user.name | default('Admin') }}</p>
+        </div>
+
+        <div class="stat-cards-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Sessions</div>
+                <div class="stat-value">{{ total_sessions | default(0) }}</div>
+                <div class="stat-sub">Lifetime sessions</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Active Now</div>
+                <div class="stat-value">{{ active_sessions | default(0) }}</div>
+                <div class="stat-sub">Currently running</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Avg Integrity</div>
+                <div class="stat-value">{{ avg_score | default(0) }}%</div>
+                <div class="stat-sub">Global average</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Total Alerts</div>
+                <div class="stat-value">{{ total_alerts | default(0) }}</div>
+                <div class="stat-sub">All time</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Tools Detected</div>
+                <div class="stat-value">{{ tools_detected | default(0) }}</div>
+                <div class="stat-sub">Unique tools</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Candidates</div>
+                <div class="stat-value">{{ total_candidates | default(0) }}</div>
+                <div class="stat-sub">Screened candidates</div>
+            </div>
+        </div>
+
+        <h2>Recent Activity</h2>
+        {% if recent_alerts and recent_alerts|length > 0 %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Session</th>
+                    <th>Alert Type</th>
+                    <th>Tool</th>
+                    <th>Risk Score</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for alert in recent_alerts %}
+                <tr>
+                    <td>{{ alert.detected_at }}</td>
+                    <td>{{ alert.session_id }}</td>
+                    <td>{{ alert.alert_type }}</td>
+                    <td>{{ alert.tool_name | default('N/A') }}</td>
+                    <td>{{ alert.risk_score | default(0) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p>No activity yet</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

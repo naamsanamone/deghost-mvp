@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% set active_page = 'alerts' %}
+{% block title %}Alerts — DeGhost{% endblock %}
+{% block body %}
+<div class="app-container">
+    {% include 'partials/_sidebar.html' %}
+    <div class="main-content">
+        <div class="page-header">
+            <h1>Alerts</h1>
+            <p class="subtitle">{{ alerts|length }} total</p>
+        </div>
+
+        <div class="filter-bar" style="margin-bottom: 20px;">
+            <select>
+                <option value="All">All Severities</option>
+                <option value="Critical">Critical</option>
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+            </select>
+            <input type="text" placeholder="Search alerts...">
+        </div>
+
+        {% if alerts and alerts|length > 0 %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Session Code</th>
+                    <th>Candidate</th>
+                    <th>Alert Type</th>
+                    <th>Tool Name</th>
+                    <th>Severity</th>
+                    <th>Risk Score</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for alert in alerts %}
+                <tr>
+                    <td>{{ alert.detected_at }}</td>
+                    <td>{{ alert._session_code }}</td>
+                    <td>{{ alert._candidate_name }}</td>
+                    <td>{{ alert.alert_type }}</td>
+                    <td>{{ alert.tool_name | default('N/A') }}</td>
+                    <td>
+                        {% if alert.severity == 'CRITICAL' %}
+                        <span class="badge badge-critical">CRITICAL</span>
+                        {% elif alert.severity == 'HIGH' %}
+                        <span class="badge badge-high">HIGH</span>
+                        {% elif alert.severity == 'MEDIUM' %}
+                        <span class="badge badge-medium">MEDIUM</span>
+                        {% elif alert.severity == 'LOW' %}
+                        <span class="badge badge-low">LOW</span>
+                        {% else %}
+                        <span class="badge">{{ alert.severity }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ alert.risk_score | default('0') }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p>No alerts detected yet. Start a session to begin monitoring.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

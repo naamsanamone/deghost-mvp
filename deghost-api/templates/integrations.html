@@ -1,0 +1,210 @@
+{% extends 'base.html' %}
+{% block title %}Integrations — DeGhost{% endblock %}
+
+{% block body %}
+<div class="app-container">
+    {% set active_page = 'integrations' %}
+    {% include 'partials/_sidebar.html' %}
+
+    <div class="main-content">
+        <div class="page-header">
+            <h1 class="page-title">Integrations · partner API</h1>
+            <p class="page-subtitle">Connect HackerRank, HirePro, or any platform to DeGhost via API keys, webhooks, and live badge embed.</p>
+        </div>
+
+        <div class="stat-cards-grid">
+            <div class="stat-card">
+                <div class="stat-value">{{ api_key_count|default(0) }}</div>
+                <div class="stat-label">Active API Keys</div>
+                <div class="stat-subtitle">Ready to integrate</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">{{ webhook_count|default(0) }}</div>
+                <div class="stat-label">Webhook Endpoints</div>
+                <div class="stat-subtitle">{{ webhook_count|default(0) }} active</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" style="color:var(--accent-green)">Live</div>
+                <div class="stat-label">Badge Endpoint</div>
+                <div class="stat-subtitle">No auth required · auto-refreshes</div>
+            </div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('apikeys')">API Keys</button>
+            <button class="tab" onclick="switchTab('webhooks')">Webhooks</button>
+            <button class="tab" onclick="switchTab('atsconnect')">ATS Connect</button>
+            <button class="tab" onclick="switchTab('badge')">Badge Embed</button>
+            <button class="tab" onclick="switchTab('apiref')">API Reference</button>
+        </div>
+
+        <!-- API Keys Tab -->
+        <div class="tab-content" id="tab-apikeys">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">🔑 API Key</span>
+                </div>
+                {% if api_key_display %}
+                <div style="display:flex;align-items:center;gap:12px;padding:16px 0">
+                    <code style="font-family:'JetBrains Mono',monospace;color:var(--accent-blue);background:var(--bg-tertiary);padding:8px 14px;border-radius:6px;font-size:14px">{{ api_key_display }}</code>
+                    <button class="btn btn-secondary" onclick="navigator.clipboard.writeText('{{ api_key_display }}')">📋 Copy</button>
+                    <form method="POST" action="/web/integrations/api-key/regenerate" style="margin:0">
+                        <button type="submit" class="btn btn-danger">🔄 Regenerate</button>
+                    </form>
+                </div>
+                {% else %}
+                <div style="padding:24px 0;text-align:center">
+                    <p style="color:var(--text-secondary);margin-bottom:16px">No API key yet</p>
+                    <form method="POST" action="/web/integrations/api-key/generate">
+                        <button type="submit" class="btn btn-primary">🔑 Generate API Key</button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Webhooks Tab -->
+        <div class="tab-content" id="tab-webhooks" style="display:none">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">🔗 Add Webhook</span>
+                </div>
+                <form method="POST" action="/web/integrations/webhooks" style="padding:16px 0">
+                    <div class="form-group">
+                        <label class="form-label">Endpoint URL</label>
+                        <input type="url" name="url" class="form-input" placeholder="https://your-app.com/webhook" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Events</label>
+                        <div style="display:flex;gap:16px;flex-wrap:wrap">
+                            <label style="display:flex;align-items:center;gap:6px;color:var(--text-secondary);cursor:pointer">
+                                <input type="checkbox" name="events" value="alert.created" checked> alert.created
+                            </label>
+                            <label style="display:flex;align-items:center;gap:6px;color:var(--text-secondary);cursor:pointer">
+                                <input type="checkbox" name="events" value="session.started"> session.started
+                            </label>
+                            <label style="display:flex;align-items:center;gap:6px;color:var(--text-secondary);cursor:pointer">
+                                <input type="checkbox" name="events" value="session.ended"> session.ended
+                            </label>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">➕ Add Webhook</button>
+                </form>
+            </div>
+
+            <div class="card" style="margin-top:16px">
+                <div class="card-header">
+                    <span class="card-title">Active Webhooks</span>
+                </div>
+                {% if webhooks %}
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>URL</th>
+                            <th>Events</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for wh in webhooks %}
+                        <tr>
+                            <td><code style="color:var(--accent-blue)">{{ wh.url }}</code></td>
+                            <td>{{ wh.events|join(', ') if wh.events else '—' }}</td>
+                            <td>
+                                <form method="POST" action="/web/integrations/webhooks/{{ wh.id }}/delete" style="margin:0">
+                                    <button type="submit" class="btn btn-danger btn-sm">🗑 Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div style="padding:24px;text-align:center;color:var(--text-secondary)">No webhooks configured yet.</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- ATS Connect Tab -->
+        <div class="tab-content" id="tab-atsconnect" style="display:none">
+            <div class="stat-cards-grid">
+                <div class="card" style="padding:24px">
+                    <div style="font-size:32px;margin-bottom:12px">⚙️</div>
+                    <h3 style="margin:0 0 8px">Greenhouse</h3>
+                    <p style="color:var(--text-secondary);font-size:14px;margin-bottom:16px">Auto-create sessions when interviews are scheduled</p>
+                    <button class="btn btn-primary">➕ Add Integration</button>
+                </div>
+                <div class="card" style="padding:24px">
+                    <div style="font-size:32px;margin-bottom:12px">🔧</div>
+                    <h3 style="margin:0 0 8px">Lever</h3>
+                    <p style="color:var(--text-secondary);font-size:14px;margin-bottom:16px">Trigger sessions on stage changes</p>
+                    <span class="badge badge-yellow">COMING SOON</span>
+                </div>
+                <div class="card" style="padding:24px">
+                    <div style="font-size:32px;margin-bottom:12px">💻</div>
+                    <h3 style="margin:0 0 8px">HackerRank</h3>
+                    <p style="color:var(--text-secondary);font-size:14px;margin-bottom:16px">Auto-monitor coding assessments</p>
+                    <span class="badge badge-yellow">COMING SOON</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Badge Embed Tab -->
+        <div class="tab-content" id="tab-badge" style="display:none">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">🏷️ Badge Embed Code</span>
+                </div>
+                <div style="padding:16px 0">
+                    <p style="color:var(--text-secondary);margin-bottom:16px">Copy the snippet below and paste it into your career page or ATS.</p>
+                    <div style="position:relative">
+                        <pre style="background:var(--bg-tertiary);padding:16px;border-radius:8px;overflow-x:auto;font-size:13px;color:var(--text-primary)"><code id="badgeCode">&lt;iframe src="https://deghost-mvp.onrender.com/badge/{{ org_id }}" width="200" height="40" frameborder="0" style="border:none"&gt;&lt;/iframe&gt;</code></pre>
+                        <button class="btn btn-secondary" style="position:absolute;top:8px;right:8px" onclick="navigator.clipboard.writeText(document.getElementById('badgeCode').textContent)">📋 Copy</button>
+                    </div>
+                </div>
+                <div style="margin-top:16px">
+                    <h4 style="margin-bottom:12px">Live Preview</h4>
+                    <iframe src="/badge/{{ org_id }}" width="200" height="40" frameborder="0" style="border:none;border-radius:6px"></iframe>
+                </div>
+            </div>
+        </div>
+
+        <!-- API Reference Tab -->
+        <div class="tab-content" id="tab-apiref" style="display:none">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">📖 API Reference</span>
+                </div>
+                <p style="color:var(--text-secondary);margin-bottom:16px">
+                    Full interactive docs: <a href="/docs" style="color:var(--accent-blue)">/docs</a>
+                </p>
+
+                <h4 style="margin:24px 0 12px">Create Session</h4>
+                <pre style="background:var(--bg-tertiary);padding:16px;border-radius:8px;overflow-x:auto;font-size:13px;color:var(--text-primary)"><code>curl -X POST https://deghost-mvp.onrender.com/api/v1/sessions \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"candidate_name": "Jane Doe", "position": "SWE"}'</code></pre>
+
+                <h4 style="margin:24px 0 12px">Ingest Alert</h4>
+                <pre style="background:var(--bg-tertiary);padding:16px;border-radius:8px;overflow-x:auto;font-size:13px;color:var(--text-primary)"><code>curl -X POST https://deghost-mvp.onrender.com/api/v1/sessions/{session_id}/alerts \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"alert_type": "tool_detected", "severity": "high", "detail": "Screen overlay detected"}'</code></pre>
+
+                <h4 style="margin:24px 0 12px">Get Report</h4>
+                <pre style="background:var(--bg-tertiary);padding:16px;border-radius:8px;overflow-x:auto;font-size:13px;color:var(--text-primary)"><code>curl https://deghost-mvp.onrender.com/api/v1/sessions/{session_id}/report \
+  -H "Authorization: Bearer YOUR_API_KEY"</code></pre>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function switchTab(tabName) {
+    document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+    document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+    document.getElementById('tab-' + tabName).style.display = 'block';
+    event.currentTarget.classList.add('active');
+}
+</script>
+{% endblock %}

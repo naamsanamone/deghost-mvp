@@ -37,7 +37,7 @@ async def startup_event():
 
 @app.get("/")
 async def root():
-    return RedirectResponse("/web/login")
+    return RedirectResponse("/web/overview")
 
 @app.get("/health")
 async def health():

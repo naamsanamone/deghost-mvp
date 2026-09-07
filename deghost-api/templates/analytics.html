@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+{% block title %}Analytics — DeGhost{% endblock %}
+
+{% block body %}
+<div class="app-container">
+    {% set active_page = 'analytics' %}
+    {% include 'partials/_sidebar.html' %}
+
+    <div class="main-content">
+        <div class="page-header">
+            <h1 class="page-title">Analytics</h1>
+            <p class="page-subtitle">Session integrity trends and detection statistics</p>
+        </div>
+
+        {% if chart_data %}
+        <div class="charts-grid">
+            <div class="chart-card">
+                <h3>Sessions Over Time</h3>
+                <canvas id="sessionsChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>Integrity Score Distribution</h3>
+                <canvas id="scoresChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>Top Detected Tools</h3>
+                <canvas id="toolsChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>Alerts by Severity</h3>
+                <canvas id="severityChart"></canvas>
+            </div>
+        </div>
+        {% else %}
+        <div class="card" style="text-align:center;padding:60px 24px">
+            <div class="empty-state">
+                <div class="icon">📈</div>
+                <div class="title">Not enough data for analytics</div>
+                <div class="desc">Complete more sessions to see trends.</div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if chart_data %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const chartData = {{ chart_data|tojson }};
+
+Chart.defaults.color = '#8b949e';
+Chart.defaults.borderColor = '#30363d';
+
+// Sessions Over Time — Line
+new Chart(document.getElementById('sessionsChart'), {
+    type: 'line',
+    data: {
+        labels: chartData.sessions_labels,
+        datasets: [{
+            label: 'Sessions',
+            data: chartData.sessions_data,
+            borderColor: '#58a6ff',
+            backgroundColor: 'rgba(88,166,255,0.1)',
+            fill: true,
+            tension: 0.3
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+            x: { grid: { color: '#30363d' } },
+            y: { grid: { color: '#30363d' }, beginAtZero: true }
+        }
+    }
+});
+
+// Integrity Score Distribution — Bar
+new Chart(document.getElementById('scoresChart'), {
+    type: 'bar',
+    data: {
+        labels: chartData.score_labels,
+        datasets: [{
+            label: 'Sessions',
+            data: chartData.score_data,
+            backgroundColor: ['#f85149','#d29922','#d29922','#3fb950','#3fb950']
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+            x: { grid: { color: '#30363d' }, beginAtZero: true }
+        }
+    }
+});
+
+// Top Detected Tools — Horizontal Bar
+new Chart(document.getElementById('toolsChart'), {
+    type: 'bar',
+    data: {
+        labels: chartData.tools_labels,
+        datasets: [{
+            label: 'Detections',
+            data: chartData.tools_data,
+            backgroundColor: '#bc8cff'
+        }]
+    },
+    options: {
+        indexAxis: 'y',
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+            x: { grid: { color: '#30363d' }, beginAtZero: true },
+            y: { grid: { color: '#30363d' } }
+        }
+    }
+});
+
+// Alerts by Severity — Doughnut
+new Chart(document.getElementById('severityChart'), {
+    type: 'doughnut',
+    data: {
+        labels: chartData.severity_labels,
+        datasets: [{
+            data: chartData.severity_data,
+            backgroundColor: ['#f85149','#d29922','#58a6ff','#3fb950']
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: { position: 'bottom', labels: { color: '#8b949e', padding: 16 } }
+        }
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% set active_page = 'reports' %}
+{% block title %}Reports — DeGhost{% endblock %}
+{% block body %}
+<div class="app-container">
+    {% include 'partials/_sidebar.html' %}
+    <div class="main-content">
+        <div class="page-header">
+            <h1>Reports</h1>
+            <p class="subtitle">{{ sessions|length }} completed sessions</p>
+        </div>
+
+        {% if sessions and sessions|length > 0 %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Session Code</th>
+                    <th>Candidate</th>
+                    <th>Position</th>
+                    <th>Duration</th>
+                    <th>Score</th>
+                    <th>Alerts</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in sessions %}
+                <tr>
+                    <td>{{ s.started_at }}</td>
+                    <td>{{ s.session_code }}</td>
+                    <td>{{ s.candidate_name }}</td>
+                    <td>{{ s.position | default('N/A') }}</td>
+                    <td>
+                        {% if s.started_at and s.ended_at %}
+                            {{ ((s.ended_at - s.started_at).total_seconds() // 60)|int }} min
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if s.score >= 80 %}
+                        <span style="color: #4ade80;">{{ s.score }}%</span>
+                        {% elif s.score >= 60 %}
+                        <span style="color: #facc15;">{{ s.score }}%</span>
+                        {% else %}
+                        <span style="color: #f87171;">{{ s.score }}%</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ s._alert_count | default(0) }}</td>
+                    <td>
+                        <a href="/api/v1/reports/{{ s.id }}/pdf" class="btn btn-sm">📄 PDF</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p>No completed sessions yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

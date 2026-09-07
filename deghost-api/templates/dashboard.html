@@ -4,31 +4,8 @@
 
 {% block body %}
 <div class="app-container">
-    <!-- Sidebar -->
-    <div class="sidebar">
-        <div class="logo">
-            <span class="logo-icon">🛡️</span>
-            <div>
-                <span class="logo-text">DeGhost</span>
-                <span class="logo-version">v6.0</span>
-            </div>
-        </div>
-        <div class="nav-section">
-            <div class="nav-label">MAIN</div>
-            <a href="/web/dashboard" class="nav-item active"><span class="icon">📋</span> Sessions</a>
-            <a href="/web/sessions/new" class="nav-item"><span class="icon">➕</span> New Session</a>
-        </div>
-        <div class="sidebar-footer">
-            <div class="user-info">
-                <div class="user-avatar">{{ user.name[0]|upper if user and user.name else 'U' }}</div>
-                <div>
-                    <div class="user-name">{{ user.name if user else 'User' }}</div>
-                    <div class="user-org">{{ user._org_name if user else '' }}</div>
-                </div>
-            </div>
-            <a href="/web/logout" class="nav-item" style="margin-top:8px"><span class="icon">🚪</span> Logout</a>
-        </div>
-    </div>
+    {% set active_page = 'sessions' %}
+    {% include 'partials/_sidebar.html' %}
 
     <!-- Main Content -->
     <div class="main-content">

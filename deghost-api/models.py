@@ -44,6 +44,7 @@ class Session(Base):
     precheck_passed = Column(String, nullable=True)  # 'passed', 'failed', None
     precheck_results = Column(Text, nullable=True)   # JSON string of check results
     precheck_at = Column(DateTime, nullable=True)
+    detected_platform = Column(String, nullable=True)  # Zoom, Teams, Google Meet, etc.
 
 class Alert(Base):
     __tablename__ = "alerts"
@@ -76,3 +77,13 @@ class Whitelist(Base):
     tool_name = Column(String, nullable=False)
     approved_by = Column(String(36), ForeignKey("users.id"))
     approved_at = Column(DateTime, default=get_utc_now)
+
+class Webhook(Base):
+    __tablename__ = "webhooks"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    org_id = Column(String(36), ForeignKey("orgs.id"))
+    url = Column(String, nullable=False)
+    events = Column(Text, nullable=True)  # JSON array of event names
+    secret = Column(String, nullable=True)
+    active = Column(Integer, default=1)  # 1=active, 0=inactive
+    created_at = Column(DateTime, default=get_utc_now)
