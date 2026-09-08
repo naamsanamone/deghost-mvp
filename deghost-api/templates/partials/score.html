@@ -1,49 +1,71 @@
-<div class="card live-score-section fade-in">
-    <div style="text-align:center;margin:1rem 0">
+<div class="card animate__animated animate__fadeInUp">
+    <div style="text-align:center;padding:var(--space-6)">
         {% set score = session.integrity_score if session.integrity_score is not none else 100 %}
         {% if score >= 80 %}
-            {% set stroke_color = '#3fb950' %}
+            {% set stroke_color = '#2D5016' %}
             {% set score_label = 'Clean' %}
+            {% set badge_class = 'badge-green' %}
         {% elif score >= 50 %}
-            {% set stroke_color = '#d29922' %}
+            {% set stroke_color = '#C4890D' %}
             {% set score_label = 'Warning' %}
+            {% set badge_class = 'badge-yellow' %}
         {% else %}
-            {% set stroke_color = '#f85149' %}
+            {% set stroke_color = '#B8352E' %}
             {% set score_label = 'Critical' %}
+            {% set badge_class = 'badge-red' %}
         {% endif %}
-        {% set dashoffset = 408.4 - (408.4 * score / 100) %}
+        {% set circumference = 408.4 %}
+        {% set dashoffset = circumference - (circumference * score / 100) %}
 
-        <div class="score-ring" style="margin:0 auto">
+        <!-- Score Ring -->
+        <div class="score-ring" style="margin:0 auto var(--space-4)">
             <svg width="160" height="160" viewBox="0 0 160 160">
-                <circle cx="80" cy="80" r="65" class="track"/>
-                <circle cx="80" cy="80" r="65" class="progress"
+                <circle cx="80" cy="80" r="65" fill="none" stroke="var(--border-light)" stroke-width="8"/>
+                <circle cx="80" cy="80" r="65" fill="none"
                         stroke="{{ stroke_color }}"
-                        stroke-dasharray="408.4"
+                        stroke-width="8"
+                        stroke-linecap="round"
+                        stroke-dasharray="{{ circumference }}"
                         stroke-dashoffset="{{ dashoffset }}"
                         style="transform:rotate(-90deg);transform-origin:center;transition:stroke-dashoffset 0.8s ease"/>
             </svg>
-            <div class="value" style="color:{{ stroke_color }}">
-                {{ score }}
-                <span class="label">/ 100</span>
+            <div class="score-text">
+                <div class="score-number" style="color:{{ stroke_color }}">{{ score }}</div>
+                <div class="score-label">/ 100</div>
             </div>
         </div>
-        <div style="margin-top:8px">
-            <span class="badge {% if score >= 80 %}badge-green{% elif score >= 50 %}badge-yellow{% else %}badge-red{% endif %}">{{ score_label }}</span>
-        </div>
+
+        <!-- Status Badge -->
+        <span class="badge {{ badge_class }}">{{ score_label }}</span>
     </div>
 
-    <div style="margin-top:24px;font-size:14px;color:var(--text-secondary)">
-        <p style="margin:8px 0"><strong style="color:var(--text-primary)">Candidate:</strong> {{ session.candidate_name or 'N/A' }}</p>
-        <p style="margin:8px 0"><strong style="color:var(--text-primary)">Position:</strong> {{ session.position or 'N/A' }}</p>
-        <p style="margin:8px 0"><strong style="color:var(--text-primary)">Code:</strong> <code style="font-family:'JetBrains Mono',monospace;color:var(--accent-blue)">{{ session.code }}</code></p>
-        <p style="margin:8px 0"><strong style="color:var(--text-primary)">Status:</strong>
-            {% if session.status == 'active' %}
-                <span class="badge badge-green"><span class="pulse-dot"></span> Active</span>
-            {% elif session.status == 'completed' %}
-                <span class="badge badge-blue">Completed</span>
-            {% else %}
-                <span class="badge badge-gray">{{ session.status|capitalize }}</span>
-            {% endif %}
-        </p>
+    <!-- Session Details -->
+    <div style="padding:0 var(--space-6) var(--space-6);border-top:1px solid var(--border-light);margin-top:var(--space-2)">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4);padding-top:var(--space-5)">
+            <div>
+                <div style="font-size:var(--text-xs);font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-muted);margin-bottom:var(--space-1)">Candidate</div>
+                <div style="font-weight:500;font-size:var(--text-sm)">{{ session.candidate_name or 'N/A' }}</div>
+            </div>
+            <div>
+                <div style="font-size:var(--text-xs);font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-muted);margin-bottom:var(--space-1)">Position</div>
+                <div style="font-weight:500;font-size:var(--text-sm)">{{ session.position or 'N/A' }}</div>
+            </div>
+            <div>
+                <div style="font-size:var(--text-xs);font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-muted);margin-bottom:var(--space-1)">Code</div>
+                <div style="font-family:var(--font-mono);font-weight:600;font-size:var(--text-sm);color:var(--accent-green)">{{ session.code }}</div>
+            </div>
+            <div>
+                <div style="font-size:var(--text-xs);font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-muted);margin-bottom:var(--space-1)">Status</div>
+                <div>
+                    {% if session.status == 'active' %}
+                        <span class="status-dot live">Active</span>
+                    {% elif session.status == 'completed' %}
+                        <span class="status-dot completed">Completed</span>
+                    {% else %}
+                        <span class="status-dot pending">{{ session.status|capitalize }}</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
     </div>
 </div>

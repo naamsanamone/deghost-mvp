@@ -1,29 +1,36 @@
-<div class="card" style="max-height:80vh;overflow-y:auto">
-    <div class="card-header">
-        <span class="card-title">Alert Timeline</span>
-        <span class="badge badge-blue">{{ alerts|length }}</span>
-    </div>
-    {% if alerts %}
-    <div class="timeline">
-        {% for alert in alerts %}
-            {% set sev = 'critical' if alert.risk_score and alert.risk_score >= 150 else ('warning' if alert.risk_score and alert.risk_score >= 50 else 'info') %}
-            <div class="timeline-item {{ sev }} fade-in">
-                <div class="timeline-time">{{ alert.detected_at }}</div>
-                <div class="timeline-title">{{ alert.alert_type }}</div>
-                <div class="timeline-detail">
+{% if alerts %}
+    {% for alert in alerts %}
+        {% set sev = 'critical' if alert.risk_score and alert.risk_score >= 150 else ('warning' if alert.risk_score and alert.risk_score >= 50 else 'info') %}
+        <div class="alert-item">
+            <div class="alert-icon" style="background:{% if sev == 'critical' %}var(--accent-red-bg){% elif sev == 'warning' %}var(--accent-yellow-bg){% else %}var(--accent-blue-bg){% endif %}">
+                {% if sev == 'critical' %}
+                    <i data-lucide="alert-octagon" style="width:16px;height:16px;color:var(--accent-red)"></i>
+                {% elif sev == 'warning' %}
+                    <i data-lucide="alert-triangle" style="width:16px;height:16px;color:var(--accent-yellow)"></i>
+                {% else %}
+                    <i data-lucide="info" style="width:16px;height:16px;color:var(--accent-blue)"></i>
+                {% endif %}
+            </div>
+            <div class="alert-body">
+                <div class="alert-title">{{ alert.alert_type|replace('_', ' ')|title }}</div>
+                <div class="alert-meta">
                     {{ alert.tool_name or alert.process_name or 'Unknown' }}
-                    <span class="badge badge-{% if sev == 'critical' %}red{% elif sev == 'warning' %}yellow{% else %}blue{% endif %}" style="margin-left:8px">
-                        Risk: {{ alert.risk_score or 0 }}
-                    </span>
+                    · {{ alert.detected_at.strftime('%H:%M:%S') if alert.detected_at and alert.detected_at.strftime else '' }}
                 </div>
             </div>
-        {% endfor %}
-    </div>
-    {% else %}
-    <div class="empty-state">
-        <div class="icon">✅</div>
+            <span class="badge {% if sev == 'critical' %}badge-red{% elif sev == 'warning' %}badge-yellow{% else %}badge-blue{% endif %}">
+                {{ alert.risk_score or 0 }}
+            </span>
+        </div>
+    {% endfor %}
+{% else %}
+    <div class="empty-state" style="padding:var(--space-8)">
+        <div class="icon"><i data-lucide="shield-check" style="width:32px;height:32px"></i></div>
         <div class="title">No alerts detected</div>
         <div class="desc">The scanner hasn't detected any suspicious activity yet.</div>
     </div>
-    {% endif %}
-</div>
+{% endif %}
+
+<script>
+    if (typeof lucide !== 'undefined') { lucide.createIcons(); }
+</script>

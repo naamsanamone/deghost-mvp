@@ -1,12 +1,35 @@
-from fastapi import FastAPI
+import logging
+import traceback
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, HTMLResponse
 import uvicorn
 
 from routers import auth_router, sessions, alerts, reports, websocket_router
 from routers.web import router as web_router
 from database import init_db
+
+# ── Logging Setup ──
+logging.basicConfig(
+    level=logging.DEBUG,
+    format="%(asctime)s │ %(levelname)-8s │ %(name)-20s │ %(message)s",
+    datefmt="%H:%M:%S",
+    handlers=[
+        logging.StreamHandler(),                          # Console output
+        logging.FileHandler("deghost.log", mode="a"),     # File output
+    ]
+)
+logger = logging.getLogger("deghost")
+logger.info("═" * 60)
+logger.info("DeGhost API starting up")
+logger.info("═" * 60)
+
+# Quiet noisy libraries
+logging.getLogger("watchfiles").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
+logging.getLogger("urllib3").setLevel(logging.WARNING)
+
 
 app = FastAPI(title="DeGhost API", version="1.0.0")
 
@@ -17,6 +40,45 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ── Error-Catching Middleware ──
+@app.middleware("http")
+async def catch_errors_middleware(request: Request, call_next):
+    try:
+        response = await call_next(request)
+        # Log non-200 responses
+        if response.status_code >= 400 and response.status_code != 404:
+            logger.warning(f"HTTP {response.status_code} │ {request.method} {request.url.path}")
+        return response
+    except Exception as e:
+        tb = traceback.format_exc()
+        logger.error(f"💥 UNHANDLED ERROR │ {request.method} {request.url.path}")
+        logger.error(f"   Exception: {type(e).__name__}: {e}")
+        logger.error(f"   Traceback:\n{tb}")
+        # Return a helpful error page instead of generic 500
+        return HTMLResponse(
+            content=f"""<!DOCTYPE html>
+<html><head><title>Error — DeGhost</title>
+<style>
+body {{ font-family: 'Inter', sans-serif; background: #FAF8F4; color: #2C2C2C; padding: 40px; }}
+.error-box {{ max-width: 800px; margin: 0 auto; background: #FEF2F2; border: 1px solid #FECACA; border-radius: 12px; padding: 32px; }}
+h1 {{ color: #B8352E; font-size: 1.5rem; margin-bottom: 8px; }}
+.path {{ color: #6B6B5E; font-size: 0.875rem; margin-bottom: 16px; }}
+pre {{ background: #2C2C2C; color: #F5F0E8; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 0.75rem; line-height: 1.6; white-space: pre-wrap; }}
+a {{ color: #2D5016; }}
+</style></head>
+<body>
+<div class="error-box">
+<h1>⚠ Something went wrong</h1>
+<p class="path">{request.method} {request.url.path}</p>
+<pre>{tb}</pre>
+<p style="margin-top:16px"><a href="/web/overview">← Back to Overview</a></p>
+</div>
+</body></html>""",
+            status_code=500
+        )
+
 
 # Mount static files
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -33,7 +95,9 @@ app.include_router(web_router, tags=["Web Dashboard"])
 
 @app.on_event("startup")
 async def startup_event():
+    logger.info("Initializing database...")
     await init_db()
+    logger.info("✓ Database ready")
 
 @app.get("/")
 async def root():
@@ -46,4 +110,5 @@ async def health():
 if __name__ == "__main__":
     import os
     port = int(os.environ.get("PORT", 9090))
-    uvicorn.run("main:app", host="0.0.0.0", port=port, reload=True)
+    logger.info(f"Starting on http://0.0.0.0:{port}")
+    uvicorn.run("main:app", host="0.0.0.0", port=port, reload=True, log_level="info")

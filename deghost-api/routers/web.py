@@ -1,5 +1,7 @@
 """Web routes for the recruiter dashboard — serves HTML pages with Jinja2 + HTMX."""
 import json as json_mod
+import logging
+import traceback
 from datetime import datetime
 from fastapi import APIRouter, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -12,6 +14,8 @@ from jose import jwt, JWTError
 from config import settings
 import os
 
+logger = logging.getLogger("deghost.web")
+
 router = APIRouter()
 templates = Jinja2Templates(directory=os.path.join(os.path.dirname(os.path.dirname(__file__)), "templates"))
 
@@ -19,7 +23,26 @@ templates = Jinja2Templates(directory=os.path.join(os.path.dirname(os.path.dirna
 def render(request, name, context=None, status_code=200):
     """Helper to render template with correct arg order for Starlette 1.3+."""
     ctx = context or {}
-    return templates.TemplateResponse(request, name, ctx, status_code=status_code)
+    try:
+        logger.debug(f"Rendering template: {name} | keys: {list(ctx.keys())}")
+        return templates.TemplateResponse(request, name, ctx, status_code=status_code)
+    except Exception as e:
+        tb = traceback.format_exc()
+        logger.error(f"💥 TEMPLATE ERROR in '{name}'")
+        logger.error(f"   Context keys: {list(ctx.keys())}")
+        logger.error(f"   Exception: {type(e).__name__}: {e}")
+        logger.error(f"   Traceback:\n{tb}")
+        # Return error page with details
+        return HTMLResponse(
+            content=f"<html><body style='font-family:Inter,sans-serif;background:#FAF8F4;padding:40px'>"
+                    f"<div style='max-width:800px;margin:0 auto;background:#FEF2F2;border:1px solid #FECACA;border-radius:12px;padding:32px'>"
+                    f"<h2 style='color:#B8352E'>⚠ Template Error: {name}</h2>"
+                    f"<p style='color:#6B6B5E'>Context keys: {list(ctx.keys())}</p>"
+                    f"<pre style='background:#2C2C2C;color:#F5F0E8;padding:16px;border-radius:8px;overflow-x:auto;font-size:12px;white-space:pre-wrap'>{tb}</pre>"
+                    f"<a href='/web/overview' style='color:#2D5016'>← Back to Overview</a>"
+                    f"</div></body></html>",
+            status_code=500
+        )
 
 
 async def get_web_user(request: Request):
@@ -65,6 +88,11 @@ async def login_submit(request: Request, email: str = Form(...), password: str =
     response = RedirectResponse("/web/overview", status_code=302)
     response.set_cookie("token", token, httponly=True, max_age=86400)
     return response
+
+
+@router.get("/web/signup", response_class=HTMLResponse)
+async def signup_page(request: Request):
+    return render(request, "signup.html", {})
 
 
 @router.post("/web/signup", response_class=HTMLResponse)
@@ -144,8 +172,9 @@ async def overview(request: Request):
 
     return render(request, "overview.html", {
         "user": user, "active_page": "overview",
-        "total_sessions": total_sessions, "active_sessions": active_sessions,
-        "avg_score": avg_score, "total_alerts": total_alerts,
+        "sessions": sessions,
+        "total_sessions": total_sessions, "active_count": active_sessions,
+        "avg_score": avg_score, "alert_count": total_alerts,
         "tools_detected": tools_detected, "total_candidates": total_candidates,
         "recent_alerts": recent_alerts,
     })
