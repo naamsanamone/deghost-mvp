@@ -29,15 +29,28 @@ async def ingest_alert(alert_data: Dict[str, Any], db: AsyncSession = Depends(ge
     """Ingest alert from scanner agent."""
     session_id = alert_data.get("session_id")
 
+    # Auto-calculate severity from risk_score if not provided
+    risk = alert_data.get("risk_score", 0)
+    severity = alert_data.get("severity")
+    if not severity:
+        if risk >= 80:
+            severity = "CRITICAL"
+        elif risk >= 60:
+            severity = "HIGH"
+        elif risk >= 40:
+            severity = "MEDIUM"
+        else:
+            severity = "LOW"
+
     new_alert = Alert(
         session_id=session_id,
         alert_type=alert_data.get("alert_type", "UNKNOWN"),
-        severity=alert_data.get("severity"),
+        severity=severity,
         process_name=alert_data.get("process_name"),
         tool_name=alert_data.get("tool_name"),
         tool_category=alert_data.get("tool_category"),
         details_json=json.dumps(alert_data),
-        risk_score=alert_data.get("risk_score", 0),
+        risk_score=risk,
         integrity_score=alert_data.get("integrity_score", 100),
         status="active",
     )

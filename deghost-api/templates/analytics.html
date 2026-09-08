@@ -46,7 +46,7 @@
 {% if chart_data %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-const chartData = {{ chart_data|tojson }};
+const chartData = {{ chart_data|safe }};
 
 Chart.defaults.color = '#8b949e';
 Chart.defaults.borderColor = '#30363d';
@@ -83,14 +83,15 @@ new Chart(document.getElementById('scoresChart'), {
         datasets: [{
             label: 'Sessions',
             data: chartData.score_data,
-            backgroundColor: ['#f85149','#d29922','#d29922','#3fb950','#3fb950']
+            backgroundColor: ['#3fb950','#3fb950','#d29922','#d29922','#f85149','#f85149']
         }]
     },
     options: {
         responsive: true,
         plugins: { legend: { display: false } },
         scales: {
-            x: { grid: { color: '#30363d' }, beginAtZero: true }
+            x: { grid: { color: '#30363d' } },
+            y: { grid: { color: '#30363d' }, beginAtZero: true, ticks: { stepSize: 1 } }
         }
     }
 });
