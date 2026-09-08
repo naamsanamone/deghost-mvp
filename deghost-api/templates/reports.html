@@ -1,63 +1,153 @@
 {% extends 'base.html' %}
-{% set active_page = 'reports' %}
 {% block title %}Reports — DeGhost{% endblock %}
+
 {% block body %}
 <div class="app-container">
+    {% set active_page = 'reports' %}
     {% include 'partials/_sidebar.html' %}
+
     <div class="main-content">
-        <div class="page-header">
-            <h1>Reports</h1>
-            <p class="subtitle">{{ sessions|length }} completed sessions</p>
+        <div class="breadcrumb-bar">
+            <div><a href="/web/overview">← Workspace</a><span class="separator">/</span><span class="current">Reports</span></div>
+            <div class="breadcrumb-actions"></div>
         </div>
 
-        {% if sessions and sessions|length > 0 %}
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th>Date</th>
-                    <th>Session Code</th>
-                    <th>Candidate</th>
-                    <th>Position</th>
-                    <th>Duration</th>
-                    <th>Score</th>
-                    <th>Alerts</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for s in sessions %}
-                <tr>
-                    <td>{{ s.started_at }}</td>
-                    <td>{{ s.session_code }}</td>
-                    <td>{{ s.candidate_name }}</td>
-                    <td>{{ s.position | default('N/A') }}</td>
-                    <td>
-                        {% if s.started_at and s.ended_at %}
-                            {{ ((s.ended_at - s.started_at).total_seconds() // 60)|int }} min
-                        {% else %}
-                            N/A
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if s.score >= 80 %}
-                        <span style="color: #4ade80;">{{ s.score }}%</span>
-                        {% elif s.score >= 60 %}
-                        <span style="color: #facc15;">{{ s.score }}%</span>
-                        {% else %}
-                        <span style="color: #f87171;">{{ s.score }}%</span>
-                        {% endif %}
-                    </td>
-                    <td>{{ s._alert_count | default(0) }}</td>
-                    <td>
-                        <a href="/api/v1/reports/{{ s.id }}/pdf" class="btn btn-sm">📄 PDF</a>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-        {% else %}
-        <p>No completed sessions yet.</p>
-        {% endif %}
+        <div class="page-content" id="main-content">
+            <!-- Header -->
+            <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:24px;flex-wrap:wrap">
+                <div>
+                    <h1 class="page-title">Session reports</h1>
+                    <p class="page-subtitle">Forensic audit reports for completed sessions.</p>
+                </div>
+                <div class="search-bar" style="min-width:260px">
+                    <i data-lucide="search" style="width:16px;height:16px;color:var(--text-muted);position:absolute;left:12px;top:50%;transform:translateY(-50%)"></i>
+                    <input type="text" class="form-input" placeholder="Search sessions…" id="reportSearch" style="padding-left:36px" oninput="filterReports()">
+                </div>
+            </div>
+
+            <!-- Tabs -->
+            <div x-data="{ tab: 'all' }" style="margin-bottom:24px">
+                <div class="tabs">
+                    <button class="tab-btn" :class="tab === 'all' && 'active'" @click="tab = 'all'">All time</button>
+                    <button class="tab-btn" :class="tab === 'today' && 'active'" @click="tab = 'today'">Today</button>
+                    <button class="tab-btn" :class="tab === 'yesterday' && 'active'" @click="tab = 'yesterday'">Yesterday</button>
+                    <button class="tab-btn" :class="tab === 'custom' && 'active'" @click="tab = 'custom'">Custom</button>
+                </div>
+
+                <!-- Custom date range (shown only when Custom tab active) -->
+                <div x-show="tab === 'custom'" x-transition class="card" style="margin-top:12px;padding:16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+                    <div class="form-group" style="margin:0">
+                        <label class="form-label" style="margin-bottom:4px">FROM</label>
+                        <input type="date" class="form-input" id="dateFrom" style="width:180px">
+                    </div>
+                    <div class="form-group" style="margin:0">
+                        <label class="form-label" style="margin-bottom:4px">TO</label>
+                        <input type="date" class="form-input" id="dateTo" style="width:180px">
+                    </div>
+                    <button class="btn btn-primary" style="align-self:flex-end" onclick="applyCustomFilter()">Apply</button>
+                </div>
+            </div>
+
+            <!-- Data Table -->
+            {% if sessions and sessions|length > 0 %}
+            <div class="card animate__animated animate__fadeInUp">
+                <table class="data-table" id="reportsTable">
+                    <thead>
+                        <tr>
+                            <th>SESSION</th>
+                            <th>CANDIDATE</th>
+                            <th>DATE</th>
+                            <th>SCORE</th>
+                            <th>STATUS</th>
+                            <th>ACTIONS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in sessions %}
+                        <tr>
+                            <td>
+                                <code style="font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--text-primary)">{{ s.code }}</code>
+                            </td>
+                            <td>
+                                <div style="display:flex;align-items:center;gap:8px">
+                                    <div style="width:28px;height:28px;border-radius:50%;background:var(--sage-100);color:var(--sage-700);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600">
+                                        {{ s.candidate_name[0] | upper if s.candidate_name else '?' }}
+                                    </div>
+                                    <span>{{ s.candidate_name | default('Unknown') }}</span>
+                                </div>
+                            </td>
+                            <td style="color:var(--text-muted);font-size:13px">
+                                {{ s.started_at.strftime('%b %d, %Y · %H:%M') if s.started_at else '—' }}
+                            </td>
+                            <td>
+                                {% if s.integrity_score is not none %}
+                                    {% if s.integrity_score >= 80 %}
+                                    <span style="color:#2D5016;font-weight:600">{{ s.integrity_score }}%</span>
+                                    {% elif s.integrity_score >= 50 %}
+                                    <span style="color:#C4890D;font-weight:600">{{ s.integrity_score }}%</span>
+                                    {% else %}
+                                    <span style="color:#B8352E;font-weight:600">{{ s.integrity_score }}%</span>
+                                    {% endif %}
+                                {% else %}
+                                <span style="color:var(--text-muted)">—</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if s.status == 'completed' %}
+                                <span class="badge badge-green">Completed</span>
+                                {% elif s.status == 'reviewed' %}
+                                <span class="badge badge-blue">Reviewed</span>
+                                {% elif s.status == 'flagged' %}
+                                <span class="badge badge-red">Flagged</span>
+                                {% else %}
+                                <span class="badge badge-neutral">{{ s.status | default('Unknown') | capitalize }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="/web/session/{{ s.id }}/report" class="btn btn-ghost" style="font-size:13px;gap:4px">
+                                    <i data-lucide="file-text" style="width:14px;height:14px"></i>
+                                    View Report
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <!-- Empty State -->
+            <div class="card animate__animated animate__fadeInUp" style="text-align:center;padding:80px 24px">
+                <div class="empty-state">
+                    <i data-lucide="file-text" style="width:48px;height:48px;color:var(--text-muted);margin-bottom:16px"></i>
+                    <div class="title" style="margin-bottom:8px">No completed sessions yet</div>
+                    <div class="desc">Reports appear here once an interview ends.</div>
+                    <a href="/web/session/new" class="btn btn-primary" style="margin-top:20px">
+                        <i data-lucide="plus" style="width:16px;height:16px"></i>
+                        Start a session
+                    </a>
+                </div>
+            </div>
+            {% endif %}
+        </div>
     </div>
 </div>
+
+<script>
+function filterReports() {
+    const query = document.getElementById('reportSearch').value.toLowerCase();
+    const rows = document.querySelectorAll('#reportsTable tbody tr');
+    rows.forEach(row => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(query) ? '' : 'none';
+    });
+}
+
+function applyCustomFilter() {
+    const from = document.getElementById('dateFrom').value;
+    const to = document.getElementById('dateTo').value;
+    if (from && to) {
+        window.location.href = `/web/reports?from=${from}&to=${to}`;
+    }
+}
+</script>
 {% endblock %}

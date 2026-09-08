@@ -7,51 +7,99 @@
     {% include 'partials/_sidebar.html' %}
 
     <div class="main-content">
-        <div class="page-header">
-            <h1 class="page-title">Analytics</h1>
-            <p class="page-subtitle">Session integrity trends and detection statistics</p>
+        <div class="breadcrumb-bar">
+            <div><a href="/web/overview">← Workspace</a><span class="separator">/</span><span class="current">Analytics</span></div>
+            <div class="breadcrumb-actions"></div>
         </div>
 
-        {% if chart_data %}
-        <div class="charts-grid">
-            <div class="chart-card">
-                <h3>Sessions Over Time</h3>
-                <canvas id="sessionsChart"></canvas>
+        <div class="page-content" id="main-content">
+            <!-- Header -->
+            <div class="page-header">
+                <h1 class="page-title">Analytics</h1>
+                <p class="page-subtitle">Session integrity trends and detection statistics</p>
             </div>
-            <div class="chart-card">
-                <h3>Integrity Score Distribution</h3>
-                <canvas id="scoresChart"></canvas>
+
+            {% if chart_data %}
+            <!-- Charts Grid -->
+            <div class="charts-grid">
+                <!-- Sessions Over Time -->
+                <div class="chart-card animate__animated animate__fadeInUp">
+                    <h3 style="margin:0 0 16px;font-size:15px;font-weight:600;color:var(--text-primary)">
+                        <i data-lucide="trending-up" style="width:16px;height:16px;vertical-align:middle;margin-right:6px"></i>
+                        Sessions Over Time
+                    </h3>
+                    <canvas id="sessionsChart"></canvas>
+                </div>
+
+                <!-- Integrity Score Distribution -->
+                <div class="chart-card animate__animated animate__fadeInUp" style="animation-delay:0.05s">
+                    <h3 style="margin:0 0 16px;font-size:15px;font-weight:600;color:var(--text-primary)">
+                        <i data-lucide="bar-chart-3" style="width:16px;height:16px;vertical-align:middle;margin-right:6px"></i>
+                        Integrity Score Distribution
+                    </h3>
+                    <canvas id="scoresChart"></canvas>
+                </div>
+
+                <!-- Top Detected Tools -->
+                <div class="chart-card animate__animated animate__fadeInUp" style="animation-delay:0.1s">
+                    <h3 style="margin:0 0 16px;font-size:15px;font-weight:600;color:var(--text-primary)">
+                        <i data-lucide="shield-alert" style="width:16px;height:16px;vertical-align:middle;margin-right:6px"></i>
+                        Top Detected Tools
+                    </h3>
+                    <canvas id="toolsChart"></canvas>
+                </div>
+
+                <!-- Alerts by Severity -->
+                <div class="chart-card animate__animated animate__fadeInUp" style="animation-delay:0.15s">
+                    <h3 style="margin:0 0 16px;font-size:15px;font-weight:600;color:var(--text-primary)">
+                        <i data-lucide="bell" style="width:16px;height:16px;vertical-align:middle;margin-right:6px"></i>
+                        Alerts by Severity
+                    </h3>
+                    <canvas id="severityChart"></canvas>
+                </div>
             </div>
-            <div class="chart-card">
-                <h3>Top Detected Tools</h3>
-                <canvas id="toolsChart"></canvas>
+            {% else %}
+            <!-- Empty State -->
+            <div class="card animate__animated animate__fadeInUp" style="text-align:center;padding:80px 24px">
+                <div class="empty-state">
+                    <i data-lucide="bar-chart-3" style="width:48px;height:48px;color:var(--text-muted);margin-bottom:16px"></i>
+                    <div class="title" style="margin-bottom:8px">Not enough data for analytics</div>
+                    <div class="desc">Complete more sessions to see integrity trends and detection statistics.</div>
+                    <a href="/web/session/new" class="btn btn-primary" style="margin-top:20px">
+                        <i data-lucide="plus" style="width:16px;height:16px"></i>
+                        Start a session
+                    </a>
+                </div>
             </div>
-            <div class="chart-card">
-                <h3>Alerts by Severity</h3>
-                <canvas id="severityChart"></canvas>
-            </div>
+            {% endif %}
         </div>
-        {% else %}
-        <div class="card" style="text-align:center;padding:60px 24px">
-            <div class="empty-state">
-                <div class="icon">📈</div>
-                <div class="title">Not enough data for analytics</div>
-                <div class="desc">Complete more sessions to see trends.</div>
-            </div>
-        </div>
-        {% endif %}
     </div>
 </div>
+{% endblock %}
 
+{% block scripts %}
 {% if chart_data %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
 const chartData = {{ chart_data|safe }};
 
-Chart.defaults.color = '#8b949e';
-Chart.defaults.borderColor = '#30363d';
+/* ── Warm ivory / sage theme ── */
+const COLORS = {
+    green:  '#2D5016',
+    red:    '#B8352E',
+    yellow: '#C4890D',
+    blue:   '#1E40AF',
+    greenLight:  'rgba(45,80,22,0.15)',
+    redLight:    'rgba(184,53,46,0.15)',
+    yellowLight: 'rgba(196,137,13,0.15)',
+    blueLight:   'rgba(30,64,175,0.15)'
+};
 
-// Sessions Over Time — Line
+Chart.defaults.color = '#6B7064';
+Chart.defaults.borderColor = 'rgba(45,80,22,0.08)';
+Chart.defaults.font.family = "'Inter', sans-serif";
+
+/* ── 1. Sessions Over Time — Line ── */
 new Chart(document.getElementById('sessionsChart'), {
     type: 'line',
     data: {
@@ -59,23 +107,28 @@ new Chart(document.getElementById('sessionsChart'), {
         datasets: [{
             label: 'Sessions',
             data: chartData.sessions_data,
-            borderColor: '#58a6ff',
-            backgroundColor: 'rgba(88,166,255,0.1)',
+            borderColor: COLORS.green,
+            backgroundColor: COLORS.greenLight,
             fill: true,
-            tension: 0.3
+            tension: 0.35,
+            pointRadius: 3,
+            pointBackgroundColor: COLORS.green,
+            pointHoverRadius: 5,
+            borderWidth: 2
         }]
     },
     options: {
         responsive: true,
+        maintainAspectRatio: true,
         plugins: { legend: { display: false } },
         scales: {
-            x: { grid: { color: '#30363d' } },
-            y: { grid: { color: '#30363d' }, beginAtZero: true }
+            x: { grid: { color: 'rgba(45,80,22,0.06)' }, ticks: { maxRotation: 0 } },
+            y: { grid: { color: 'rgba(45,80,22,0.06)' }, beginAtZero: true, ticks: { stepSize: 1 } }
         }
     }
 });
 
-// Integrity Score Distribution — Bar
+/* ── 2. Integrity Score Distribution — Bar ── */
 new Chart(document.getElementById('scoresChart'), {
     type: 'bar',
     data: {
@@ -83,20 +136,27 @@ new Chart(document.getElementById('scoresChart'), {
         datasets: [{
             label: 'Sessions',
             data: chartData.score_data,
-            backgroundColor: ['#3fb950','#3fb950','#d29922','#d29922','#f85149','#f85149']
+            backgroundColor: [
+                COLORS.green, COLORS.green,
+                COLORS.yellow, COLORS.yellow,
+                COLORS.red, COLORS.red
+            ],
+            borderRadius: 4,
+            barPercentage: 0.7
         }]
     },
     options: {
         responsive: true,
+        maintainAspectRatio: true,
         plugins: { legend: { display: false } },
         scales: {
-            x: { grid: { color: '#30363d' } },
-            y: { grid: { color: '#30363d' }, beginAtZero: true, ticks: { stepSize: 1 } }
+            x: { grid: { display: false } },
+            y: { grid: { color: 'rgba(45,80,22,0.06)' }, beginAtZero: true, ticks: { stepSize: 1 } }
         }
     }
 });
 
-// Top Detected Tools — Horizontal Bar
+/* ── 3. Top Detected Tools — Horizontal Bar ── */
 new Chart(document.getElementById('toolsChart'), {
     type: 'bar',
     data: {
@@ -104,34 +164,51 @@ new Chart(document.getElementById('toolsChart'), {
         datasets: [{
             label: 'Detections',
             data: chartData.tools_data,
-            backgroundColor: '#bc8cff'
+            backgroundColor: COLORS.blue,
+            borderRadius: 4,
+            barPercentage: 0.65
         }]
     },
     options: {
         indexAxis: 'y',
         responsive: true,
+        maintainAspectRatio: true,
         plugins: { legend: { display: false } },
         scales: {
-            x: { grid: { color: '#30363d' }, beginAtZero: true },
-            y: { grid: { color: '#30363d' } }
+            x: { grid: { color: 'rgba(45,80,22,0.06)' }, beginAtZero: true, ticks: { stepSize: 1 } },
+            y: { grid: { display: false } }
         }
     }
 });
 
-// Alerts by Severity — Doughnut
+/* ── 4. Alerts by Severity — Doughnut ── */
 new Chart(document.getElementById('severityChart'), {
     type: 'doughnut',
     data: {
         labels: chartData.severity_labels,
         datasets: [{
             data: chartData.severity_data,
-            backgroundColor: ['#f85149','#d29922','#58a6ff','#3fb950']
+            backgroundColor: [COLORS.red, COLORS.yellow, COLORS.blue, COLORS.green],
+            borderWidth: 2,
+            borderColor: '#FDFCFA',
+            hoverOffset: 6
         }]
     },
     options: {
         responsive: true,
+        maintainAspectRatio: true,
+        cutout: '62%',
         plugins: {
-            legend: { position: 'bottom', labels: { color: '#8b949e', padding: 16 } }
+            legend: {
+                position: 'bottom',
+                labels: {
+                    color: '#6B7064',
+                    padding: 16,
+                    usePointStyle: true,
+                    pointStyleWidth: 10,
+                    font: { size: 12 }
+                }
+            }
         }
     }
 });

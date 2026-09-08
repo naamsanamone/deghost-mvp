@@ -1,98 +1,145 @@
 {% extends "base.html" %}
-
-{% block title %}Live Session — DeGhost{% endblock %}
+{% block title %}Session {{ session.code }} — DeGhost{% endblock %}
 
 {% block body %}
 <div class="app-container">
     {% set active_page = 'sessions' %}
     {% include 'partials/_sidebar.html' %}
 
-    <!-- Main Content -->
     <div class="main-content">
-        <div class="live-header">
+        <div class="breadcrumb-bar">
             <div>
-                <h1 class="page-title">
-                    {% if session.status == 'active' %}<span class="pulse-dot"></span>{% endif %}
-                    {{ session.candidate_name or 'Unknown Candidate' }}
-                </h1>
-                <p class="page-subtitle">
-                    {{ session.position or 'N/A' }} · Code: <strong>{{ session.code }}</strong> ·
-                    {% if session.status == 'active' %}
-                        <span class="badge badge-green">● Live</span>
-                    {% elif session.status == 'completed' %}
-                        <span class="badge badge-blue">Completed</span>
-                    {% else %}
-                        <span class="badge badge-gray">{{ session.status }}</span>
-                    {% endif %}
-                    {% if session.precheck_passed == 'passed' %}
-                        · <span class="badge badge-green">✅ Pre-check Passed</span>
-                    {% elif session.precheck_passed == 'failed' %}
-                        · <span class="badge badge-red">❌ Pre-check Failed</span>
-                    {% elif session.precheck_passed %}
-                        · <span class="badge badge-yellow">⚠ Pre-check: {{ session.precheck_passed }}</span>
-                    {% endif %}
-                </p>
+                <a href="/web/dashboard">← Workspace</a>
+                <span class="separator">/</span>
+                <span class="current">Session {{ session.code }}</span>
             </div>
-            {% if session.status == 'active' %}
-            <form action="/web/sessions/{{ session.id }}/end" method="POST">
-                <button type="submit" class="btn btn-danger">⏹ End Session</button>
-            </form>
-            {% endif %}
-        </div>
-
-        {% if session.precheck_results %}
-        <div class="card fade-in" style="margin-bottom:24px;padding:16px 20px">
-            <div class="card-header" style="margin-bottom:12px">
-                <span class="card-title">🔍 Pre-Interview Environment Check</span>
-                {% if session.precheck_passed == 'passed' %}
-                    <span class="badge badge-green">All Clear</span>
-                {% else %}
-                    <span class="badge badge-red">Issues Found</span>
+            <div class="breadcrumb-actions">
+                {% if session.status == 'active' %}
+                <form action="/web/sessions/{{ session.id }}/end" method="POST" style="margin:0">
+                    <button type="submit" class="btn btn-danger" style="min-height:36px;padding:var(--space-2) var(--space-4)">
+                        <i data-lucide="square" style="width:14px;height:14px"></i> End Session
+                    </button>
+                </form>
                 {% endif %}
             </div>
-            {% for check in precheck_items %}
-            <div style="display:flex;align-items:center;gap:10px;padding:6px 0;font-size:14px">
-                {% if check.status == 'pass' %}
-                    <span style="color:var(--accent-green);font-size:16px">✅</span>
-                {% elif check.status == 'warning' %}
-                    <span style="color:var(--accent-yellow);font-size:16px">⚠️</span>
-                {% else %}
-                    <span style="color:var(--accent-red);font-size:16px">❌</span>
-                {% endif %}
-                <strong style="min-width:180px">{{ check.name }}</strong>
-                <span style="color:var(--text-secondary)">{{ check.detail }}</span>
-            </div>
-            {% endfor %}
         </div>
-        {% endif %}
 
-        <div class="live-grid">
-            <!-- Left column: Score (auto-refreshes every 3s) -->
-            <div id="score-section"
-                 {% if session.status == 'active' %}
-                 hx-get="/web/sessions/{{ session.id }}/score"
-                 hx-trigger="every 5s"
-                 hx-swap="innerHTML"
-                 {% endif %}>
-                {% include 'partials/score.html' %}
-            </div>
-
-            <!-- Right column: Alerts (auto-refreshes every 3s) -->
-            <div id="alerts-section"
-                 {% if session.status == 'active' %}
-                 hx-get="/web/sessions/{{ session.id }}/alerts"
-                 hx-trigger="every 5s"
-                 hx-swap="innerHTML"
-                 {% endif %}>
-                <div class="card" style="max-height:80vh;overflow-y:auto">
-                    <div class="card-header">
-                        <span class="card-title">Alert Timeline</span>
-                        <span class="badge badge-blue">{{ alerts|length }}</span>
+        <div class="page-content" id="main-content">
+            <!-- Session Header -->
+            <div class="session-header animate__animated animate__fadeInUp">
+                <div>
+                    <h1 class="page-title">
+                        {% if session.status == 'active' %}
+                        <span style="display:inline-block;width:10px;height:10px;background:#22C55E;border-radius:50%;margin-right:var(--space-2);animation:pulse 2s infinite"></span>
+                        {% endif %}
+                        {{ session.candidate_name or 'Unknown Candidate' }}
+                    </h1>
+                    <div class="session-meta">
+                        {{ session.position or 'N/A' }} ·
+                        Code: <strong style="font-family:var(--font-mono)">{{ session.code }}</strong> ·
+                        {% if session.status == 'active' %}
+                            <span class="status-dot live">Live</span>
+                        {% elif session.status == 'completed' %}
+                            <span class="status-dot completed">Completed</span>
+                        {% else %}
+                            <span class="status-dot pending">{{ session.status|title }}</span>
+                        {% endif %}
+                        {% if session.precheck_passed == 'passed' %}
+                            · <span class="badge-green">✓ Pre-check Passed</span>
+                        {% elif session.precheck_passed == 'failed' %}
+                            · <span class="badge-red">✗ Pre-check Failed</span>
+                        {% elif session.precheck_passed %}
+                            · <span class="badge-yellow">⚠ Pre-check: {{ session.precheck_passed }}</span>
+                        {% endif %}
                     </div>
-                    {% include 'partials/alerts.html' %}
+                </div>
+            </div>
+
+            <!-- Pre-check Results -->
+            {% if session.precheck_results %}
+            <div class="card animate__animated animate__fadeInUp" style="margin-bottom:var(--space-6);animation-delay:0.1s">
+                <div class="card-header">
+                    <h3 class="card-title"><i data-lucide="scan-search" style="width:18px;height:18px;margin-right:var(--space-2);vertical-align:middle"></i> Pre-Interview Environment Check</h3>
+                    {% if session.precheck_passed == 'passed' %}
+                        <span class="badge-green">All Clear</span>
+                    {% else %}
+                        <span class="badge-red">Issues Found</span>
+                    {% endif %}
+                </div>
+                {% for check in precheck_items %}
+                <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) 0;font-size:var(--text-sm)">
+                    {% if check.status == 'pass' %}
+                        <i data-lucide="check-circle" style="width:16px;height:16px;color:var(--accent-green)"></i>
+                    {% elif check.status == 'warning' %}
+                        <i data-lucide="alert-triangle" style="width:16px;height:16px;color:var(--accent-yellow)"></i>
+                    {% else %}
+                        <i data-lucide="x-circle" style="width:16px;height:16px;color:var(--accent-red)"></i>
+                    {% endif %}
+                    <strong style="min-width:180px">{{ check.name }}</strong>
+                    <span style="color:var(--text-secondary)">{{ check.detail }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <!-- Main Grid: Score + Alerts -->
+            <div class="session-grid">
+                <!-- Left: Score Ring (auto-refreshes) -->
+                <div id="score-section"
+                     {% if session.status == 'active' %}
+                     hx-get="/web/sessions/{{ session.id }}/score"
+                     hx-trigger="every 5s"
+                     hx-swap="innerHTML"
+                     {% endif %}>
+                    {% include 'partials/score.html' %}
+                </div>
+
+                <!-- Right: Alert Timeline (auto-refreshes) -->
+                <div id="alerts-section"
+                     {% if session.status == 'active' %}
+                     hx-get="/web/sessions/{{ session.id }}/alerts"
+                     hx-trigger="every 5s"
+                     hx-swap="innerHTML"
+                     {% endif %}>
+                    <div class="card" style="max-height:80vh;overflow-y:auto">
+                        <div class="card-header">
+                            <h3 class="card-title">
+                                <i data-lucide="activity" style="width:18px;height:18px;margin-right:var(--space-2);vertical-align:middle"></i>
+                                Alert Timeline
+                            </h3>
+                            <span class="badge-blue">{{ alerts|length }}</span>
+                        </div>
+                        {% if alerts %}
+                            {% for alert in alerts %}
+                            <div class="alert-item">
+                                <div class="alert-icon" style="background:var(--accent-red-bg)">
+                                    <i data-lucide="alert-triangle" style="width:16px;height:16px;color:var(--accent-red)"></i>
+                                </div>
+                                <div class="alert-body">
+                                    <div class="alert-title">{{ alert.tool_name or alert.alert_type }}</div>
+                                    <div class="alert-meta">{{ alert.process_name }} · {{ alert.detected_at.strftime('%H:%M:%S') if alert.detected_at else '' }}</div>
+                                </div>
+                                <span class="badge-red" data-tippy-content="Risk score: {{ alert.risk_score }}">{{ alert.severity or 'ALERT' }}</span>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="empty-state" style="padding:var(--space-8)">
+                                <div class="icon"><i data-lucide="shield-check" style="width:32px;height:32px"></i></div>
+                                <div class="title">No alerts detected</div>
+                                <div class="desc">The session is clean so far.</div>
+                            </div>
+                        {% endif %}
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<style>
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+}
+</style>
 {% endblock %}

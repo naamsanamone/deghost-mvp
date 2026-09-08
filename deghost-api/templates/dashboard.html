@@ -1,93 +1,204 @@
-{% extends "base.html" %}
+{% extends 'base.html' %}
 
-{% block title %}Dashboard — DeGhost{% endblock %}
+{% block title %}Candidates — DeGhost{% endblock %}
 
 {% block body %}
 <div class="app-container">
     {% set active_page = 'sessions' %}
     {% include 'partials/_sidebar.html' %}
 
-    <!-- Main Content -->
     <div class="main-content">
-        <div class="page-header" style="display:flex;justify-content:space-between;align-items:center">
+        <!-- Breadcrumb -->
+        <div class="breadcrumb-bar">
             <div>
-                <h1 class="page-title">Sessions</h1>
-                <p class="page-subtitle">{{ total_sessions }} total · {{ active_sessions }} active</p>
+                <a href="/web/overview">← Workspace</a>
+                <span class="separator">/</span>
+                <span class="current">Candidates</span>
             </div>
-            <a href="/web/sessions/new" class="btn btn-primary">➕ New Session</a>
+            <div class="breadcrumb-actions"></div>
         </div>
 
-        <div class="stats-grid">
-            <div class="stat-card">
-                <div class="stat-value">{{ total_sessions }}</div>
-                <div class="stat-label">Total Sessions</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-value" style="color:var(--accent-green)">{{ active_sessions }}</div>
-                <div class="stat-label">Active Now</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-value" style="color:{% if avg_score >= 80 %}var(--accent-green){% elif avg_score >= 50 %}var(--accent-yellow){% else %}var(--accent-red){% endif %}">{{ avg_score }}</div>
-                <div class="stat-label">Avg Integrity Score</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-value" style="color:var(--accent-red)">{{ total_alerts }}</div>
-                <div class="stat-label">Total Alerts</div>
-            </div>
-        </div>
+        <div class="page-content" id="main-content"
+             x-data="{
+                 search: '',
+                 filter: 'all',
+                 hideArchived: false,
+                 sessions: {{ sessions | tojson }},
 
-        <div class="card">
-            <table class="session-table">
-                <thead>
-                    <tr>
-                        <th>Code</th>
-                        <th>Candidate</th>
-                        <th>Position</th>
-                        <th>Status</th>
-                        <th>Score</th>
-                        <th>Alerts</th>
-                        <th>Created</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% if sessions %}
-                        {% for s in sessions %}
-                        <tr onclick="window.location='/web/sessions/{{ s.id }}'" style="cursor:pointer">
-                            <td><code style="font-family:'JetBrains Mono',monospace;color:var(--accent-blue)">{{ s.code }}</code></td>
-                            <td><strong>{{ s.candidate_name or '—' }}</strong></td>
-                            <td>{{ s.position or '—' }}</td>
-                            <td>
-                                {% if s.status == 'active' %}
-                                    <span class="badge badge-green"><span class="pulse-dot"></span> Active</span>
-                                {% elif s.status == 'completed' %}
-                                    <span class="badge badge-blue">Completed</span>
-                                {% else %}
-                                    <span class="badge badge-gray">Pending</span>
-                                {% endif %}
-                            </td>
-                            <td>
-                                <span style="color:{% if s.integrity_score >= 80 %}var(--accent-green){% elif s.integrity_score >= 50 %}var(--accent-yellow){% else %}var(--accent-red){% endif %};font-weight:700">
-                                    {{ s.integrity_score }}
-                                </span>
-                            </td>
-                            <td>{{ s._alert_count if s._alert_count else 0 }}</td>
-                            <td style="color:var(--text-muted);font-size:13px">{{ s.started_at if s.started_at else '—' }}</td>
-                        </tr>
-                        {% endfor %}
-                    {% else %}
-                        <tr>
-                            <td colspan="7">
-                                <div class="empty-state">
-                                    <div class="icon">📋</div>
-                                    <div class="title">No sessions yet</div>
-                                    <div class="desc">Create your first interview session to get started.</div>
-                                    <a href="/web/sessions/new" class="btn btn-primary">➕ Create Session</a>
-                                </div>
-                            </td>
-                        </tr>
-                    {% endif %}
-                </tbody>
-            </table>
+                 get todaysSessions() {
+                     const today = new Date().toISOString().slice(0, 10);
+                     return this.sessions.filter(s => s.started_at && s.started_at.slice(0, 10) === today);
+                 },
+                 get liveSessions() {
+                     return this.sessions.filter(s => s.status === 'active');
+                 },
+                 get upcomingSessions() {
+                     return this.sessions.filter(s => s.status === 'scheduled' || s.status === 'pending');
+                 },
+                 get filteredSessions() {
+                     let list = this.sessions;
+                     if (this.hideArchived) {
+                         list = list.filter(s => s.status !== 'archived');
+                     }
+                     if (this.filter === 'today') {
+                         const today = new Date().toISOString().slice(0, 10);
+                         list = list.filter(s => s.started_at && s.started_at.slice(0, 10) === today);
+                     } else if (this.filter === 'live') {
+                         list = list.filter(s => s.status === 'active');
+                     } else if (this.filter === 'upcoming') {
+                         list = list.filter(s => s.status === 'scheduled' || s.status === 'pending');
+                     }
+                     if (this.search.trim()) {
+                         const q = this.search.toLowerCase();
+                         list = list.filter(s =>
+                             (s.code && s.code.toLowerCase().includes(q)) ||
+                             (s.candidate_name && s.candidate_name.toLowerCase().includes(q)) ||
+                             (s.position && s.position.toLowerCase().includes(q))
+                         );
+                     }
+                     return list;
+                 },
+                 todayNames() {
+                     return this.todaysSessions.map(s => s.candidate_name || 'Unknown').slice(0, 3).join(', ');
+                 },
+                 riskColor(score) {
+                     if (score >= 8) return 'var(--accent-red)';
+                     if (score >= 5) return 'var(--accent-yellow)';
+                     return 'var(--accent-green)';
+                 },
+                 statusClass(status) {
+                     if (status === 'active') return 'active';
+                     if (status === 'completed') return 'completed';
+                     if (status === 'scheduled') return 'scheduled';
+                     if (status === 'archived') return 'archived';
+                     return 'pending';
+                 },
+                 statusLabel(status) {
+                     if (status === 'active') return 'Live';
+                     if (status === 'completed') return 'Completed';
+                     if (status === 'scheduled') return 'Scheduled';
+                     if (status === 'archived') return 'Archived';
+                     return 'Pending';
+                 }
+             }">
+
+            <!-- Page Header -->
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">Candidates</h1>
+                    <p class="page-subtitle">Monitor live sessions and manage forensic records.</p>
+                </div>
+            </div>
+
+            <!-- Action Bar -->
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;flex-wrap:wrap;">
+                <div class="search-bar" style="flex:1;min-width:200px;">
+                    <i data-lucide="search" style="width:16px;height:16px;color:var(--text-muted);"></i>
+                    <input type="text" placeholder="Search sessions by code, candidate, or role…" x-model="search"
+                           style="border:none;outline:none;background:transparent;width:100%;font-size:14px;">
+                </div>
+                <button class="btn btn-secondary">
+                    <i data-lucide="check-square" style="width:15px;height:15px;"></i> Select
+                </button>
+                <button class="btn btn-secondary">
+                    <i data-lucide="file-text" style="width:15px;height:15px;"></i> Report
+                </button>
+                <button class="btn btn-secondary">
+                    <i data-lucide="trash-2" style="width:15px;height:15px;"></i> Cleanup
+                </button>
+                <a href="/web/session/new" class="btn btn-primary">
+                    <i data-lucide="plus" style="width:15px;height:15px;"></i> New session
+                </a>
+            </div>
+
+            <!-- Info Banner — Today's Schedule -->
+            <template x-if="todaysSessions.length > 0">
+                <div class="info-banner animate__animated animate__fadeInUp" style="margin-bottom:20px;">
+                    <span>📅 <strong x-text="todaysSessions.length"></strong> interview<span x-show="todaysSessions.length !== 1">s</span> scheduled today — <span x-text="todayNames()"></span></span>
+                    <a href="#" @click.prevent="filter = 'today'" style="margin-left:auto;font-weight:600;white-space:nowrap;">View Today →</a>
+                </div>
+            </template>
+
+            <!-- Filter Pills -->
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:20px;flex-wrap:wrap;">
+                <button class="filter-pill" :class="{ active: filter === 'all' }" @click="filter = 'all'">
+                    All Sessions <span style="opacity:.6;" x-text="'(' + sessions.length + ')'"></span>
+                </button>
+                <button class="filter-pill" :class="{ active: filter === 'today' }" @click="filter = 'today'">
+                    Today's <span style="opacity:.6;" x-text="'(' + todaysSessions.length + ')'"></span>
+                </button>
+                <button class="filter-pill" :class="{ active: filter === 'live' }" @click="filter = 'live'">
+                    ● Live Now <span style="opacity:.6;" x-text="'(' + liveSessions.length + ')'"></span>
+                </button>
+                <button class="filter-pill" :class="{ active: filter === 'upcoming' }" @click="filter = 'upcoming'">
+                    ⏱ Upcoming <span style="opacity:.6;" x-text="'(' + upcomingSessions.length + ')'"></span>
+                </button>
+                <label style="margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-muted);cursor:pointer;">
+                    <input type="checkbox" x-model="hideArchived"> Hide archived
+                </label>
+            </div>
+
+            <!-- Sessions Card -->
+            <div class="card animate__animated animate__fadeInUp">
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border);">
+                    <span style="font-weight:600;font-size:15px;">Sessions (<span x-text="filteredSessions.length"></span>)</span>
+                    <button class="btn btn-ghost" @click="$el.closest('.card').style.opacity='.5'; setTimeout(()=>$el.closest('.card').style.opacity='1', 400)" data-tippy-content="Refresh sessions">
+                        <i data-lucide="refresh-cw" style="width:15px;height:15px;"></i>
+                    </button>
+                </div>
+
+                <!-- Table -->
+                <template x-if="filteredSessions.length > 0">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>SESSION</th>
+                                <th>CANDIDATE</th>
+                                <th>STATUS</th>
+                                <th>RISK SCORE</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="s in filteredSessions" :key="s.id">
+                                <tr style="cursor:pointer;" @click="window.location='/web/session/' + s.id">
+                                    <td>
+                                        <code style="font-family:'JetBrains Mono',monospace;color:var(--accent-blue);font-size:13px;" x-text="s.code"></code>
+                                    </td>
+                                    <td>
+                                        <div>
+                                            <strong x-text="s.candidate_name || '—'"></strong>
+                                            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;" x-text="s.position || ''"></div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="status-dot" :class="statusClass(s.status)" x-text="statusLabel(s.status)"></span>
+                                    </td>
+                                    <td>
+                                        <span style="font-weight:700;font-size:14px;" :style="'color:' + riskColor(s.integrity_score)"
+                                              x-text="(s.integrity_score != null ? s.integrity_score + '/10' : '—')"></span>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </template>
+
+                <!-- Empty State -->
+                <template x-if="filteredSessions.length === 0">
+                    <div class="empty-state" style="padding:60px 20px;">
+                        <div style="font-size:40px;margin-bottom:12px;">📋</div>
+                        <div style="font-weight:600;font-size:16px;margin-bottom:6px;">No sessions found</div>
+                        <div style="color:var(--text-muted);font-size:14px;margin-bottom:16px;">
+                            <span x-show="search.trim()">No results match your search. Try a different query.</span>
+                            <span x-show="!search.trim()">Create your first interview session to get started.</span>
+                        </div>
+                        <a href="/web/session/new" class="btn btn-primary" x-show="!search.trim()">
+                            <i data-lucide="plus" style="width:15px;height:15px;"></i> New session
+                        </a>
+                    </div>
+                </template>
+            </div>
+
         </div>
     </div>
 </div>

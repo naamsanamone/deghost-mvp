@@ -640,3 +640,38 @@ async def session_alerts_partial(request: Request, session_id: str):
         alerts = alerts_result.scalars().all()
 
     return render(request, "partials/alerts.html", {"alerts": alerts})
+
+
+@router.get("/web/settings", response_class=HTMLResponse)
+async def settings_page(request: Request):
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    async with async_session_maker() as db:
+        org_result = await db.execute(select(Org).where(Org.id == user.org_id))
+        org = org_result.scalar_one_or_none()
+
+    return render(request, "settings.html", {
+        "user": user,
+        "org": org,
+        "active_page": "settings",
+    })
+
+
+@router.post("/web/settings", response_class=HTMLResponse)
+async def settings_update(request: Request, company_name: str = Form(None)):
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    if company_name:
+        async with async_session_maker() as db:
+            org_result = await db.execute(select(Org).where(Org.id == user.org_id))
+            org = org_result.scalar_one_or_none()
+            if org:
+                org.name = company_name
+                await db.commit()
+
+    return RedirectResponse("/web/settings", status_code=302)
+

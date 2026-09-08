@@ -1,77 +1,205 @@
 {% extends "base.html" %}
-
-{% block title %}{% if session %}Session Created{% else %}New Session{% endif %} — DeGhost{% endblock %}
+{% block title %}{% if session %}Session Created{% else %}Schedule Interview{% endif %} — DeGhost{% endblock %}
 
 {% block body %}
 <div class="app-container">
     {% set active_page = 'sessions' %}
     {% include 'partials/_sidebar.html' %}
 
-    <!-- Main Content -->
     <div class="main-content">
-        {% if session %}
-        <!-- ── Success: Session Created ── -->
-        <div class="page-header" style="text-align:center">
-            <h1 class="page-title">✅ Session Created!</h1>
-            <p class="page-subtitle">Share this code with the candidate</p>
-        </div>
-
-        <div class="session-code-container slide-up">
-            <div class="session-code" onclick="navigator.clipboard.writeText('{{ session.code }}');this.style.opacity='0.5';setTimeout(()=>this.style.opacity='1',300)">
-                {{ session.code }}
+        <div class="breadcrumb-bar">
+            <div>
+                <a href="/web/overview">← Workspace</a>
+                <span class="separator">/</span>
+                <span class="current">{% if session %}Session Created{% else %}New session{% endif %}</span>
             </div>
-            <p class="session-code-hint">Click the code to copy · Candidate runs: <code style="font-family:'JetBrains Mono',monospace;color:var(--accent-blue)">python scanner.py {{ session.code }}</code></p>
+            <div class="breadcrumb-actions"></div>
         </div>
 
-        <div class="card fade-in" style="max-width:500px;margin:24px auto">
-            <div style="font-size:14px;color:var(--text-secondary)">
-                <p style="margin:8px 0"><strong style="color:var(--text-primary)">Candidate:</strong> {{ session.candidate_name or 'N/A' }}</p>
-                <p style="margin:8px 0"><strong style="color:var(--text-primary)">Position:</strong> {{ session.position or 'N/A' }}</p>
-                <p style="margin:8px 0"><strong style="color:var(--text-primary)">Platform:</strong> {{ session.platform or 'N/A' }}</p>
-                <p style="margin:8px 0"><strong style="color:var(--text-primary)">Status:</strong> <span class="badge badge-gray">Pending</span></p>
+        <div class="page-content" id="main-content">
+            {% if session %}
+            <!-- ── Success: Session Created ── -->
+            <div style="max-width:680px;margin:0 auto;text-align:center">
+                <div class="card animate__animated animate__fadeInUp" style="padding:var(--space-10)">
+                    <div style="margin-bottom:var(--space-6)">
+                        <i data-lucide="check-circle" style="width:48px;height:48px;color:var(--accent-green)"></i>
+                    </div>
+                    <h1 class="page-title" style="margin-bottom:var(--space-2)">Session Created!</h1>
+                    <p class="page-subtitle">Share this code with the candidate</p>
+
+                    <div style="margin:var(--space-8) 0" x-data="{ copied: false }">
+                        <div @click="navigator.clipboard.writeText('{{ session.code }}'); copied = true; setTimeout(() => copied = false, 2000)"
+                             style="font-family:var(--font-mono);font-size:var(--text-4xl);font-weight:700;letter-spacing:0.15em;color:var(--accent-green);cursor:pointer;padding:var(--space-6);background:var(--accent-green-bg);border:2px dashed var(--accent-green-border);border-radius:var(--radius-lg)">
+                            {{ session.code }}
+                        </div>
+                        <p style="margin-top:var(--space-3);font-size:var(--text-sm);color:var(--text-muted)">
+                            <span x-show="!copied">Click to copy</span>
+                            <span x-show="copied" style="color:var(--accent-green)">✓ Copied!</span>
+                            · Candidate runs: <code style="font-family:var(--font-mono);color:var(--accent-green)">deghost-scanner.exe {{ session.code }}</code>
+                        </p>
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4);text-align:left;margin-bottom:var(--space-6)">
+                        <div>
+                            <span class="form-label">Candidate</span>
+                            <p style="font-weight:500">{{ session.candidate_name or 'N/A' }}</p>
+                        </div>
+                        <div>
+                            <span class="form-label">Position</span>
+                            <p style="font-weight:500">{{ session.position or 'N/A' }}</p>
+                        </div>
+                        <div>
+                            <span class="form-label">Platform</span>
+                            <p style="font-weight:500">{{ session.platform or 'N/A' }}</p>
+                        </div>
+                        <div>
+                            <span class="form-label">Status</span>
+                            <p><span class="status-dot pending">Waiting</span></p>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;gap:var(--space-3);justify-content:center">
+                        <a href="/web/sessions/{{ session.id }}" class="btn btn-primary">
+                            <i data-lucide="radio" style="width:16px;height:16px"></i> View Live Session
+                        </a>
+                        <a href="/web/dashboard" class="btn btn-secondary">
+                            <i data-lucide="arrow-left" style="width:16px;height:16px"></i> Back to Dashboard
+                        </a>
+                    </div>
+                </div>
             </div>
-            <div style="margin-top:20px;display:flex;gap:12px">
-                <a href="/web/sessions/{{ session.id }}" class="btn btn-primary">📡 View Live Session</a>
-                <a href="/web/dashboard" class="btn btn-secondary">← Back to Dashboard</a>
+
+            {% else %}
+            <!-- ── Form: Schedule Interview ── -->
+            <div style="max-width:680px;margin:0 auto">
+                <div class="card animate__animated animate__fadeInUp" x-data="{ duration: 30 }">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--space-6)">
+                        <h2 style="font-family:var(--font-display);font-size:var(--text-2xl);font-weight:600">Schedule Interview</h2>
+                        <a href="/web/dashboard" style="color:var(--text-muted);padding:var(--space-2)" aria-label="Close">
+                            <i data-lucide="x" style="width:20px;height:20px"></i>
+                        </a>
+                    </div>
+
+                    <form method="POST" action="/web/sessions/new">
+                        <!-- Section: Candidate -->
+                        <div class="form-section-heading">
+                            <i data-lucide="user" style="width:18px;height:18px"></i> Candidate
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label"><span class="required">●</span> Candidate Name</label>
+                                <input type="text" name="candidate_name" class="form-input" placeholder="e.g. John Doe" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label"><span class="required">●</span> Candidate Email</label>
+                                <input type="email" name="candidate_email" class="form-input" placeholder="john@company.com">
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label">Experience (years)</label>
+                                <input type="number" name="experience" class="form-input" placeholder="3" min="0" max="50">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Current Company</label>
+                                <input type="text" name="company" class="form-input" placeholder="e.g. Google">
+                            </div>
+                        </div>
+
+                        <!-- Section: Role & Job -->
+                        <div class="form-section-heading">
+                            <i data-lucide="briefcase" style="width:18px;height:18px"></i> Role & Job
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label"><span class="required">●</span> Interview / Role</label>
+                            <input type="text" name="position" class="form-input" placeholder="Software Engineer" required>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label">Job ID</label>
+                                <input type="text" name="job_id" class="form-input" placeholder="e.g. ENG-142">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Job Link</label>
+                                <input type="url" name="job_link" class="form-input" placeholder="https://careers.company.com">
+                            </div>
+                        </div>
+
+                        <!-- Section: Schedule -->
+                        <div class="form-section-heading">
+                            <i data-lucide="calendar" style="width:18px;height:18px"></i> Schedule
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label">Scheduled Date <span class="required">●</span></label>
+                                <input type="text" name="scheduled_date" class="form-input" placeholder="Select date"
+                                       x-data x-init="flatpickr($el, {dateFormat: 'j M Y', defaultDate: 'today'})">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Start Time <span class="required">●</span></label>
+                                <input type="text" name="scheduled_time" class="form-input" placeholder="Select time"
+                                       x-data x-init="flatpickr($el, {enableTime: true, noCalendar: true, dateFormat: 'h:i K', defaultDate: '11:00'})">
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Duration (minutes)</label>
+                            <div class="duration-presets">
+                                <button type="button" class="duration-preset" :class="duration === 30 && 'active'" @click="duration = 30">30 min</button>
+                                <button type="button" class="duration-preset" :class="duration === 45 && 'active'" @click="duration = 45">45 min</button>
+                                <button type="button" class="duration-preset" :class="duration === 60 && 'active'" @click="duration = 60">1 hr</button>
+                                <button type="button" class="duration-preset" :class="duration === 90 && 'active'" @click="duration = 90">1.5 hr</button>
+                                <button type="button" class="duration-preset" :class="duration === 120 && 'active'" @click="duration = 120">2 hr</button>
+                            </div>
+                            <input type="number" name="duration" class="form-input" :value="duration" min="5" max="480"
+                                   style="margin-top:var(--space-2)">
+                            <p style="font-size:var(--text-xs);color:var(--text-muted);margin-top:var(--space-1)">Pick a preset or type any value from 5 to 480 minutes.</p>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label">Interview Platform</label>
+                                <select name="platform" class="form-input form-select">
+                                    <option value="zoom">Zoom</option>
+                                    <option value="meet">Google Meet</option>
+                                    <option value="teams">Microsoft Teams</option>
+                                    <option value="other">Other</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Interview Type</label>
+                                <select name="interview_type" class="form-input form-select">
+                                    <option value="technical">Technical</option>
+                                    <option value="behavioral">Behavioral</option>
+                                    <option value="system_design">System Design</option>
+                                    <option value="coding">Live Coding</option>
+                                    <option value="other">Other</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Meeting Link</label>
+                            <input type="url" name="meeting_link" class="form-input" placeholder="https://meet.google.com/abc-defg-hij">
+                        </div>
+
+                        <!-- Actions -->
+                        <div style="display:flex;justify-content:flex-end;gap:var(--space-3);margin-top:var(--space-8);padding-top:var(--space-6);border-top:1px solid var(--border-light)">
+                            <a href="/web/dashboard" class="btn btn-secondary">Cancel</a>
+                            <button type="submit" class="btn btn-primary">
+                                <i data-lucide="calendar-check" style="width:16px;height:16px"></i> Schedule
+                            </button>
+                        </div>
+                    </form>
+                </div>
             </div>
+            {% endif %}
         </div>
-
-        {% else %}
-        <!-- ── Form: Create New Session ── -->
-        <div class="page-header">
-            <h1 class="page-title">Create New Session</h1>
-            <p class="page-subtitle">Set up monitoring for an interview</p>
-        </div>
-
-        <div class="card" style="max-width:560px">
-            <form method="POST" action="/web/sessions/new">
-                <div class="form-group">
-                    <label class="form-label">Candidate Name *</label>
-                    <input type="text" name="candidate_name" class="form-input" placeholder="e.g. John Doe" required>
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Candidate Email</label>
-                    <input type="email" name="candidate_email" class="form-input" placeholder="e.g. john@email.com">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Position</label>
-                    <input type="text" name="position" class="form-input" placeholder="e.g. Backend Engineer">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Interview Platform</label>
-                    <select name="platform" class="form-input">
-                        <option value="zoom">Zoom</option>
-                        <option value="teams">Microsoft Teams</option>
-                        <option value="meet">Google Meet</option>
-                        <option value="other">Other</option>
-                    </select>
-                </div>
-                <button type="submit" class="btn btn-primary btn-lg" style="width:100%;justify-content:center">
-                    🚀 Create Session
-                </button>
-            </form>
-        </div>
-        {% endif %}
     </div>
 </div>
 {% endblock %}

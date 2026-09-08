@@ -1,37 +1,78 @@
-<!-- Sidebar Navigation — shared across all dashboard pages -->
-<!-- Requires: user object, active_page string -->
-
-<div class="sidebar">
-    <div class="logo">
-        <span class="logo-icon">🛡️</span>
+<aside class="sidebar">
+    <!-- Logo -->
+    <div class="sidebar-logo">
+        <svg class="logo-icon" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M16 2L4 8v8c0 7.7 5.1 14.9 12 16.8C22.9 30.9 28 23.7 28 16V8L16 2z" fill="#2D5016" opacity="0.15"/>
+            <path d="M16 2L4 8v8c0 7.7 5.1 14.9 12 16.8C22.9 30.9 28 23.7 28 16V8L16 2z" stroke="#2D5016" stroke-width="1.5" fill="none"/>
+            <path d="M12 16l3 3 5-6" stroke="#2D5016" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
         <div>
             <span class="logo-text">DeGhost</span>
-            <span class="logo-version">v6.0</span>
+            <span class="logo-subtitle">Interview Integrity</span>
         </div>
     </div>
 
-    <a href="/web/sessions/new" class="btn btn-primary sidebar-new-btn">+ New Session</a>
+    <!-- New Session Button -->
+    <a href="/web/session/new" class="sidebar-new-btn">
+        <i data-lucide="plus" style="width:16px;height:16px"></i>
+        New session
+    </a>
 
-    <div class="nav-section">
-        <div class="nav-label">WORKSPACE</div>
-        <a href="/web/overview" class="nav-item {{ 'active' if active_page == 'overview' else '' }}"><span class="icon">📊</span> Overview</a>
-        <a href="/web/dashboard" class="nav-item {{ 'active' if active_page == 'sessions' else '' }}"><span class="icon">📋</span> Sessions</a>
-        <a href="/web/candidates" class="nav-item {{ 'active' if active_page == 'candidates' else '' }}"><span class="icon">👤</span> Candidates</a>
-        <a href="/web/alerts" class="nav-item {{ 'active' if active_page == 'alerts' else '' }}"><span class="icon">🔔</span> Alerts</a>
-        <a href="/web/tools" class="nav-item {{ 'active' if active_page == 'tools' else '' }}"><span class="icon">🔍</span> Detected Tools</a>
-        <a href="/web/reports" class="nav-item {{ 'active' if active_page == 'reports' else '' }}"><span class="icon">📄</span> Reports</a>
-        <a href="/web/analytics" class="nav-item {{ 'active' if active_page == 'analytics' else '' }}"><span class="icon">📈</span> Analytics</a>
-        <a href="/web/integrations" class="nav-item {{ 'active' if active_page == 'integrations' else '' }}"><span class="icon">🔗</span> Integrations</a>
-    </div>
+    <!-- Workspace Nav -->
+    <div class="sidebar-section-label">Workspace</div>
+    <nav>
+        <ul class="sidebar-nav">
+            <li><a href="/web/overview" class="{{ 'active' if active_page == 'overview' }}">
+                <i data-lucide="home"></i> Overview
+            </a></li>
+            <li><a href="/web/dashboard" class="{{ 'active' if active_page == 'sessions' }}">
+                <i data-lucide="grid-2x2"></i> Sessions
+            </a></li>
+            <li><a href="/web/candidates" class="{{ 'active' if active_page == 'candidates' }}">
+                <i data-lucide="users"></i> Candidates
+            </a></li>
+            <li><a href="/web/alerts" class="{{ 'active' if active_page == 'alerts' }}">
+                <i data-lucide="bell"></i> Alerts
+            </a></li>
+            <li><a href="/web/tools" class="{{ 'active' if active_page == 'tools' }}">
+                <i data-lucide="shield-check"></i> Detected tools
+            </a></li>
+            <li><a href="/web/reports" class="{{ 'active' if active_page == 'reports' }}">
+                <i data-lucide="file-text"></i> Reports
+            </a></li>
+            <li><a href="/web/analytics" class="{{ 'active' if active_page == 'analytics' }}">
+                <i data-lucide="bar-chart-3"></i> Analytics
+            </a></li>
+            <li><a href="/web/integrations" class="{{ 'active' if active_page == 'integrations' }}">
+                <i data-lucide="link"></i> Integrations
+            </a></li>
+        </ul>
+    </nav>
 
-    <div class="sidebar-footer">
-        <div class="user-info">
-            <div class="user-avatar">{{ user.name[0]|upper if user and user.name else 'U' }}</div>
-            <div>
-                <div class="user-name">{{ user.name if user else 'User' }}</div>
-                <div class="user-org">{{ user._org_name if user else '' }}</div>
-            </div>
+    <div class="sidebar-section-divider"></div>
+
+    <!-- Account -->
+    <div class="sidebar-section-label">Account</div>
+    <nav>
+        <ul class="sidebar-nav">
+            <li><a href="/web/settings" class="{{ 'active' if active_page == 'settings' }}">
+                <i data-lucide="settings"></i> Settings
+            </a></li>
+        </ul>
+    </nav>
+
+    <!-- Spacer -->
+    <div class="sidebar-spacer"></div>
+
+    <!-- User Info -->
+    <div class="sidebar-user">
+        <div class="sidebar-user-avatar">{{ (user.name[0] if user and user.name else 'U') | upper }}</div>
+        <div class="sidebar-user-info">
+            <div class="name">{{ user.name if user else 'User' }}</div>
+            <div class="role">Main admin</div>
         </div>
-        <a href="/web/logout" class="nav-item" style="margin-top:8px"><span class="icon">🚪</span> Logout</a>
+        <a href="/web/logout" class="sidebar-user-logout" aria-label="Sign out">
+            <i data-lucide="log-out" style="width:16px;height:16px"></i>
+        </a>
     </div>
-</div>
+</aside>

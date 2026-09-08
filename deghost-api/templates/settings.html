@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}Settings — DeGhost{% endblock %}
+
+{% block body %}
+<div class="app-container">
+    {% set active_page = 'settings' %}
+    {% include 'partials/_sidebar.html' %}
+
+    <div class="main-content">
+        <div class="breadcrumb-bar">
+            <div>
+                <a href="/web/overview">← Workspace</a>
+                <span class="separator">/</span>
+                <span class="current">Settings</span>
+            </div>
+            <div class="breadcrumb-actions"></div>
+        </div>
+
+        <div class="page-content" id="main-content" x-data="{ tab: 'account' }">
+            <div class="page-header">
+                <h1 class="page-title">Settings</h1>
+                <p class="page-subtitle">Manage forensic detection rules and account preferences.</p>
+            </div>
+
+            <!-- Tabs -->
+            <div class="tabs">
+                <button class="tab-btn" :class="tab === 'account' && 'active'" @click="tab = 'account'">Account</button>
+                <button class="tab-btn" :class="tab === 'detection' && 'active'" @click="tab = 'detection'">Detection</button>
+                <button class="tab-btn" :class="tab === 'whitelist' && 'active'" @click="tab = 'whitelist'">Whitelist</button>
+                <button class="tab-btn" :class="tab === 'advanced' && 'active'" @click="tab = 'advanced'">Advanced</button>
+            </div>
+
+            <!-- Account Tab -->
+            <div x-show="tab === 'account'" x-transition>
+                <!-- Profile -->
+                <div class="card animate__animated animate__fadeInUp" style="margin-bottom:var(--space-6)">
+                    <div class="card-header">
+                        <h3 class="card-title"><i data-lucide="building-2" style="width:18px;height:18px;margin-right:var(--space-2);vertical-align:middle"></i> Profile</h3>
+                    </div>
+
+                    <form method="POST" action="/web/settings">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label">Company Name</label>
+                                <input type="text" name="company_name" class="form-input" value="{{ org.name if org else '' }}">
+                            </div>
+                            <div>
+                                <label class="form-label">Email</label>
+                                <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) 0">
+                                    <i data-lucide="mail" style="width:16px;height:16px;color:var(--text-muted)"></i>
+                                    <span style="font-size:var(--text-sm)">{{ user.email if user else '' }}</span>
+                                    <i data-lucide="check-circle" style="width:14px;height:14px;color:var(--accent-green)"></i>
+                                </div>
+                                <a href="#" style="font-size:var(--text-xs);color:var(--text-secondary)">Change email</a>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary" style="margin-top:var(--space-4)">
+                            Save changes
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Plan & Usage -->
+                <div class="card animate__animated animate__fadeInUp" style="margin-bottom:var(--space-6);animation-delay:0.1s">
+                    <div class="card-header">
+                        <h3 class="card-title"><i data-lucide="credit-card" style="width:18px;height:18px;margin-right:var(--space-2);vertical-align:middle"></i> Plan & Usage</h3>
+                        <span class="plan-badge">● {{ org.plan if org else 'Trial' }}</span>
+                    </div>
+
+                    <div class="settings-row">
+                        <span class="label">Sessions this month</span>
+                        <span class="value">— / ∞</span>
+                    </div>
+                    <div class="settings-row">
+                        <span class="label">Billing cycle</span>
+                        <span class="value">Since {{ org.created_at.strftime('%d %b %Y') if org and org.created_at else 'N/A' }}</span>
+                    </div>
+                    <div class="settings-row" style="border-bottom:none">
+                        <span class="label">Plan expires</span>
+                        <span class="value">No expiry</span>
+                    </div>
+                </div>
+
+                <!-- Team Accounts -->
+                <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.2s">
+                    <div class="card-header">
+                        <h3 class="card-title"><i data-lucide="users" style="width:18px;height:18px;margin-right:var(--space-2);vertical-align:middle"></i> Team Accounts</h3>
+                        <button class="btn btn-primary" style="font-size:var(--text-xs);padding:var(--space-2) var(--space-4);min-height:32px">
+                            <i data-lucide="user-plus" style="width:14px;height:14px"></i> Add account
+                        </button>
+                    </div>
+
+                    <div class="empty-state" style="padding:var(--space-8)">
+                        <div class="icon"><i data-lucide="users" style="width:40px;height:40px"></i></div>
+                        <div class="desc">No unit accounts yet. Add one to get started.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Detection Tab -->
+            <div x-show="tab === 'detection'" x-transition>
+                <div class="card animate__animated animate__fadeInUp">
+                    <div class="card-header">
+                        <div>
+                            <h3 class="card-title" style="display:inline">Forensic Signatures</h3>
+                            <span class="badge-green" style="margin-left:var(--space-3)">All enabled</span>
+                        </div>
+                        <span style="font-size:var(--text-sm);color:var(--text-secondary)">● 5 signatures</span>
+                    </div>
+
+                    <p style="font-size:var(--text-sm);color:var(--text-secondary);margin-bottom:var(--space-5)">
+                        All detection signatures are active by default. Per-signature configuration is coming soon.
+                    </p>
+
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Tool Name</th>
+                                <th>Category</th>
+                                <th style="text-align:right">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="font-weight:500">Parakeet AI</td>
+                                <td>Audio Assistant</td>
+                                <td style="text-align:right;color:var(--accent-green);font-weight:500">Active</td>
+                            </tr>
+                            <tr>
+                                <td style="font-weight:500">Cluely</td>
+                                <td>Meeting Overlay</td>
+                                <td style="text-align:right;color:var(--accent-green);font-weight:500">Active</td>
+                            </tr>
+                            <tr>
+                                <td style="font-weight:500">Interview Fox</td>
+                                <td>Browser Extension</td>
+                                <td style="text-align:right;color:var(--accent-green);font-weight:500">Active</td>
+                            </tr>
+                            <tr>
+                                <td style="font-weight:500">Final Round</td>
+                                <td>Copilot</td>
+                                <td style="text-align:right;color:var(--accent-green);font-weight:500">Active</td>
+                            </tr>
+                            <tr>
+                                <td style="font-weight:500">Interview Coder</td>
+                                <td>Code Assistant</td>
+                                <td style="text-align:right;color:var(--accent-green);font-weight:500">Active</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Whitelist Tab -->
+            <div x-show="tab === 'whitelist'" x-transition>
+                <div class="card animate__animated animate__fadeInUp">
+                    <div class="empty-state">
+                        <div class="icon"><i data-lucide="shield-off" style="width:40px;height:40px"></i></div>
+                        <div class="title">Whitelist management</div>
+                        <div class="desc">Configure per-session tool whitelists. Coming soon.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Advanced Tab -->
+            <div x-show="tab === 'advanced'" x-transition>
+                <div class="card animate__animated animate__fadeInUp" style="margin-bottom:var(--space-6)">
+                    <div class="card-header">
+                        <h3 class="card-title"><i data-lucide="terminal" style="width:18px;height:18px;margin-right:var(--space-2);vertical-align:middle"></i> Advanced Settings</h3>
+                    </div>
+                    <div class="empty-state" style="padding:var(--space-8)">
+                        <div class="desc">Advanced configuration options coming soon.</div>
+                    </div>
+                </div>
+
+                <!-- Danger Zone -->
+                <div class="danger-card animate__animated animate__fadeInUp" style="animation-delay:0.1s">
+                    <div class="card-header">
+                        <div>
+                            <h3>Account Deletion</h3>
+                            <p style="font-size:var(--text-sm);color:var(--text-secondary);margin-top:var(--space-1)">
+                                Under Indian DPDP Act you may request permanent deletion of your account and associations.
+                            </p>
+                        </div>
+                        <button class="btn btn-danger" style="flex-shrink:0">
+                            <i data-lucide="trash-2" style="width:14px;height:14px"></i> Request Deletion
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
