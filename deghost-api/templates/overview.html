@@ -110,32 +110,32 @@
                         </thead>
                         <tbody>
                             {% for session in sessions %}
-                            <tr x-data="{ status: '{{ session.status|default('scheduled')|lower }}' }"
+                            <tr x-data="{ status: '{{ session.status|default('pending')|lower }}' }"
                                 x-show="tab === 'all'
-                                    || (tab === 'live' && status === 'live')
+                                    || (tab === 'live' && status === 'active')
                                     || (tab === 'completed' && status === 'completed')
-                                    || (tab === 'scheduled' && status === 'scheduled')">
+                                    || (tab === 'scheduled' && (status === 'scheduled' || status === 'pending'))">
                                 <td>
-                                    <a href="/web/session/{{ session.id }}" style="font-weight:500;color:var(--text-primary);text-decoration:none">
+                                    <a href="/web/sessions/{{ session.id }}" style="font-weight:500;color:var(--text-primary);text-decoration:none">
                                         {{ session.candidate_name|default('Unknown') }}
                                     </a>
                                 </td>
-                                <td style="color:var(--text-secondary)">{{ session.interviewer_name|default('—') }}</td>
+                                <td style="color:var(--text-secondary)">{{ session.position|default('—') }}</td>
                                 <td>
-                                    {% set s = session.status|default('scheduled')|lower %}
-                                    {% if s == 'live' %}
+                                    {% set s = session.status|default('pending')|lower %}
+                                    {% if s == 'active' %}
                                         <span class="status-dot live">Live</span>
                                     {% elif s == 'completed' %}
                                         <span class="status-dot completed">Completed</span>
-                                    {% elif s == 'flagged' %}
-                                        <span class="status-dot flagged">Flagged</span>
+                                    {% elif s == 'pending' %}
+                                        <span class="status-dot pending">Pending</span>
                                     {% else %}
-                                        <span class="status-dot scheduled">Scheduled</span>
+                                        <span class="status-dot scheduled">{{ s|title }}</span>
                                     {% endif %}
                                 </td>
-                                <td style="color:var(--text-secondary)">{{ session.scheduled_at|default(session.created_at)|default('—') }}</td>
+                                <td style="color:var(--text-secondary);font-size:var(--text-sm)">{{ session.started_at.strftime('%b %d, %H:%M') if session.started_at else '—' }}</td>
                                 <td>
-                                    {% set score = session.integrity_score|default(none) %}
+                                    {% set score = session.integrity_score %}
                                     {% if score is not none %}
                                         <span class="{% if score >= 80 %}badge-green{% elif score >= 60 %}badge-yellow{% else %}badge-red{% endif %}" style="font-weight:600">
                                             {{ score }}%
@@ -145,12 +145,7 @@
                                     {% endif %}
                                 </td>
                                 <td>
-                                    {% set alert_n = session.alert_count|default(0) %}
-                                    {% if alert_n > 0 %}
-                                        <span class="badge-red">{{ alert_n }}</span>
-                                    {% else %}
-                                        <span class="badge-green">0</span>
-                                    {% endif %}
+                                    <span class="badge-neutral">—</span>
                                 </td>
                             </tr>
                             {% endfor %}

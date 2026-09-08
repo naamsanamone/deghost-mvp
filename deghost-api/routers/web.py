@@ -365,8 +365,12 @@ async def alerts_page(request: Request):
                 a._session_code = s.code if s else "???"
                 a._candidate_name = s.candidate_name if s else "Unknown"
 
+    critical_count = sum(1 for a in alerts if a.severity in ('CRITICAL', 'HIGH'))
+    warning_count = sum(1 for a in alerts if a.severity == 'MEDIUM')
+
     return render(request, "alerts_page.html", {
         "user": user, "active_page": "alerts", "alerts": alerts,
+        "critical_count": critical_count, "warning_count": warning_count,
     })
 
 
@@ -703,4 +707,31 @@ async def settings_update(request: Request, company_name: str = Form(None)):
                 await db.commit()
 
     return RedirectResponse("/web/settings", status_code=302)
+
+
+# ── Session Report ──
+
+@router.get("/web/sessions/{session_id}/report", response_class=HTMLResponse)
+async def session_report(request: Request, session_id: str):
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    async with async_session_maker() as db:
+        result = await db.execute(select(Session).where(Session.id == session_id))
+        session = result.scalar_one_or_none()
+
+        if not session:
+            return RedirectResponse("/web/reports", status_code=302)
+
+        alerts_result = await db.execute(
+            select(Alert).where(Alert.session_id == session_id).order_by(Alert.detected_at.asc())
+        )
+        alerts = alerts_result.scalars().all()
+
+    return render(request, "session_live.html", {
+        "user": user, "session": session, "alerts": alerts,
+        "active_page": "reports",
+        "precheck_items": [],
+    })
 

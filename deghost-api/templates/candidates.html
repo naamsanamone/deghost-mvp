@@ -1,6 +1,5 @@
 {% extends 'base.html' %}
-
-{% block title %}Candidate Directory — DeGhost{% endblock %}
+{% block title %}Candidates — DeGhost{% endblock %}
 
 {% block body %}
 <div class="app-container">
@@ -8,7 +7,6 @@
     {% include 'partials/_sidebar.html' %}
 
     <div class="main-content">
-        <!-- Breadcrumb -->
         <div class="breadcrumb-bar">
             <div>
                 <a href="/web/overview">← Workspace</a>
@@ -18,88 +16,73 @@
             <div class="breadcrumb-actions"></div>
         </div>
 
-        <div class="page-content" id="main-content"
-             x-data="{
-                 search: '',
-                 candidates: {{ candidates | tojson }},
-                 get filtered() {
-                     if (!this.search.trim()) return this.candidates;
-                     const q = this.search.toLowerCase();
-                     return this.candidates.filter(c =>
-                         (c.name && c.name.toLowerCase().includes(q)) ||
-                         (c.email && c.email.toLowerCase().includes(q))
-                     );
-                 },
-                 badgeClass(status) {
-                     if (status === 'Clean') return 'badge-green';
-                     if (status === 'Review') return 'badge-yellow';
-                     if (status === 'Flagged') return 'badge-red';
-                     return 'badge-neutral';
-                 }
-             }">
-
-            <!-- Page Header -->
-            <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;">
+        <div class="page-content" id="main-content">
+            <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start">
                 <div>
                     <h1 class="page-title">Candidate directory</h1>
                     <p class="page-subtitle">Aggregated view of all candidates across sessions.</p>
                 </div>
-                <div class="search-bar" style="min-width:260px;max-width:340px;">
-                    <i data-lucide="search" style="width:16px;height:16px;color:var(--text-muted);"></i>
-                    <input type="text" placeholder="Search by name or email…" x-model="search"
-                           style="border:none;outline:none;background:transparent;width:100%;font-size:14px;">
+                <div class="search-bar" style="min-width:220px">
+                    <i data-lucide="search"></i>
+                    <input type="text" placeholder="Search candidates…" id="cand-search">
                 </div>
             </div>
 
-            <!-- Candidates Table Card -->
             <div class="card animate__animated animate__fadeInUp">
-                <template x-if="filtered.length > 0">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>CANDIDATE</th>
-                                <th>SESSIONS</th>
-                                <th>AVG SCORE</th>
-                                <th>STATUS</th>
-                                <th>LAST SEEN</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <template x-for="c in filtered" :key="c.email">
-                                <tr>
-                                    <td>
-                                        <div>
-                                            <strong x-text="c.name"></strong>
-                                            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;" x-text="c.email"></div>
-                                        </div>
-                                    </td>
-                                    <td x-text="c.session_count != null ? c.session_count : 0"></td>
-                                    <td>
-                                        <span style="font-weight:600;" x-text="(c.avg_score != null ? c.avg_score + '%' : '—')"></span>
-                                    </td>
-                                    <td>
-                                        <span class="badge" :class="badgeClass(c.status)" x-text="c.status || '—'"></span>
-                                    </td>
-                                    <td style="color:var(--text-muted);font-size:13px;" x-text="c.last_seen || '—'"></td>
-                                </tr>
-                            </template>
-                        </tbody>
-                    </table>
-                </template>
-
-                <!-- Empty State -->
-                <template x-if="filtered.length === 0">
-                    <div class="empty-state" style="padding:60px 20px;">
-                        <div style="font-size:40px;margin-bottom:12px;">👤</div>
-                        <div style="font-weight:600;font-size:16px;margin-bottom:6px;">No candidates found</div>
-                        <div style="color:var(--text-muted);font-size:14px;">
-                            <span x-show="search.trim()">No results match your search. Try a different query.</span>
-                            <span x-show="!search.trim()">Candidates will appear here after you create interview sessions.</span>
-                        </div>
-                    </div>
-                </template>
+                {% if candidates %}
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Candidate</th>
+                            <th>Sessions</th>
+                            <th>Avg Score</th>
+                            <th>Status</th>
+                            <th>Last Seen</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in candidates %}
+                        <tr>
+                            <td>
+                                <strong>{{ c.name }}</strong>
+                                {% if c.email %}<div style="font-size:var(--text-xs);color:var(--text-muted)">{{ c.email }}</div>{% endif %}
+                            </td>
+                            <td>{{ c.session_count }}</td>
+                            <td>
+                                {% if c.avg_score is not none %}
+                                    {% if c.avg_score >= 80 %}
+                                        <span style="color:var(--accent-green);font-weight:600">{{ c.avg_score }}%</span>
+                                    {% elif c.avg_score >= 50 %}
+                                        <span style="color:var(--accent-yellow);font-weight:600">{{ c.avg_score }}%</span>
+                                    {% else %}
+                                        <span style="color:var(--accent-red);font-weight:600">{{ c.avg_score }}%</span>
+                                    {% endif %}
+                                {% else %}—{% endif %}
+                            </td>
+                            <td>
+                                {% if c.status == 'Clean' %}
+                                    <span class="badge badge-green">Clean</span>
+                                {% elif c.status == 'Review' %}
+                                    <span class="badge badge-yellow">Review</span>
+                                {% elif c.status == 'Flagged' %}
+                                    <span class="badge badge-red">Flagged</span>
+                                {% else %}
+                                    <span class="badge badge-neutral">{{ c.status|default('—') }}</span>
+                                {% endif %}
+                            </td>
+                            <td style="color:var(--text-muted);font-size:var(--text-sm)">{{ c.last_seen|default('—') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="empty-state">
+                    <div class="icon"><i data-lucide="users" style="width:40px;height:40px"></i></div>
+                    <div class="title">No candidates yet</div>
+                    <div class="desc">Candidates will appear here once you run interview sessions.</div>
+                </div>
+                {% endif %}
             </div>
-
         </div>
     </div>
 </div>
