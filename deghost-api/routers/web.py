@@ -172,7 +172,7 @@ async def overview(request: Request):
 
     return render(request, "overview.html", {
         "user": user, "active_page": "overview",
-        "sessions": sessions,
+        "sessions": sessions, "now": datetime.now(),
         "total_sessions": total_sessions, "active_count": active_sessions,
         "avg_score": avg_score, "alert_count": total_alerts,
         "tools_detected": tools_detected, "total_candidates": total_candidates,
@@ -490,7 +490,49 @@ async def reports_page(request: Request):
     })
 
 
-# ── Analytics ──
+# ── Export ──
+
+@router.get("/web/reports/export", response_class=HTMLResponse)
+async def export_reports(request: Request, range: str = "today"):
+    from fastapi.responses import StreamingResponse
+    import io, csv
+
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    async with async_session_maker() as db:
+        query = select(Session).where(Session.org_id == user.org_id).order_by(Session.started_at.desc())
+
+        if range == "today":
+            today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+            query = query.where(Session.started_at >= today)
+
+        result = await db.execute(query)
+        sessions = result.scalars().all()
+
+        # Build CSV
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(["Session Code", "Candidate", "Position", "Status", "Integrity Score", "Started At"])
+        for s in sessions:
+            writer.writerow([
+                s.code,
+                s.candidate_name or "N/A",
+                s.position or "N/A",
+                s.status or "unknown",
+                s.integrity_score if s.integrity_score is not None else "N/A",
+                s.started_at.strftime("%Y-%m-%d %H:%M:%S") if s.started_at else "N/A",
+            ])
+
+    csv_content = output.getvalue()
+    return StreamingResponse(
+        io.BytesIO(csv_content.encode("utf-8")),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=deghost_sessions_{range}_{datetime.now().strftime('%Y%m%d')}.csv"}
+    )
+
+
 
 @router.get("/web/analytics", response_class=HTMLResponse)
 async def analytics_page(request: Request):

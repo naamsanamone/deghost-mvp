@@ -10,7 +10,7 @@
             <div class="breadcrumb-actions">
                 <div class="search-bar" style="min-width:220px">
                     <i data-lucide="search"></i>
-                    <input type="text" placeholder="Search sessions…" id="session-search">
+                    <input type="text" placeholder="Search sessions…" id="session-search" oninput="filterOverviewTable()">
                 </div>
                 <a href="/web/reports/export?range=today" class="btn btn-secondary">
                     <i data-lucide="download" style="width:16px;height:16px"></i>
@@ -21,28 +21,17 @@
         <div class="page-content" id="main-content">
 
             <!-- Hero Greeting -->
+            {% set hour = now.hour if now else 12 %}
             <div style="margin-bottom:var(--space-2)">
-                <h1 class="page-title" style="font-size:var(--text-4xl)">Good evening, <em>{{ user.name if user else 'there' }}</em></h1>
+                <h1 class="page-title" style="font-size:var(--text-4xl)">Good {% if hour < 12 %}morning{% elif hour < 17 %}afternoon{% else %}evening{% endif %}, <em>{{ user.name if user else 'there' }}</em></h1>
             </div>
             <p class="page-subtitle" style="margin-bottom:var(--space-8)">
                 {% if active_count and active_count > 0 %}
                     {{ active_count }} live session{{ 's' if active_count != 1 else '' }} running right now.
                 {% else %}
-                    No live sessions yet today. Start one to begin monitoring.
+                    No live sessions right now. Start one to begin monitoring.
                 {% endif %}
             </p>
-
-            <!-- Time Filter Pills -->
-            <div class="filter-pills" x-data="{ active: 'all' }">
-                <button class="filter-pill" :class="{ active: active === 'all' }" @click="active = 'all'">All Time</button>
-                <button class="filter-pill" :class="{ active: active === 'today' }" @click="active = 'today'">Today</button>
-                <button class="filter-pill" :class="{ active: active === 'yesterday' }" @click="active = 'yesterday'">Yesterday</button>
-                <button class="filter-pill" :class="{ active: active === '7d' }" @click="active = '7d'">Last 7 Days</button>
-                <button class="filter-pill" :class="{ active: active === 'custom' }" @click="active = 'custom'">
-                    <i data-lucide="calendar" style="width:14px;height:14px"></i>
-                    Custom Range
-                </button>
-            </div>
 
             <!-- Stat Cards -->
             <div class="stat-cards" style="grid-template-columns:repeat(4,1fr)">
@@ -52,26 +41,26 @@
                     <div class="stat-sub">Currently being monitored</div>
                 </div>
                 <div class="stat-card animate__animated animate__fadeInUp" style="animation-delay:0.05s">
-                    <div class="stat-label">AVG INTEGRITY TODAY</div>
-                    <div class="stat-value">{{ avg_score|default('—') }}{% if avg_score is not none and avg_score != '—' %}%{% endif %}</div>
+                    <div class="stat-label">AVG INTEGRITY</div>
+                    <div class="stat-value">{{ avg_score|default(100) }}%</div>
                     <div class="stat-sub">Candidate integrity score</div>
                 </div>
                 <div class="stat-card animate__animated animate__fadeInUp" style="animation-delay:0.1s">
-                    <div class="stat-label">ALERTS TODAY</div>
+                    <div class="stat-label">TOTAL ALERTS</div>
                     <div class="stat-value {% if alert_count and alert_count > 0 %}red{% endif %}">{{ alert_count|default(0) }}</div>
                     <div class="stat-sub">Suspicious activity flags</div>
                 </div>
                 <div class="stat-card animate__animated animate__fadeInUp" style="animation-delay:0.15s">
-                    <div class="stat-label">SESSIONS REMAINING</div>
-                    <div class="stat-value">{{ (total_sessions|default(0)) }}</div>
-                    <div class="stat-sub">Usage this billing period</div>
+                    <div class="stat-label">TOTAL SESSIONS</div>
+                    <div class="stat-value">{{ total_sessions|default(0) }}</div>
+                    <div class="stat-sub">All time sessions run</div>
                 </div>
             </div>
 
-            <!-- Scheduled Sessions Section -->
-            <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.2s">
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--space-6)">
-                    <h2 style="font-family:var(--font-display);font-size:var(--text-xl);font-weight:600;margin:0">Scheduled Sessions</h2>
+            <!-- Sessions Section -->
+            <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.2s" x-data="{ tab: 'all' }">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--space-5)">
+                    <h2 style="font-family:var(--font-display);font-size:var(--text-xl);font-weight:600;margin:0">Sessions</h2>
                     <a href="/web/sessions/new" class="btn btn-primary" style="padding:var(--space-2) var(--space-4);min-height:36px">
                         <i data-lucide="plus" style="width:16px;height:16px"></i>
                         New session
@@ -79,7 +68,7 @@
                 </div>
 
                 <!-- Session Tabs -->
-                <div class="tabs" x-data="{ tab: 'all' }">
+                <div class="tabs" style="margin-bottom:var(--space-4)">
                     <button class="tab-btn" :class="{ active: tab === 'live' }" @click="tab = 'live'">
                         <i data-lucide="radio" style="width:14px;height:14px"></i> Live
                     </button>
@@ -97,15 +86,14 @@
                 <!-- Session Table -->
                 {% if sessions and sessions|length > 0 %}
                 <div style="overflow-x:auto">
-                    <table class="data-table">
+                    <table class="data-table" id="overviewTable">
                         <thead>
                             <tr>
                                 <th>CANDIDATE</th>
-                                <th>INTERVIEWER</th>
+                                <th>POSITION</th>
                                 <th>STATUS</th>
-                                <th>SCHEDULED</th>
+                                <th>STARTED</th>
                                 <th>SCORE</th>
-                                <th>ALERTS</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -114,11 +102,12 @@
                                 x-show="tab === 'all'
                                     || (tab === 'live' && status === 'active')
                                     || (tab === 'completed' && status === 'completed')
-                                    || (tab === 'scheduled' && (status === 'scheduled' || status === 'pending'))">
+                                    || (tab === 'scheduled' && (status === 'scheduled' || status === 'pending' || status === 'waiting'))">
                                 <td>
                                     <a href="/web/sessions/{{ session.id }}" style="font-weight:500;color:var(--text-primary);text-decoration:none">
                                         {{ session.candidate_name|default('Unknown') }}
                                     </a>
+                                    <div style="font-size:var(--text-xs);color:var(--text-muted);font-family:var(--font-mono)">{{ session.code }}</div>
                                 </td>
                                 <td style="color:var(--text-secondary)">{{ session.position|default('—') }}</td>
                                 <td>
@@ -127,8 +116,8 @@
                                         <span class="status-dot live">Live</span>
                                     {% elif s == 'completed' %}
                                         <span class="status-dot completed">Completed</span>
-                                    {% elif s == 'pending' %}
-                                        <span class="status-dot pending">Pending</span>
+                                    {% elif s == 'waiting' %}
+                                        <span class="status-dot pending">Waiting</span>
                                     {% else %}
                                         <span class="status-dot scheduled">{{ s|title }}</span>
                                     {% endif %}
@@ -137,15 +126,16 @@
                                 <td>
                                     {% set score = session.integrity_score %}
                                     {% if score is not none %}
-                                        <span class="{% if score >= 80 %}badge-green{% elif score >= 60 %}badge-yellow{% else %}badge-red{% endif %}" style="font-weight:600">
-                                            {{ score }}%
-                                        </span>
+                                        {% if score >= 80 %}
+                                            <span style="color:var(--accent-green);font-weight:600">{{ score }}%</span>
+                                        {% elif score >= 60 %}
+                                            <span style="color:var(--accent-yellow);font-weight:600">{{ score }}%</span>
+                                        {% else %}
+                                            <span style="color:var(--accent-red);font-weight:600">{{ score }}%</span>
+                                        {% endif %}
                                     {% else %}
                                         <span style="color:var(--text-muted)">—</span>
                                     {% endif %}
-                                </td>
-                                <td>
-                                    <span class="badge-neutral">—</span>
                                 </td>
                             </tr>
                             {% endfor %}
@@ -154,7 +144,7 @@
                 </div>
                 {% else %}
                 <div class="empty-state">
-                    <div class="icon">📋</div>
+                    <div class="icon"><i data-lucide="grid-2x2" style="width:40px;height:40px"></i></div>
                     <div class="title">No sessions yet</div>
                     <div class="desc">Create your first session to start monitoring interview integrity in real time.</div>
                     <a href="/web/sessions/new" class="btn btn-primary" style="margin-top:var(--space-5)">
@@ -168,4 +158,13 @@
         </div>
     </div>
 </div>
+
+<script>
+function filterOverviewTable() {
+    const q = document.getElementById('session-search').value.toLowerCase();
+    document.querySelectorAll('#overviewTable tbody tr').forEach(row => {
+        row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+}
+</script>
 {% endblock %}
