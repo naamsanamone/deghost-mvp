@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>DeGhost Zoom App</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div style="max-width:600px;margin:60px auto;text-align:center;font-family:Inter,-apple-system,sans-serif;color:#2C2C2C">
+    <svg width="48" height="48" viewBox="0 0 24 24" fill="#2D5016"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"/></svg>
+    <h1 style="margin:16px 0 8px;font-size:28px">DeGhost for Zoom</h1>
+    <p style="color:#6B6560;margin-bottom:32px">Interview integrity monitoring right inside your Zoom meetings.</p>
+
+    <% if (installed) { %>
+      <div style="background:#dcfce7;color:#166534;padding:12px 20px;border-radius:8px;margin-bottom:20px">
+        ✓ Zoom account connected
+      </div>
+      <a href="/sidebar" style="display:inline-block;padding:12px 28px;background:#2D5016;color:white;text-decoration:none;border-radius:8px;font-weight:600">
+        Open Side Panel
+      </a>
+    <% } else { %>
+      <a href="/auth/install" style="display:inline-block;padding:12px 28px;background:#2D5016;color:white;text-decoration:none;border-radius:8px;font-weight:600">
+        Connect Zoom Account
+      </a>
+      <p style="color:#8B8680;font-size:13px;margin-top:16px">You'll be redirected to Zoom to authorize DeGhost.</p>
+    <% } %>
+
+    <div style="margin-top:48px;padding-top:24px;border-top:1px solid #E8E4DA">
+      <h3 style="font-size:16px;margin-bottom:16px">How it works</h3>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;text-align:center">
+        <div>
+          <div style="font-size:24px;margin-bottom:4px">🔗</div>
+          <strong style="font-size:13px">Connect</strong>
+          <p style="font-size:12px;color:#8B8680">Authorize DeGhost</p>
+        </div>
+        <div>
+          <div style="font-size:24px;margin-bottom:4px">📡</div>
+          <strong style="font-size:13px">Monitor</strong>
+          <p style="font-size:12px;color:#8B8680">Real-time during calls</p>
+        </div>
+        <div>
+          <div style="font-size:24px;margin-bottom:4px">🛡️</div>
+          <strong style="font-size:13px">Report</strong>
+          <p style="font-size:12px;color:#8B8680">Integrity score + alerts</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
