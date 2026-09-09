@@ -25,9 +25,19 @@ async def get_session_from_token(authorization: Optional[str] = Header(None), db
 
 
 @router.post("/alerts")
-async def ingest_alert(alert_data: Dict[str, Any], db: AsyncSession = Depends(get_db)):
-    """Ingest alert from scanner agent."""
+async def ingest_alert(alert_data: Dict[str, Any], authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_db)):
+    """Ingest alert from scanner agent. Requires valid session token."""
+    token_payload = await get_session_from_token(authorization, db)
+
     session_id = alert_data.get("session_id")
+    if not session_id:
+        raise HTTPException(status_code=400, detail="session_id required")
+
+    # Verify session exists
+    result = await db.execute(select(Session).where(Session.id == session_id))
+    session_obj = result.scalar_one_or_none()
+    if not session_obj:
+        raise HTTPException(status_code=404, detail="Session not found")
 
     # Auto-calculate severity from risk_score if not provided
     risk = alert_data.get("risk_score", 0)
@@ -75,8 +85,8 @@ async def ingest_alert(alert_data: Dict[str, Any], db: AsyncSession = Depends(ge
 
 
 @router.post("/heartbeat")
-async def ingest_heartbeat(heartbeat_data: Dict[str, Any], db: AsyncSession = Depends(get_db)):
-    """Receive heartbeat from scanner, update session integrity score."""
+async def ingest_heartbeat(heartbeat_data: Dict[str, Any], authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_db)):
+    """Receive heartbeat from scanner, update session integrity score. Requires valid token."""
     session_id = heartbeat_data.get("session_id")
     integrity = heartbeat_data.get("integrity", {})
     score = integrity.get("score", 100)

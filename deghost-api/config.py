@@ -1,8 +1,9 @@
 from pydantic_settings import BaseSettings
+import secrets
 
 class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite+aiosqlite:///./deghost.db"
-    SECRET_KEY: str = "deghost-dev-secret-change-in-production"
+    SECRET_KEY: str = secrets.token_hex(32)  # Random per-startup if not in .env
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours
     ALGORITHM: str = "HS256"
     CORS_ORIGINS: list[str] = ["*"]

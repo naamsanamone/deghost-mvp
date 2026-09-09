@@ -129,9 +129,11 @@ async def end_session(session_id: str, current_user=Depends(get_current_user), d
 
 
 @router.post("/sessions/{session_id}/scanner-end")
-async def scanner_end_session(session_id: str, data: dict = {}, db: AsyncSession = Depends(get_db)):
+async def scanner_end_session(session_id: str, data: dict | None = None, db: AsyncSession = Depends(get_db)):
     """Called by scanner when it shuts down (Ctrl+C or self-destruct).
     No recruiter auth required — uses session token."""
+    if data is None:
+        data = {}
     result = await db.execute(select(Session).where(Session.id == session_id))
     session = result.scalar_one_or_none()
 
@@ -169,7 +171,12 @@ async def submit_precheck(session_id: str, data: dict, db: AsyncSession = Depend
 
 @router.get("/sessions/{session_id}/alerts")
 async def get_session_alerts(session_id: str, current_user=Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    """Get alerts for a session. Used by Chrome extension."""
+    """Get alerts for a session. Verifies org ownership."""
+    # Verify the session belongs to the user's org
+    sess_result = await db.execute(select(Session).where(Session.id == session_id, Session.org_id == current_user.org_id))
+    if not sess_result.scalar_one_or_none():
+        raise HTTPException(status_code=404, detail="Session not found")
+
     result = await db.execute(
         select(Alert).where(Alert.session_id == session_id).order_by(Alert.detected_at.desc()).limit(10)
     )

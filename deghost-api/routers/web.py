@@ -32,13 +32,14 @@ def render(request, name, context=None, status_code=200):
         logger.error(f"   Context keys: {list(ctx.keys())}")
         logger.error(f"   Exception: {type(e).__name__}: {e}")
         logger.error(f"   Traceback:\n{tb}")
-        # Return error page with details
+        import os
+        is_debug = os.environ.get("DEBUG", "false").lower() in ("true", "1", "yes")
+        detail = tb if is_debug else f"Template error in {name}. Check server logs."
         return HTMLResponse(
             content=f"<html><body style='font-family:Inter,sans-serif;background:#FAF8F4;padding:40px'>"
                     f"<div style='max-width:800px;margin:0 auto;background:#FEF2F2;border:1px solid #FECACA;border-radius:12px;padding:32px'>"
-                    f"<h2 style='color:#B8352E'>⚠ Template Error: {name}</h2>"
-                    f"<p style='color:#6B6B5E'>Context keys: {list(ctx.keys())}</p>"
-                    f"<pre style='background:#2C2C2C;color:#F5F0E8;padding:16px;border-radius:8px;overflow-x:auto;font-size:12px;white-space:pre-wrap'>{tb}</pre>"
+                    f"<h2 style='color:#B8352E'>⚠ Error</h2>"
+                    f"<pre style='background:#2C2C2C;color:#F5F0E8;padding:16px;border-radius:8px;overflow-x:auto;font-size:12px;white-space:pre-wrap'>{detail}</pre>"
                     f"<a href='/web/overview' style='color:#2D5016'>← Back to Overview</a>"
                     f"</div></body></html>",
             status_code=500
@@ -86,7 +87,7 @@ async def login_submit(request: Request, email: str = Form(...), password: str =
         return render(request, "login.html", {"error": "Invalid email or password"})
     token = create_access_token(data={"sub": user.email})
     response = RedirectResponse("/web/overview", status_code=302)
-    response.set_cookie("token", token, httponly=True, max_age=86400)
+    response.set_cookie("token", token, httponly=True, samesite="lax", max_age=86400)
     return response
 
 

@@ -37,7 +37,7 @@ app = FastAPI(title="DeGhost API", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,  # SECURITY: Cannot use credentials with wildcard origins
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -57,7 +57,10 @@ async def catch_errors_middleware(request: Request, call_next):
         logger.error(f"💥 UNHANDLED ERROR │ {request.method} {request.url.path}")
         logger.error(f"   Exception: {type(e).__name__}: {e}")
         logger.error(f"   Traceback:\n{tb}")
-        # Return a helpful error page instead of generic 500
+        # Only show traceback in DEBUG mode
+        import os
+        is_debug = os.environ.get("DEBUG", "false").lower() in ("true", "1", "yes")
+        detail = tb if is_debug else "An internal error occurred. Check server logs."
         return HTMLResponse(
             content=f"""<!DOCTYPE html>
 <html><head><title>Error — DeGhost</title>
@@ -65,15 +68,13 @@ async def catch_errors_middleware(request: Request, call_next):
 body {{ font-family: 'Inter', sans-serif; background: #FAF8F4; color: #2C2C2C; padding: 40px; }}
 .error-box {{ max-width: 800px; margin: 0 auto; background: #FEF2F2; border: 1px solid #FECACA; border-radius: 12px; padding: 32px; }}
 h1 {{ color: #B8352E; font-size: 1.5rem; margin-bottom: 8px; }}
-.path {{ color: #6B6B5E; font-size: 0.875rem; margin-bottom: 16px; }}
 pre {{ background: #2C2C2C; color: #F5F0E8; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 0.75rem; line-height: 1.6; white-space: pre-wrap; }}
 a {{ color: #2D5016; }}
 </style></head>
 <body>
 <div class="error-box">
 <h1>⚠ Something went wrong</h1>
-<p class="path">{request.method} {request.url.path}</p>
-<pre>{tb}</pre>
+<pre>{detail}</pre>
 <p style="margin-top:16px"><a href="/web/overview">← Back to Overview</a></p>
 </div>
 </body></html>""",

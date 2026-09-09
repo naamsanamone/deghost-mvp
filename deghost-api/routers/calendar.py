@@ -92,6 +92,11 @@ async def calendar_callback(request: Request, code: str = None, error: str = Non
     if not user:
         return RedirectResponse("/web/login", status_code=302)
 
+    # CSRF: Validate state matches the user's org
+    if state != str(user.org_id):
+        logger.warning(f"OAuth CSRF: state mismatch for user {user.email}")
+        return RedirectResponse("/web/integrations?error=csrf_mismatch", status_code=302)
+
     client_id = getattr(settings, "GOOGLE_CLIENT_ID", "")
     client_secret = getattr(settings, "GOOGLE_CLIENT_SECRET", "")
     redirect_uri = f"{request.base_url}web/calendar/callback"
