@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeGhost — Teams Meeting Tab</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://res.cdn.office.net/teams-js/2.12.0/js/MicrosoftTeams.min.js"></script>
+</head>
+<body class="tab-body">
+  <!-- Header -->
+  <div class="tab-header">
+    <div class="logo-row">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"/></svg>
+      <span class="logo-text">DeGhost</span>
+      <span class="header-badge">Interview Integrity</span>
+    </div>
+  </div>
+
+  <% if (session) { %>
+  <!-- Active Session -->
+  <div class="tab-content">
+    <!-- Score + Meta Row -->
+    <div class="score-row">
+      <div class="score-ring-wrap">
+        <svg class="score-ring" viewBox="0 0 80 80">
+          <circle class="track" cx="40" cy="40" r="34"/>
+          <circle class="progress" id="scoreRing" cx="40" cy="40" r="34"
+                  stroke-dasharray="213.6" stroke-dashoffset="0"/>
+        </svg>
+        <div class="score-number" id="scoreNumber"><%= session.integrity_score != null ? session.integrity_score : 100 %></div>
+      </div>
+      <div class="score-details">
+        <div class="score-label">INTEGRITY SCORE</div>
+        <div class="session-info">
+          <span class="session-code"><%= session.code %></span>
+          <span class="status-pill <%= session.status === 'active' ? 'live' : 'ended' %>">
+            <%= session.status === 'active' ? '● Live' : session.status %>
+          </span>
+        </div>
+        <div class="candidate"><%= session.candidate_name || 'Unknown Candidate' %></div>
+        <% if (session.detected_platform || session.platform) { %>
+        <div class="platform-tag"><%= session.detected_platform || session.platform %></div>
+        <% } %>
+      </div>
+    </div>
+
+    <!-- Alert Feed -->
+    <div class="section-header">
+      <span>Alerts</span>
+      <span class="alert-count" id="alertCount"><%= alerts.length %></span>
+    </div>
+
+    <div class="alert-list" id="alertList">
+      <% if (alerts.length > 0) { %>
+        <% alerts.slice(0, 8).forEach(function(alert) { %>
+        <div class="alert-item">
+          <div class="alert-dot <%= (alert.severity||'').toLowerCase() === 'critical' ? 'critical' : (alert.severity||'').toLowerCase() === 'high' ? 'high' : 'medium' %>"></div>
+          <div class="alert-body">
+            <div class="alert-title"><%= alert.tool_name || alert.alert_type || 'Detection' %></div>
+            <div class="alert-sub"><%= alert.process_name || '' %></div>
+          </div>
+          <div class="alert-risk">-<%= alert.risk_score || 0 %></div>
+        </div>
+        <% }); %>
+      <% } else { %>
+        <div class="empty-state">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <div>Environment is clean</div>
+          <div class="empty-sub">No suspicious activity detected</div>
+        </div>
+      <% } %>
+    </div>
+
+    <!-- Actions -->
+    <div class="tab-actions">
+      <a class="btn btn-primary" href="<%= deghostUrl %>/web/sessions/<%= session.id %>" target="_blank">
+        Full Dashboard ↗
+      </a>
+    </div>
+  </div>
+
+  <% } else { %>
+  <!-- No Session -->
+  <div class="no-session">
+    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#8B8680" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
+    <h3>No Active Session</h3>
+    <p>Start a DeGhost session to monitor interview integrity during this meeting.</p>
+    <a class="btn btn-primary" href="<%= deghostUrl %>/web/sessions/new" target="_blank">Create Session ↗</a>
+  </div>
+  <% } %>
+
+  <div class="tab-footer">DeGhost v1.0 · Integrity Monitoring</div>
+
+  <script>
+    // Initialize Teams SDK
+    try { microsoftTeams.app.initialize(); } catch(e) {}
+
+    // Poll for updates every 5s
+    async function poll() {
+      try {
+        const resp = await fetch('/api/session-data');
+        const data = await resp.json();
+        if (data.session) {
+          const score = data.session.integrity_score != null ? data.session.integrity_score : 100;
+          const ring = document.getElementById('scoreRing');
+          const circ = 2 * Math.PI * 34;
+          ring.style.strokeDasharray = circ;
+          ring.style.strokeDashoffset = circ - (score / 100) * circ;
+          ring.style.stroke = score >= 80 ? '#2D5016' : score >= 50 ? '#92400E' : '#B8352E';
+          document.getElementById('scoreNumber').textContent = score;
+          document.getElementById('alertCount').textContent = data.alerts.length;
+
+          if (data.alerts.length > 0) {
+            document.getElementById('alertList').innerHTML = data.alerts.slice(0,8).map(a => `
+              <div class="alert-item">
+                <div class="alert-dot ${(a.severity||'').toLowerCase()==='critical'?'critical':(a.severity||'').toLowerCase()==='high'?'high':'medium'}"></div>
+                <div class="alert-body">
+                  <div class="alert-title">${a.tool_name||a.alert_type||'Detection'}</div>
+                  <div class="alert-sub">${a.process_name||''}</div>
+                </div>
+                <div class="alert-risk">-${a.risk_score||0}</div>
+              </div>
+            `).join('');
+          }
+        }
+      } catch(e) {}
+    }
+    setInterval(poll, 5000);
+  </script>
+</body>
+</html>

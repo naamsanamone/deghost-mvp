@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>DeGhost — Configure Tab</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://res.cdn.office.net/teams-js/2.12.0/js/MicrosoftTeams.min.js"></script>
+</head>
+<body style="font-family:Inter,-apple-system,sans-serif;padding:32px;background:#FAF8F4;color:#2C2C2C">
+  <h2 style="margin-bottom:8px">🔒 DeGhost Configuration</h2>
+  <p style="color:#6B6560;margin-bottom:24px">This tab shows real-time interview integrity monitoring during meetings.</p>
+
+  <div style="background:white;padding:20px;border-radius:8px;border:1px solid #E8E4DA;margin-bottom:24px">
+    <h3 style="font-size:14px;margin-bottom:12px">Connected to:</h3>
+    <p style="font-family:monospace;color:#2D5016;font-size:13px"><%= deghostUrl %></p>
+  </div>
+
+  <button id="save-btn" style="padding:10px 24px;background:#2D5016;color:white;border:none;border-radius:6px;font-size:14px;font-weight:600;cursor:pointer">
+    Save
+  </button>
+
+  <script>
+    microsoftTeams.app.initialize().then(() => {
+      microsoftTeams.pages.config.registerOnSaveHandler((saveEvent) => {
+        microsoftTeams.pages.config.setConfig({
+          suggestedDisplayName: "DeGhost",
+          entityId: "deghost-integrity",
+          contentUrl: window.location.origin + "/tab",
+          websiteUrl: "<%= deghostUrl %>/web/overview",
+        });
+        saveEvent.notifySuccess();
+      });
+
+      document.getElementById("save-btn").addEventListener("click", () => {
+        microsoftTeams.pages.config.setValidityState(true);
+      });
+    });
+  </script>
+</body>
+</html>
