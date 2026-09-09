@@ -45,6 +45,10 @@ class Session(Base):
     precheck_results = Column(Text, nullable=True)   # JSON string of check results
     precheck_at = Column(DateTime, nullable=True)
     detected_platform = Column(String, nullable=True)  # Zoom, Teams, Google Meet, etc.
+    calendar_event_id = Column(String, nullable=True)   # Google Calendar event ID
+    scheduled_start = Column(DateTime, nullable=True)   # Calendar scheduled start
+    scheduled_end = Column(DateTime, nullable=True)     # Calendar scheduled end
+    meeting_url = Column(String, nullable=True)         # Zoom/Meet/Teams link from calendar
 
 class Alert(Base):
     __tablename__ = "alerts"
@@ -86,4 +90,17 @@ class Webhook(Base):
     events = Column(Text, nullable=True)  # JSON array of event names
     secret = Column(String, nullable=True)
     active = Column(Integer, default=1)  # 1=active, 0=inactive
+    created_at = Column(DateTime, default=get_utc_now)
+
+class CalendarIntegration(Base):
+    __tablename__ = "calendar_integrations"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    org_id = Column(String(36), ForeignKey("orgs.id"), unique=True)
+    provider = Column(String, default="google")  # google, outlook
+    access_token = Column(Text, nullable=True)
+    refresh_token = Column(Text, nullable=True)
+    token_expiry = Column(DateTime, nullable=True)
+    calendar_id = Column(String, default="primary")
+    sync_enabled = Column(Integer, default=1)  # 1=enabled
+    last_synced_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=get_utc_now)

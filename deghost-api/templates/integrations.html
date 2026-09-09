@@ -56,6 +56,9 @@
                     <button class="tab-btn" :class="tab === 'apiref' && 'active'" @click="tab = 'apiref'">
                         <i data-lucide="book-open" style="width:14px;height:14px"></i> API Reference
                     </button>
+                    <button class="tab-btn" :class="tab === 'calendar' && 'active'" @click="tab = 'calendar'">
+                        <i data-lucide="calendar" style="width:14px;height:14px"></i> Calendar
+                    </button>
                 </div>
 
                 <!-- ═══════════════════════════════════════════════ -->
@@ -305,6 +308,97 @@
                         </div>
                         <div class="code-block" style="padding:16px;font-size:13px;line-height:1.7;overflow-x:auto">curl -X POST https://deghost-mvp.onrender.com/api/v1/sessions/{session_id}/end \
   -H "Authorization: Bearer YOUR_API_KEY"</div>
+                    </div>
+                </div>
+
+                <!-- ═══════════════════════════════════════════════ -->
+                <!-- Tab 6: Google Calendar                         -->
+                <!-- ═══════════════════════════════════════════════ -->
+                <div x-show="tab === 'calendar'" x-transition>
+                    <div class="card animate__animated animate__fadeInUp" style="padding:24px">
+                        <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px">
+                            <div style="width:48px;height:48px;border-radius:12px;background:var(--accent-green-bg);display:flex;align-items:center;justify-content:center">
+                                <i data-lucide="calendar" style="width:24px;height:24px;color:var(--accent-green)"></i>
+                            </div>
+                            <div>
+                                <h3 style="font-size:var(--text-lg);font-weight:600;margin:0">Google Calendar</h3>
+                                <p style="color:var(--text-muted);font-size:var(--text-sm);margin:0">Auto-create DeGhost sessions from interview events</p>
+                            </div>
+                            {% if calendar_connected %}
+                            <span class="badge badge-green" style="margin-left:auto">Connected</span>
+                            {% else %}
+                            <span class="badge badge-neutral" style="margin-left:auto">Not Connected</span>
+                            {% endif %}
+                        </div>
+
+                        {% if calendar_connected %}
+                        <!-- Connected State -->
+                        <div style="background:var(--sage-50, #f0f4e8);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:20px">
+                            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+                                <i data-lucide="check-circle" style="width:16px;height:16px;color:var(--accent-green)"></i>
+                                <strong style="font-size:var(--text-sm)">Calendar connected</strong>
+                            </div>
+                            <p style="color:var(--text-muted);font-size:var(--text-sm);margin:0">
+                                {% if calendar_last_synced %}
+                                    Last synced: {{ calendar_last_synced }}
+                                {% else %}
+                                    Not synced yet. Click "Sync Now" to pull upcoming interviews.
+                                {% endif %}
+                            </p>
+                        </div>
+
+                        <div style="display:flex;gap:12px;flex-wrap:wrap">
+                            <form action="/web/calendar/sync" method="POST" style="margin:0">
+                                <button type="submit" class="btn btn-primary">
+                                    <i data-lucide="refresh-cw" style="width:15px;height:15px"></i> Sync Now
+                                </button>
+                            </form>
+                            <form action="/web/calendar/disconnect" method="POST" style="margin:0" onsubmit="return confirm('Disconnect Google Calendar?')">
+                                <button type="submit" class="btn btn-secondary" style="color:var(--accent-red)">
+                                    <i data-lucide="unplug" style="width:15px;height:15px"></i> Disconnect
+                                </button>
+                            </form>
+                        </div>
+
+                        {% else %}
+                        <!-- Disconnected State -->
+                        <div style="text-align:center;padding:24px 0">
+                            <p style="color:var(--text-muted);margin-bottom:20px;max-width:400px;margin-left:auto;margin-right:auto">
+                                Connect your Google Calendar to automatically create DeGhost monitoring sessions when interviews are scheduled.
+                            </p>
+                            <a href="/web/calendar/connect" class="btn btn-primary">
+                                <i data-lucide="link" style="width:15px;height:15px"></i> Connect Google Calendar
+                            </a>
+                        </div>
+                        {% endif %}
+
+                        <!-- How it works -->
+                        <div style="margin-top:24px;padding-top:20px;border-top:1px solid var(--border)">
+                            <h4 style="font-size:var(--text-sm);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin-bottom:12px">How it works</h4>
+                            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">
+                                <div style="display:flex;gap:10px;align-items:flex-start">
+                                    <div style="min-width:28px;height:28px;border-radius:50%;background:var(--accent-green-bg);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;color:var(--accent-green)">1</div>
+                                    <div>
+                                        <strong style="font-size:var(--text-sm)">Connect</strong>
+                                        <p style="font-size:var(--text-xs);color:var(--text-muted);margin:2px 0 0">Authorize read access to your calendar</p>
+                                    </div>
+                                </div>
+                                <div style="display:flex;gap:10px;align-items:flex-start">
+                                    <div style="min-width:28px;height:28px;border-radius:50%;background:var(--accent-green-bg);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;color:var(--accent-green)">2</div>
+                                    <div>
+                                        <strong style="font-size:var(--text-sm)">Scan</strong>
+                                        <p style="font-size:var(--text-xs);color:var(--text-muted);margin:2px 0 0">We find events with "interview", "screening", etc.</p>
+                                    </div>
+                                </div>
+                                <div style="display:flex;gap:10px;align-items:flex-start">
+                                    <div style="min-width:28px;height:28px;border-radius:50%;background:var(--accent-green-bg);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;color:var(--accent-green)">3</div>
+                                    <div>
+                                        <strong style="font-size:var(--text-sm)">Create</strong>
+                                        <p style="font-size:var(--text-xs);color:var(--text-muted);margin:2px 0 0">Sessions auto-created with candidate, time & meeting link</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

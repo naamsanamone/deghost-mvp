@@ -6,6 +6,9 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours
     ALGORITHM: str = "HS256"
     CORS_ORIGINS: list[str] = ["*"]
+    # Google Calendar OAuth2 (set in .env)
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
     
     class Config:
         env_file = ".env"

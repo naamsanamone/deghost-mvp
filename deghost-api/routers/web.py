@@ -623,11 +623,20 @@ async def integrations_page(request: Request):
         wh_result = await db.execute(select(Webhook).where(Webhook.org_id == user.org_id))
         webhooks = wh_result.scalars().all()
 
+        # Calendar integration
+        from models import CalendarIntegration
+        cal_result = await db.execute(select(CalendarIntegration).where(CalendarIntegration.org_id == user.org_id))
+        cal = cal_result.scalar_one_or_none()
+        calendar_connected = cal is not None
+        calendar_last_synced = cal.last_synced_at.strftime("%b %d, %Y %H:%M") if cal and cal.last_synced_at else None
+
     return render(request, "integrations.html", {
         "user": user, "active_page": "integrations",
         "api_key_display": api_key_display, "api_key_count": api_key_count,
         "webhooks": webhooks, "webhook_count": len(webhooks),
         "org_id": user.org_id,
+        "calendar_connected": calendar_connected,
+        "calendar_last_synced": calendar_last_synced,
     })
 
 

@@ -8,6 +8,7 @@ import uvicorn
 
 from routers import auth_router, sessions, alerts, reports, websocket_router
 from routers.web import router as web_router
+from routers.calendar import router as calendar_router
 from database import init_db
 
 # ── Logging Setup ──
@@ -92,6 +93,7 @@ app.include_router(websocket_router.router, tags=["WebSocket"])
 
 # Web dashboard router
 app.include_router(web_router, tags=["Web Dashboard"])
+app.include_router(calendar_router, tags=["Calendar Integration"])
 
 @app.on_event("startup")
 async def startup_event():
