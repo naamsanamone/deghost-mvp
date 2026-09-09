@@ -86,6 +86,10 @@ async def ingest_heartbeat(heartbeat_data: Dict[str, Any], db: AsyncSession = De
         session = result.scalar_one_or_none()
         if session:
             session.integrity_score = score
+            # Save detected platform if provided
+            detected_platform = heartbeat_data.get("detected_platform")
+            if detected_platform:
+                session.detected_platform = detected_platform
             await db.commit()
 
         # Broadcast heartbeat to dashboard
@@ -95,6 +99,7 @@ async def ingest_heartbeat(heartbeat_data: Dict[str, Any], db: AsyncSession = De
                 "integrity_score": score,
                 "alerts_sent": heartbeat_data.get("alerts_sent", 0),
                 "timestamp": heartbeat_data.get("timestamp"),
+                "detected_platform": heartbeat_data.get("detected_platform"),
             }
         })
 

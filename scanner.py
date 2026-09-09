@@ -108,6 +108,105 @@ SCORE_AFFECTING_ALERTS = {
 }
 # Note: VM, RAT, LLM, Clipboard, Microphone are informational only
 
+# ─── Interview Platform Detection ───
+# Maps process names to platform identifiers
+PLATFORM_SIGNATURES = {
+    "zoom.exe": "Zoom", "zoom": "Zoom",
+    "teams.exe": "Microsoft Teams", "ms-teams.exe": "Microsoft Teams",
+    "teams": "Microsoft Teams",
+    "webex.exe": "Webex", "ciscowebex.exe": "Webex",
+    "slack.exe": "Slack", "discord.exe": "Discord",
+    "skype.exe": "Skype",
+}
+
+# Browser title/URL patterns that indicate a video call in a browser tab
+BROWSER_TITLE_PATTERNS = {
+    "meet.google.com": "Google Meet",
+    "zoom.us/j/": "Zoom (Web)",
+    "zoom.us/wc/": "Zoom (Web)",
+    "teams.microsoft.com": "Microsoft Teams (Web)",
+    "teams.live.com": "Microsoft Teams (Web)",
+    "webex.com/meet": "Webex (Web)",
+}
+
+# Browser process names (to scan window titles for platform patterns)
+BROWSER_PROCESSES = {
+    "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe",
+    "opera.exe", "vivaldi.exe", "arc.exe",
+    "chrome", "msedge", "firefox", "brave",
+}
+
+# Current detected platform (updated each heartbeat cycle)
+_detected_platform = None
+
+
+def detect_interview_platform():
+    """Detect which video call platform is currently running.
+
+    Strategy:
+      1. Check running processes for known platform executables
+      2. Check browser window titles for video call URLs
+      3. Return the first platform found (prioritizes native apps over browser)
+
+    Returns: platform name string (e.g., "Zoom", "Google Meet") or None
+    """
+    global _detected_platform
+    detected = None
+
+    try:
+        import psutil  # Already imported elsewhere in scanner
+
+        # --- Pass 1: Native app detection (fastest, most reliable) ---
+        for proc in psutil.process_iter(['name']):
+            try:
+                pname = (proc.info['name'] or '').lower()
+                if pname in PLATFORM_SIGNATURES:
+                    detected = PLATFORM_SIGNATURES[pname]
+                    break  # Native app found, no need to check further
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+
+        # --- Pass 2: Browser tab detection (if no native app found) ---
+        if not detected:
+            try:
+                def _check_browser_titles(hwnd, results):
+                    try:
+                        title = get_window_title(hwnd)
+                        if title:
+                            title_lower = title.lower()
+                            # Check if this window belongs to a browser
+                            pid = wintypes.DWORD()
+                            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                            try:
+                                proc = psutil.Process(pid.value)
+                                if proc.name().lower() in BROWSER_PROCESSES:
+                                    for pattern, platform in BROWSER_TITLE_PATTERNS.items():
+                                        if pattern in title_lower:
+                                            results.append(platform)
+                                            return False  # Stop enumeration
+                            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                                pass
+                    except Exception:
+                        pass
+                    return True
+
+                results = []
+                cb = WNDENUMPROC(lambda hwnd, lp: _check_browser_titles(hwnd, results))
+                user32.EnumWindows(cb, 0)
+                if results:
+                    detected = results[0]
+            except Exception:
+                pass
+
+    except ImportError:
+        pass
+    except Exception:
+        pass
+
+    _detected_platform = detected
+    return detected
+
+
 # Deduction rules by risk score
 def deduct_integrity(alert_type, risk_score, tool_name):
     """Deduct from integrity score based on detection severity.
@@ -2511,6 +2610,7 @@ def send_heartbeat():
         "alerts_sent": len(session_events),
         "active_pids": active_pids,
         "integrity": get_integrity_score(),
+        "detected_platform": detect_interview_platform(),
     }
 
     # Send to cloud API

@@ -51,6 +51,20 @@
                         {% elif session.precheck_passed %}
                             · <span class="badge-yellow">⚠ Pre-check: {{ session.precheck_passed }}</span>
                         {% endif %}
+                        {% if session.detected_platform %}
+                            · <span class="badge badge-blue" style="display:inline-flex;align-items:center;gap:4px">
+                                {% if 'Zoom' in session.detected_platform %}
+                                    <i data-lucide="video" style="width:12px;height:12px"></i>
+                                {% elif 'Teams' in session.detected_platform %}
+                                    <i data-lucide="users" style="width:12px;height:12px"></i>
+                                {% elif 'Meet' in session.detected_platform %}
+                                    <i data-lucide="monitor" style="width:12px;height:12px"></i>
+                                {% else %}
+                                    <i data-lucide="phone" style="width:12px;height:12px"></i>
+                                {% endif %}
+                                {{ session.detected_platform }}
+                            </span>
+                        {% endif %}
                     </div>
                 </div>
             </div>
