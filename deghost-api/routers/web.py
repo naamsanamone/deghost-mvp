@@ -113,7 +113,7 @@ async def signup_submit(request: Request, email: str = Form(...), password: str 
         await db.refresh(new_user)
     token = create_access_token(data={"sub": new_user.email})
     response = RedirectResponse("/web/overview", status_code=302)
-    response.set_cookie("token", token, httponly=True, max_age=86400)
+    response.set_cookie("token", token, httponly=True, samesite="lax", max_age=86400)
     return response
 
 
@@ -494,7 +494,7 @@ async def reports_page(request: Request):
 # ── Export ──
 
 @router.get("/web/reports/export", response_class=HTMLResponse)
-async def export_reports(request: Request, range: str = "today"):
+async def export_reports(request: Request, date_range: str = "today"):
     from fastapi.responses import StreamingResponse
     import io, csv
 
@@ -505,7 +505,7 @@ async def export_reports(request: Request, range: str = "today"):
     async with async_session_maker() as db:
         query = select(Session).where(Session.org_id == user.org_id).order_by(Session.started_at.desc())
 
-        if range == "today":
+        if date_range == "today":
             today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
             query = query.where(Session.started_at >= today)
 
@@ -530,7 +530,7 @@ async def export_reports(request: Request, range: str = "today"):
     return StreamingResponse(
         io.BytesIO(csv_content.encode("utf-8")),
         media_type="text/csv",
-        headers={"Content-Disposition": f"attachment; filename=deghost_sessions_{range}_{datetime.now().strftime('%Y%m%d')}.csv"}
+        headers={"Content-Disposition": f"attachment; filename=deghost_sessions_{date_range}_{datetime.now().strftime('%Y%m%d')}.csv"}
     )
 
 
@@ -631,14 +631,22 @@ async def integrations_page(request: Request):
         calendar_connected = cal is not None
         calendar_last_synced = cal.last_synced_at.strftime("%b %d, %Y %H:%M") if cal and cal.last_synced_at else None
 
-    return render(request, "integrations.html", {
+    # Read flash API key from secure cookie (if just generated)
+    new_api_key = request.cookies.get("flash_api_key")
+
+    resp = render(request, "integrations.html", {
         "user": user, "active_page": "integrations",
         "api_key_display": api_key_display, "api_key_count": api_key_count,
         "webhooks": webhooks, "webhook_count": len(webhooks),
         "org_id": user.org_id,
         "calendar_connected": calendar_connected,
         "calendar_last_synced": calendar_last_synced,
+        "new_api_key": new_api_key,
     })
+    # Clear flash cookie after reading
+    if new_api_key:
+        resp.delete_cookie("flash_api_key")
+    return resp
 
 
 @router.post("/web/integrations/api-key")
@@ -655,8 +663,10 @@ async def generate_api_key_web(request: Request):
             org.api_key_hash = hash_password(raw_key)
             await db.commit()
 
-    # Show the key once (in a flash message or query param)
-    return RedirectResponse(f"/web/integrations?new_key={raw_key}", status_code=302)
+    # Show the key once via secure cookie (URL params are logged by servers/proxies)
+    response = RedirectResponse("/web/integrations", status_code=302)
+    response.set_cookie("flash_api_key", raw_key, httponly=True, samesite="lax", max_age=30)
+    return response
 
 
 @router.post("/web/integrations/webhook")
@@ -704,7 +714,7 @@ async def session_score_partial(request: Request, session_id: str):
         return HTMLResponse("")
 
     async with async_session_maker() as db:
-        result = await db.execute(select(Session).where(Session.id == session_id))
+        result = await db.execute(select(Session).where(Session.id == session_id, Session.org_id == user.org_id))
         session = result.scalar_one_or_none()
 
     if not session:
@@ -719,6 +729,11 @@ async def session_alerts_partial(request: Request, session_id: str):
         return HTMLResponse("")
 
     async with async_session_maker() as db:
+        # Verify org ownership
+        sess_result = await db.execute(select(Session).where(Session.id == session_id, Session.org_id == user.org_id))
+        if not sess_result.scalar_one_or_none():
+            return HTMLResponse("")
+
         alerts_result = await db.execute(
             select(Alert).where(Alert.session_id == session_id).order_by(Alert.detected_at.desc())
         )
@@ -770,7 +785,7 @@ async def session_report(request: Request, session_id: str):
         return RedirectResponse("/web/login", status_code=302)
 
     async with async_session_maker() as db:
-        result = await db.execute(select(Session).where(Session.id == session_id))
+        result = await db.execute(select(Session).where(Session.id == session_id, Session.org_id == user.org_id))
         session = result.scalar_one_or_none()
 
         if not session:

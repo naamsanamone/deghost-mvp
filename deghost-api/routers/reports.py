@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from models import Session, Alert
 from auth import get_current_user
+import html as html_mod
 
 router = APIRouter()
 
@@ -59,18 +60,28 @@ async def get_report_pdf(session_id: str, current_user=Depends(get_current_user)
     alerts = alerts_result.scalars().all()
     tools = list(set(a.tool_name for a in alerts if a.tool_name))
 
+    # SECURITY: HTML-escape all user-controlled data to prevent XSS
+    esc = html_mod.escape
+    candidate = esc(session.candidate_name or 'N/A')
+    position = esc(session.position or 'N/A')
+    status = esc(session.status or 'unknown')
+    score = session.integrity_score or 0
+    tools_str = esc(', '.join(tools)) if tools else 'None'
+
     alert_rows = ""
     for a in alerts:
-        alert_rows += f"<tr><td>{a.alert_type}</td><td>{a.tool_name or '-'}</td><td>{a.risk_score}</td><td>{a.detected_at}</td></tr>"
+        alert_rows += f"<tr><td>{esc(a.alert_type or '')}</td><td>{esc(a.tool_name or '-')}</td><td>{a.risk_score}</td><td>{esc(str(a.detected_at or ''))}</td></tr>"
+
+    score_color = '#3fb950' if score >= 80 else '#d29922' if score >= 50 else '#f85149'
 
     html_content = f"""
     <html>
         <head>
-            <title>DeGhost Report — {session.candidate_name or 'Session'}</title>
+            <title>DeGhost Report — {candidate}</title>
             <style>
                 body {{ font-family: 'Segoe UI', sans-serif; padding: 40px; background: #0d1117; color: #c9d1d9; }}
                 h1 {{ color: #58a6ff; }}
-                .score {{ font-size: 48px; font-weight: bold; color: {'#3fb950' if session.integrity_score >= 80 else '#d29922' if session.integrity_score >= 50 else '#f85149'}; }}
+                .score {{ font-size: 48px; font-weight: bold; color: {score_color}; }}
                 table {{ width: 100%; border-collapse: collapse; margin-top: 20px; }}
                 th, td {{ padding: 10px; text-align: left; border-bottom: 1px solid #30363d; }}
                 th {{ color: #8b949e; }}
@@ -78,12 +89,12 @@ async def get_report_pdf(session_id: str, current_user=Depends(get_current_user)
         </head>
         <body>
             <h1>🛡️ DeGhost Integrity Report</h1>
-            <p><strong>Candidate:</strong> {session.candidate_name or 'N/A'}</p>
-            <p><strong>Position:</strong> {session.position or 'N/A'}</p>
-            <p><strong>Status:</strong> {session.status}</p>
+            <p><strong>Candidate:</strong> {candidate}</p>
+            <p><strong>Position:</strong> {position}</p>
+            <p><strong>Status:</strong> {status}</p>
             <p><strong>Integrity Score:</strong></p>
-            <div class="score">{session.integrity_score}/100</div>
-            <p><strong>Tools Detected:</strong> {', '.join(tools) if tools else 'None'}</p>
+            <div class="score">{score}/100</div>
+            <p><strong>Tools Detected:</strong> {tools_str}</p>
             <h2>Alert Log ({len(alerts)} events)</h2>
             <table>
                 <tr><th>Type</th><th>Tool</th><th>Risk</th><th>Time</th></tr>
