@@ -62,6 +62,24 @@ async def list_sessions(current_user=Depends(get_current_user), db: AsyncSession
     return {"sessions": [sr.model_dump() for sr in session_responses], "total": len(session_responses)}
 
 
+@router.get("/sessions/active")
+async def get_active_session(current_user=Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Get the most recent active session for the org. Used by Chrome extension."""
+    result = await db.execute(
+        select(Session).where(
+            Session.org_id == current_user.org_id,
+            Session.status == "active"
+        ).order_by(Session.started_at.desc()).limit(1)
+    )
+    session = result.scalar_one_or_none()
+
+    if session:
+        count_result = await db.execute(select(func.count(Alert.id)).where(Alert.session_id == session.id))
+        alert_count = count_result.scalar() or 0
+        return {"session": session_to_response(session, alert_count).model_dump()}
+
+    return {"session": None}
+
 @router.get("/sessions/{session_id}", response_model=SessionResponse)
 async def get_session(session_id: str, current_user=Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(Session).where(Session.id == session_id, Session.org_id == current_user.org_id))
@@ -147,3 +165,24 @@ async def submit_precheck(session_id: str, data: dict, db: AsyncSession = Depend
     
     await db.commit()
     return {"status": "ok", "precheck": session.precheck_passed}
+
+
+@router.get("/sessions/{session_id}/alerts")
+async def get_session_alerts(session_id: str, current_user=Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Get alerts for a session. Used by Chrome extension."""
+    result = await db.execute(
+        select(Alert).where(Alert.session_id == session_id).order_by(Alert.detected_at.desc()).limit(10)
+    )
+    alerts = result.scalars().all()
+    return {"alerts": [
+        {
+            "id": str(a.id),
+            "alert_type": a.alert_type,
+            "tool_name": a.tool_name,
+            "severity": a.severity,
+            "risk_score": a.risk_score,
+            "process_name": a.process_name,
+            "detected_at": str(a.detected_at) if a.detected_at else None,
+        }
+        for a in alerts
+    ]}

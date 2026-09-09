@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      width: 320px;
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: #FAF8F4;
+      color: #2C2C2C;
+      font-size: 13px;
+    }
+
+    /* Header */
+    .header {
+      background: #2D5016;
+      color: white;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header .logo {
+      width: 28px; height: 28px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .header .logo svg { width: 16px; height: 16px; fill: white; }
+    .header .title { font-weight: 600; font-size: 14px; }
+    .header .subtitle { font-size: 11px; opacity: 0.7; }
+
+    /* Status */
+    .status-bar {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 16px;
+      background: #F0EDE6;
+      border-bottom: 1px solid #E8E4DA;
+      font-size: 12px;
+    }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+    }
+    .status-dot.live { background: #22C55E; }
+    .status-dot.idle { background: #9CA3AF; }
+    .status-dot.error { background: #B8352E; }
+
+    /* Session Card */
+    .session-card {
+      padding: 16px;
+      border-bottom: 1px solid #E8E4DA;
+    }
+    .session-card .label {
+      font-size: 11px; text-transform: uppercase;
+      letter-spacing: 0.05em; color: #8B8680;
+      margin-bottom: 6px;
+    }
+    .session-card .code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 20px; font-weight: 700;
+      color: #2D5016; letter-spacing: 0.1em;
+    }
+    .session-card .meta {
+      font-size: 12px; color: #6B6560; margin-top: 4px;
+    }
+    .score-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 10px; border-radius: 12px;
+      font-weight: 700; font-size: 14px;
+    }
+    .score-badge.green { background: #dcfce7; color: #166534; }
+    .score-badge.yellow { background: #fef3c7; color: #92400e; }
+    .score-badge.red { background: #fecaca; color: #991b1b; }
+
+    /* Settings */
+    .settings {
+      padding: 16px;
+    }
+    .field { margin-bottom: 12px; }
+    .field label {
+      display: block; font-size: 11px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.05em;
+      color: #8B8680; margin-bottom: 4px;
+    }
+    .field input {
+      width: 100%; padding: 8px 10px;
+      border: 1px solid #D4CFC4; border-radius: 6px;
+      font-size: 13px; background: white;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .field input:focus {
+      outline: none; border-color: #2D5016;
+      box-shadow: 0 0 0 2px rgba(45,80,22,0.1);
+    }
+
+    .btn {
+      width: 100%; padding: 8px;
+      background: #2D5016; color: white;
+      border: none; border-radius: 6px;
+      font-size: 13px; font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: #1e3a0f; }
+    .btn-secondary {
+      background: transparent; color: #2D5016;
+      border: 1px solid #D4CFC4;
+    }
+    .btn-secondary:hover { background: #F0EDE6; }
+
+    .message {
+      padding: 8px 16px; font-size: 12px;
+      text-align: center;
+    }
+    .message.success { color: #166534; background: #dcfce7; }
+    .message.error { color: #991b1b; background: #fecaca; }
+
+    /* Footer */
+    .footer {
+      padding: 10px 16px;
+      text-align: center;
+      font-size: 11px; color: #8B8680;
+      border-top: 1px solid #E8E4DA;
+    }
+    .footer a { color: #2D5016; text-decoration: none; }
+    .footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">
+      <svg viewBox="0 0 24 24"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"/></svg>
+    </div>
+    <div>
+      <div class="title">DeGhost</div>
+      <div class="subtitle">Interview Integrity Monitor</div>
+    </div>
+  </div>
+
+  <!-- Status -->
+  <div class="status-bar">
+    <span class="status-dot idle" id="status-dot"></span>
+    <span id="status-text">Checking…</span>
+  </div>
+
+  <!-- Session Info (shown when connected) -->
+  <div class="session-card" id="session-card" style="display:none">
+    <div class="label">Active Session</div>
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <span class="code" id="session-code">——</span>
+      <span class="score-badge green" id="session-score">100%</span>
+    </div>
+    <div class="meta" id="session-meta">—</div>
+  </div>
+
+  <!-- Message -->
+  <div class="message" id="message" style="display:none"></div>
+
+  <!-- Settings -->
+  <div class="settings">
+    <div class="field">
+      <label>API URL</label>
+      <input type="text" id="api-url" placeholder="https://deghost-mvp.onrender.com">
+    </div>
+    <div class="field">
+      <label>API Key</label>
+      <input type="password" id="api-key" placeholder="sk_live_...">
+    </div>
+    <button class="btn" id="save-btn">Save & Connect</button>
+    <button class="btn btn-secondary" id="dashboard-btn" style="margin-top:8px">Open Dashboard ↗</button>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    DeGhost v1.0.0 · <a href="https://deghost.netlify.app" target="_blank">deghost.netlify.app</a>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
