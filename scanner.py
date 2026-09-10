@@ -30,6 +30,18 @@ import threading
 from datetime import datetime
 from capture import capture_evidence
 
+# Ensure unbuffered / line-buffered stdout for real-time console and redirection logging
+if hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except Exception:
+        pass
+if hasattr(sys.stderr, "reconfigure"):
+    try:
+        sys.stderr.reconfigure(line_buffering=True)
+    except Exception:
+        pass
+
 user32 = ctypes.windll.user32
 kernel32 = ctypes.windll.kernel32
 psapi = ctypes.windll.psapi
@@ -78,8 +90,11 @@ RISK_SCORES = {
 # Cloud API (production) or local dashboard (dev)
 CLOUD_API_URL = os.environ.get("DEGHOST_API", "https://deghost-mvp.onrender.com")
 LOCAL_DASHBOARD_URL = "http://localhost:8080"
-SERVER_URL = LOCAL_DASHBOARD_URL + "/api/alert"  # Legacy local dashboard
-LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "evidence_logs")
+if getattr(sys, "frozen", False):
+    _APP_BASE = os.path.dirname(sys.executable)
+else:
+    _APP_BASE = os.path.dirname(os.path.abspath(__file__))
+LOG_DIR = os.path.join(_APP_BASE, "evidence_logs")
 SESSION_ID = f"DG-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
 
 # Cloud session state (set after joining via session code)
@@ -2918,11 +2933,16 @@ def recheck_loop():
 # RAT scan counter — run RAT check every 6th poll cycle (~30s)
 _rat_poll_counter = 0
 
-def polling_loop():
+def polling_loop(duration=0):
     """Thread: Polling fallback — EnumWindows scan every N seconds.
-    Also runs periodic RAT detection every ~30s and LLM scan every ~60s."""
+    Also runs periodic RAT detection every ~30s and LLM scan every ~60s.
+    If duration > 0, cleanly exits after specified seconds."""
     global _rat_poll_counter
+    start_time = time.time()
     while True:
+        if duration > 0 and (time.time() - start_time) >= duration:
+            print(f"\n  [Scanner] Duration limit reached ({duration}s). Exiting.")
+            break
         try:
             scan_windows()
             run_clipboard_check()  # Every cycle (5s) — pastes are time-critical
@@ -3222,6 +3242,7 @@ def run_scanner():
     global CLOUD_API_URL
     # Check if session code or cloud URL provided via CLI args or env var
     session_code = os.environ.get("DEGHOST_SESSION_CODE", "")
+    run_duration = 0  # 0 = run indefinitely until Ctrl+C
 
     args = sys.argv[1:]
     i = 0
@@ -3233,7 +3254,13 @@ def run_scanner():
         elif arg in ("--cloud", "--url") and i + 1 < len(args):
             CLOUD_API_URL = args[i + 1].strip().rstrip("/")
             i += 2
-        elif len(arg) == 6 and not session_code:
+        elif arg in ("--duration", "-d", "--timeout") and i + 1 < len(args):
+            try:
+                run_duration = int(args[i + 1].strip())
+            except ValueError:
+                run_duration = 0
+            i += 2
+        elif len(arg) == 6 and not session_code and not arg.startswith("-"):
             session_code = arg
             i += 1
         else:
@@ -3245,11 +3272,14 @@ def run_scanner():
     print()
 
     if not session_code:
-        print("  Enter 6-digit session code (or press Enter for local-only):")
-        try:
-            session_code = input("  > ").strip()
-        except (EOFError, KeyboardInterrupt):
-            session_code = ""
+        if sys.stdin and hasattr(sys.stdin, "isatty") and sys.stdin.isatty():
+            print("  Enter 6-digit session code (or press Enter for local-only):")
+            try:
+                session_code = input("  > ").strip()
+            except (EOFError, KeyboardInterrupt):
+                session_code = ""
+        else:
+            print("  [Cloud] Non-interactive mode - running in local-only mode")
 
     if session_code:
         join_cloud_session(session_code)
@@ -3299,7 +3329,7 @@ def run_scanner():
     print(f"\n  Scanning for hidden AI overlays...\n")
 
     # Polling runs on main thread (blocks) — safety net
-    polling_loop()
+    polling_loop(run_duration)
 
 
 def end_cloud_session():

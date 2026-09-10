@@ -43,3 +43,7 @@ node_modules/
 
 # Database
 *.db
+
+# Environment variables
+.env
+*.env
