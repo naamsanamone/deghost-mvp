@@ -20,6 +20,8 @@ fp_test_results_*.json
 watchdog.log
 scanner_err.txt
 scanner_test.txt
+deghost.log
+*.log
 
 # Old branding (deprecated)
 trustlayer.spec

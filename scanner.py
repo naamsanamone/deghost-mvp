@@ -244,13 +244,16 @@ def deduct_integrity(alert_type, risk_score, tool_name):
 
     # Color label
     if _integrity_score >= 80:
-        label = "GREEN ✅"
+        label = "GREEN [OK]"
     elif _integrity_score >= 50:
-        label = "YELLOW ⚠️"
+        label = "YELLOW [WARN]"
     else:
-        label = "RED 🔴"
+        label = "RED [ALERT]"
 
-    print(f"  [Score] Integrity: {_integrity_score}/100 ({label}) — deducted {deduction} for {tool_name}")
+    try:
+        print(f"  [Score] Integrity: {_integrity_score}/100 ({label}) - deducted {deduction} for {tool_name}")
+    except Exception:
+        pass
 
 
 def get_integrity_score():

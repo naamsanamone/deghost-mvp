@@ -1,3 +1,5 @@
+import os
+import sys
 import logging
 import traceback
 from fastapi import FastAPI, Request
@@ -14,17 +16,17 @@ from database import init_db
 # ── Logging Setup ──
 logging.basicConfig(
     level=logging.DEBUG,
-    format="%(asctime)s │ %(levelname)-8s │ %(name)-20s │ %(message)s",
+    format="%(asctime)s | %(levelname)-8s | %(name)-20s | %(message)s",
     datefmt="%H:%M:%S",
     handlers=[
-        logging.StreamHandler(),                          # Console output
-        logging.FileHandler("deghost.log", mode="a"),     # File output
+        logging.StreamHandler(sys.stdout),                                      # Console output
+        logging.FileHandler("deghost.log", mode="a", encoding="utf-8"),         # File output
     ]
 )
 logger = logging.getLogger("deghost")
-logger.info("═" * 60)
+logger.info("=" * 60)
 logger.info("DeGhost API starting up")
-logger.info("═" * 60)
+logger.info("=" * 60)
 
 # Quiet noisy libraries
 logging.getLogger("watchfiles").setLevel(logging.WARNING)
@@ -83,7 +85,9 @@ a {{ color: #2D5016; }}
 
 
 # Mount static files
-app.mount("/static", StaticFiles(directory="static"), name="static")
+static_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+if os.path.exists(static_dir):
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
 # API routers
 app.include_router(auth_router.router, prefix="/auth", tags=["Authentication"])
@@ -100,7 +104,7 @@ app.include_router(calendar_router, tags=["Calendar Integration"])
 async def startup_event():
     logger.info("Initializing database...")
     await init_db()
-    logger.info("✓ Database ready")
+    logger.info("[OK] Database ready")
 
 @app.get("/")
 async def root():
