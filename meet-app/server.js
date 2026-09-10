@@ -179,11 +179,18 @@ async function getValidToken(googleUserId) {
 
 app.get("/panel", async (req, res) => {
   const googleUserId = req.session.googleUserId;
-  if (!googleUserId || !tokenStore.has(googleUserId)) {
+  const hasRealGoogle = GOOGLE.clientId && !GOOGLE.clientId.startsWith("your_");
+  const isAuthenticated = googleUserId && tokenStore.has(googleUserId);
+
+  // If not authenticated and no real Google credentials, use dev/demo mode
+  if (!isAuthenticated && hasRealGoogle) {
     return res.redirect("/auth/connect");
   }
 
-  const stored = tokenStore.get(googleUserId);
+  const stored = isAuthenticated
+    ? tokenStore.get(googleUserId)
+    : { email: "demo@deghost.dev", name: "Demo User" };
+
   let session = null;
   let alerts = [];
   let upcomingMeetings = [];
@@ -211,42 +218,44 @@ app.get("/panel", async (req, res) => {
     console.error("DeGhost API error:", err.message);
   }
 
-  // Fetch upcoming interview meetings from Google Calendar
-  try {
-    const token = await getValidToken(googleUserId);
-    if (token) {
-      const now = new Date().toISOString();
-      const endTime = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-      const calResp = await fetch(
-        `https://www.googleapis.com/calendar/v3/calendars/primary/events?` +
-        `timeMin=${encodeURIComponent(now)}&timeMax=${encodeURIComponent(endTime)}` +
-        `&singleEvents=true&orderBy=startTime&maxResults=10`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      if (calResp.ok) {
-        const calData = await calResp.json();
-        upcomingMeetings = (calData.items || [])
-          .filter((e) => {
-            const text = ((e.summary || "") + " " + (e.description || "")).toLowerCase();
-            const hasKeyword = INTERVIEW_KEYWORDS.some((kw) => text.includes(kw));
-            const hasMeetLink = e.hangoutLink || (e.conferenceData?.entryPoints || []).some(
-              (ep) => ep.entryPointType === "video"
-            );
-            return hasKeyword || hasMeetLink;
-          })
-          .map((e) => ({
-            id: e.id,
-            title: e.summary || "Meeting",
-            start: e.start?.dateTime || e.start?.date,
-            meetLink: e.hangoutLink || (e.conferenceData?.entryPoints || []).find(
-              (ep) => ep.entryPointType === "video"
-            )?.uri,
-            attendees: (e.attendees || []).length,
-          }));
+  // Fetch upcoming interview meetings from Google Calendar (only if authenticated)
+  if (isAuthenticated) {
+    try {
+      const token = await getValidToken(googleUserId);
+      if (token) {
+        const now = new Date().toISOString();
+        const endTime = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+        const calResp = await fetch(
+          `https://www.googleapis.com/calendar/v3/calendars/primary/events?` +
+          `timeMin=${encodeURIComponent(now)}&timeMax=${encodeURIComponent(endTime)}` +
+          `&singleEvents=true&orderBy=startTime&maxResults=10`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (calResp.ok) {
+          const calData = await calResp.json();
+          upcomingMeetings = (calData.items || [])
+            .filter((e) => {
+              const text = ((e.summary || "") + " " + (e.description || "")).toLowerCase();
+              const hasKeyword = INTERVIEW_KEYWORDS.some((kw) => text.includes(kw));
+              const hasMeetLink = e.hangoutLink || (e.conferenceData?.entryPoints || []).some(
+                (ep) => ep.entryPointType === "video"
+              );
+              return hasKeyword || hasMeetLink;
+            })
+            .map((e) => ({
+              id: e.id,
+              title: e.summary || "Meeting",
+              start: e.start?.dateTime || e.start?.date,
+              meetLink: e.hangoutLink || (e.conferenceData?.entryPoints || []).find(
+                (ep) => ep.entryPointType === "video"
+              )?.uri,
+              attendees: (e.attendees || []).length,
+            }));
+        }
       }
+    } catch (err) {
+      console.error("Calendar fetch error:", err.message);
     }
-  } catch (err) {
-    console.error("Calendar fetch error:", err.message);
   }
 
   res.render("panel", {
@@ -430,8 +439,10 @@ app.get("/addon-manifest", (req, res) => {
 // ═══════════════════════════════════════════
 
 app.get("/", (req, res) => {
+  const hasRealGoogle = GOOGLE.clientId && !GOOGLE.clientId.startsWith("your_");
   res.render("home", {
     connected: !!req.session.googleUserId,
+    devMode: !hasRealGoogle,
     deghostUrl: DEGHOST.apiUrl,
   });
 });

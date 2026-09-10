@@ -8,8 +8,12 @@
     <p style="color:#6B6560;margin-bottom:32px">Interview integrity monitoring inside your Google Meet calls.</p>
 
     <% if (connected) { %>
-      <div style="background:#dcfce7;color:#166534;padding:12px 20px;border-radius:8px;margin-bottom:20px">✓ Google account connected</div>
+      <div style="background:#dcfce7;color:#166534;padding:12px 20px;border-radius:8px;margin-bottom:20px">&#10003; Google account connected</div>
       <a href="/panel" style="display:inline-block;padding:12px 28px;background:#2D5016;color:white;text-decoration:none;border-radius:8px;font-weight:600">Open Side Panel</a>
+    <% } else if (devMode) { %>
+      <div style="background:#fef9c3;color:#854d0e;padding:12px 20px;border-radius:8px;margin-bottom:20px">Dev Mode — Google OAuth not configured. Using demo user.</div>
+      <a href="/panel" style="display:inline-block;padding:12px 28px;background:#2D5016;color:white;text-decoration:none;border-radius:8px;font-weight:600">Open Side Panel (Demo)</a>
+      <p style="color:#8B8680;font-size:13px;margin-top:16px">Calendar sync disabled. DeGhost API integration active.</p>
     <% } else { %>
       <a href="/auth/connect" style="display:inline-block;padding:12px 28px;background:#2D5016;color:white;text-decoration:none;border-radius:8px;font-weight:600">Connect Google Account</a>
       <p style="color:#8B8680;font-size:13px;margin-top:16px">We only request read access to Calendar and Meet.</p>
