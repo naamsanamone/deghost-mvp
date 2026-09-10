@@ -3219,15 +3219,30 @@ def run_scanner():
     unique_tools = len(set(t["name"] for t in KNOWN_TOOLS.values()))
     unique_cats = len(set(t["category"] for t in KNOWN_TOOLS.values()))
 
+    global CLOUD_API_URL
+    # Check if session code or cloud URL provided via CLI args or env var
+    session_code = os.environ.get("DEGHOST_SESSION_CODE", "")
+
+    args = sys.argv[1:]
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg in ("--code", "-c") and i + 1 < len(args):
+            session_code = args[i + 1].strip()
+            i += 2
+        elif arg in ("--cloud", "--url") and i + 1 < len(args):
+            CLOUD_API_URL = args[i + 1].strip().rstrip("/")
+            i += 2
+        elif len(arg) == 6 and not session_code:
+            session_code = arg
+            i += 1
+        else:
+            i += 1
+
     # ── Cloud session join ──
     print(f"\n  Cloud API:   {CLOUD_API_URL}")
     print(f"  Tool DB:     {unique_tools} tools across {unique_cats} categories")
     print()
-
-    # Check if session code provided via env var or command line
-    session_code = os.environ.get("DEGHOST_SESSION_CODE", "")
-    if len(sys.argv) > 1 and len(sys.argv[1]) == 6:
-        session_code = sys.argv[1]
 
     if not session_code:
         print("  Enter 6-digit session code (or press Enter for local-only):")
