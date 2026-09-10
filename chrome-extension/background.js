@@ -91,6 +91,21 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (isVideoCall) {
     chrome.action.setBadgeText({ text: "●", tabId });
     chrome.action.setBadgeBackgroundColor({ color: "#2D5016", tabId });
+
+    // Programmatically inject content script as fallback for SPA routing.
+    // Wait 2 seconds for the Meet SPA to finish rendering.
+    setTimeout(() => {
+      chrome.scripting.executeScript({
+        target: { tabId },
+        files: ["content.js"],
+      }).catch((err) => {
+        console.log("[DeGhost] Content script already loaded or blocked:", err.message);
+      });
+      chrome.scripting.insertCSS({
+        target: { tabId },
+        files: ["badge.css"],
+      }).catch(() => {});
+    }, 2000);
   } else {
     chrome.action.setBadgeText({ text: "", tabId });
   }

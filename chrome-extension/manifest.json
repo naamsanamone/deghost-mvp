@@ -3,7 +3,7 @@
   "name": "DeGhost — Interview Integrity",
   "version": "1.0.0",
   "description": "Real-time interview integrity monitoring. Shows integrity score during video calls on Google Meet, Zoom, and Microsoft Teams.",
-  "permissions": ["activeTab", "storage", "alarms"],
+  "permissions": ["activeTab", "storage", "alarms", "scripting"],
   "host_permissions": [
     "https://meet.google.com/*",
     "https://*.zoom.us/*",
