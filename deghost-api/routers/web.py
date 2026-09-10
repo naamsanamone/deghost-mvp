@@ -4,7 +4,7 @@ import logging
 import traceback
 from datetime import datetime
 from fastapi import APIRouter, Request, Form
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, FileResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select, func, distinct
 from models import User, Org, Session, Alert, Webhook
@@ -852,3 +852,95 @@ async def badge_endpoint(org_id: str):
   <text x="135" y="22" font-family="Inter,sans-serif" font-size="11" font-weight="600" fill="white" text-anchor="middle">{label} · {avg}%</text>
 </svg>"""
     return HTMLResponse(content=svg, media_type="image/svg+xml")
+
+
+# ── Candidate Join Routes (No Auth Required) ──
+
+@router.get("/join")
+async def candidate_join_index(request: Request, code: str = None):
+    """Candidate entry page. If code supplied via query parameter, redirect to /join/{code}."""
+    if code:
+        return RedirectResponse(f"/join/{code.strip().upper()}")
+    return render(request, "candidate_join.html", {"session": None, "error": None})
+
+
+@router.get("/join/{code}")
+async def candidate_join_page(request: Request, code: str):
+    """Candidate landing page with pre-interview check instructions & download."""
+    clean_code = code.strip().upper()
+    async with async_session_maker() as db:
+        result = await db.execute(select(Session).where(Session.code == clean_code))
+        session = result.scalar_one_or_none()
+
+    if not session:
+        return render(request, "candidate_join.html", {
+            "session": None,
+            "error": f"Session code '{clean_code}' was not found. Please verify the code from your invitation."
+        }, status_code=404)
+
+    if session.status == "completed":
+        return render(request, "candidate_join.html", {
+            "session": None,
+            "error": f"Session '{clean_code}' has already ended."
+        }, status_code=410)
+
+    # Base URL for cloud API
+    base_url = str(request.base_url).rstrip("/")
+    return render(request, "candidate_join.html", {
+        "session": session,
+        "cloud_url": base_url,
+        "error": None
+    })
+
+
+@router.get("/download/scanner")
+async def download_scanner_exe():
+    """Download the standalone DeGhost Scanner executable."""
+    exe_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "dist", "DeGhost-Scanner.exe"))
+    if not os.path.exists(exe_path):
+        return HTMLResponse(content="<h3>Scanner binary is not available on this server.</h3>", status_code=404)
+    return FileResponse(
+        exe_path,
+        media_type="application/octet-stream",
+        filename="DeGhost-Scanner.exe"
+    )
+
+
+@router.get("/join/{code}/download")
+@router.get("/join/{code}/launcher")
+async def download_candidate_launcher(request: Request, code: str):
+    """Generate a lightweight, one-click Windows batch launcher (.bat) pre-configured with session code."""
+    clean_code = code.strip().upper()
+    base_url = str(request.base_url).rstrip("/")
+
+    bat_content = f"""@echo off
+title DeGhost Interview Integrity Scanner
+echo =======================================================
+echo          DeGhost Scanner - Session {clean_code}
+echo =======================================================
+echo.
+echo Preparing environment check...
+echo.
+
+if not exist "DeGhost-Scanner.exe" (
+    echo [1/2] Downloading scanner binary (8.7 MB)...
+    powershell -NoProfile -Command "Invoke-WebRequest -Uri '{base_url}/download/scanner' -OutFile 'DeGhost-Scanner.exe'"
+)
+
+if exist "DeGhost-Scanner.exe" (
+    echo [2/2] Launching scanner for session {clean_code}...
+    echo.
+    "DeGhost-Scanner.exe" --code {clean_code} --cloud "{base_url}"
+) else (
+    echo.
+    echo [ERROR] Could not download DeGhost-Scanner.exe.
+    echo Please visit {base_url}/join/{clean_code} to download manually.
+    pause
+)
+"""
+    return Response(
+        content=bat_content,
+        media_type="application/x-bat",
+        headers={"Content-Disposition": f'attachment; filename="DeGhost-Launch-{clean_code}.bat"'}
+    )
+

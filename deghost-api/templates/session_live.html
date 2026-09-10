@@ -36,7 +36,13 @@
                     </h1>
                     <div class="session-meta">
                         {{ session.position or 'N/A' }} ·
-                        Code: <strong style="font-family:var(--font-mono)">{{ session.code }}</strong> ·
+                        Code: <strong style="font-family:var(--font-mono)">{{ session.code }}</strong>
+                        <button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText(window.location.origin + '/join/{{ session.code }}'); this.innerHTML='<i data-lucide=\'check\' style=\'width:12px;height:12px\'></i> Copied!'; setTimeout(() => this.innerHTML='<i data-lucide=\'link\' style=\'width:12px;height:12px\'></i> Copy Invite Link', 2000)" style="padding:2px 8px;font-size:11px;margin-left:6px;vertical-align:middle">
+                            <i data-lucide="link" style="width:12px;height:12px"></i> Copy Invite Link
+                        </button>
+                        <a href="/join/{{ session.code }}" target="_blank" class="btn btn-secondary btn-sm" style="padding:2px 8px;font-size:11px;margin-left:4px;vertical-align:middle;text-decoration:none">
+                            <i data-lucide="external-link" style="width:12px;height:12px"></i> Candidate View
+                        </a> ·
                         {% if session.status == 'active' %}
                             <span class="status-dot live">Live</span>
                         {% elif session.status == 'completed' %}

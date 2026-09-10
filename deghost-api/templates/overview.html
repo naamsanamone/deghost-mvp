@@ -107,7 +107,10 @@
                                     <a href="/web/sessions/{{ session.id }}" style="font-weight:500;color:var(--text-primary);text-decoration:none">
                                         {{ session.candidate_name|default('Unknown') }}
                                     </a>
-                                    <div style="font-size:var(--text-xs);color:var(--text-muted);font-family:var(--font-mono)">{{ session.code }}</div>
+                                    <div style="font-size:var(--text-xs);color:var(--text-muted);font-family:var(--font-mono);display:flex;align-items:center;gap:4px">
+                                        <span>{{ session.code }}</span>
+                                        <a href="/join/{{ session.code }}" target="_blank" title="Candidate Join Page" style="color:var(--accent-green);text-decoration:none;display:inline-flex;align-items:center"><i data-lucide="external-link" style="width:11px;height:11px"></i></a>
+                                    </div>
                                 </td>
                                 <td style="color:var(--text-secondary)">{{ session.position|default('—') }}</td>
                                 <td>
