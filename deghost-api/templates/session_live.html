@@ -109,40 +109,23 @@
                 </div>
 
                 <!-- Right: Alert Timeline (auto-refreshes) -->
-                <div id="alerts-section"
-                     {% if session.status == 'active' %}
-                     hx-get="/web/sessions/{{ session.id }}/alerts"
-                     hx-trigger="every 5s"
-                     hx-swap="innerHTML"
-                     {% endif %}>
+                <div>
                     <div class="card" style="max-height:80vh;overflow-y:auto">
                         <div class="card-header">
                             <h3 class="card-title">
                                 <i data-lucide="activity" style="width:18px;height:18px;margin-right:var(--space-2);vertical-align:middle"></i>
                                 Alert Timeline
                             </h3>
-                            <span class="badge-blue">{{ alerts|length }}</span>
+                            <span class="badge-blue" id="alert-count-badge">{{ alerts|length }}</span>
                         </div>
-                        {% if alerts %}
-                            {% for alert in alerts %}
-                            <div class="alert-item">
-                                <div class="alert-icon" style="background:var(--accent-red-bg)">
-                                    <i data-lucide="alert-triangle" style="width:16px;height:16px;color:var(--accent-red)"></i>
-                                </div>
-                                <div class="alert-body">
-                                    <div class="alert-title">{{ alert.tool_name or alert.alert_type }}</div>
-                                    <div class="alert-meta">{{ alert.process_name }} · {{ alert.detected_at.strftime('%H:%M:%S') if alert.detected_at else '' }}</div>
-                                </div>
-                                <span class="badge-red" data-tippy-content="Risk score: {{ alert.risk_score }}">{{ alert.severity or 'ALERT' }}</span>
-                            </div>
-                            {% endfor %}
-                        {% else %}
-                            <div class="empty-state" style="padding:var(--space-8)">
-                                <div class="icon"><i data-lucide="shield-check" style="width:32px;height:32px"></i></div>
-                                <div class="title">No alerts detected</div>
-                                <div class="desc">The session is clean so far.</div>
-                            </div>
-                        {% endif %}
+                        <div id="alerts-section"
+                             {% if session.status == 'active' %}
+                             hx-get="/web/sessions/{{ session.id }}/alerts"
+                             hx-trigger="every 5s"
+                             hx-swap="innerHTML"
+                             {% endif %}>
+                            {% include 'partials/alerts.html' %}
+                        </div>
                     </div>
                 </div>
             </div>

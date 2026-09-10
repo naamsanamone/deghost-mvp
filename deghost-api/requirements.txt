@@ -5,6 +5,8 @@ asyncpg
 aiosqlite
 python-jose[cryptography]
 passlib[bcrypt]
+bcrypt
 pydantic-settings
 python-multipart
 jinja2
+httpx

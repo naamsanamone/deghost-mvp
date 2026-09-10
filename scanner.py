@@ -103,6 +103,7 @@ _integrity_deductions = []  # Track what caused each deduction
 # Alert types that affect integrity score
 SCORE_AFFECTING_ALERTS = {
     "INVISIBLE_OVERLAY",     # WDA_EXCLUDEFROMCAPTURE / stealth window
+    "PROCESS_DETECTED",      # Known cheat tool running as a process (no WDA needed)
     "BROWSER_AI_DETECTED",   # AI tool open in browser tab
     "NETWORK_AI_DETECTED",   # AI service detected via DNS/network connection
 }
@@ -2817,6 +2818,39 @@ def start_process_watcher():
                     # Give process a moment to create its windows
                     time.sleep(0.3)
                     _enumerate_process_windows(pid)
+
+                    # Also fire a PROCESS_DETECTED alert for known tools even without WDA
+                    # This ensures tools running without display affinity stealth still score
+                    exe_path_for_match = ""
+                    try:
+                        hProc2 = kernel32.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, pid)
+                        if hProc2:
+                            buf2 = ctypes.create_unicode_buffer(260)
+                            if psapi.GetModuleFileNameExW(hProc2, 0, buf2, 260):
+                                exe_path_for_match = buf2.value
+                            kernel32.CloseHandle(hProc2)
+                    except Exception:
+                        pass
+                    tool_info = match_known_tool(exe_path_for_match, proc_name)
+                    if tool_info and pid not in alerted_pids:
+                        with _alert_lock:
+                            if pid not in alerted_pids:
+                                alerted_pids[pid] = time.time()
+                                evidence = {
+                                    "timestamp": datetime.now().isoformat(),
+                                    "session_id": CLOUD_SESSION_ID or SESSION_ID,
+                                    "alert_type": "PROCESS_DETECTED",
+                                    "detection_method": "PROCESS_WATCH",
+                                    "process_name": proc_name,
+                                    "exe_path": exe_path_for_match or "Unknown",
+                                    "pid": pid,
+                                    "risk_score": 50 + tool_info.get("risk_boost", 0),
+                                    "risk_level": "HIGH",
+                                    "tool_name": tool_info["name"],
+                                    "tool_category": tool_info.get("category"),
+                                }
+                                send_alert(evidence)
+                                session_events.append(evidence)
 
             # Update baseline
             known_pids = current_pids

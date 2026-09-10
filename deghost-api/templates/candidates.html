@@ -62,7 +62,7 @@
                             <td>
                                 {% if c.status == 'Clean' %}
                                     <span class="badge badge-green">Clean</span>
-                                {% elif c.status == 'Review' %}
+                                {% elif c.status == 'Warning' %}
                                     <span class="badge badge-yellow">Review</span>
                                 {% elif c.status == 'Flagged' %}
                                     <span class="badge badge-red">Flagged</span>
@@ -70,7 +70,7 @@
                                     <span class="badge badge-neutral">{{ c.status|default('—') }}</span>
                                 {% endif %}
                             </td>
-                            <td style="color:var(--text-muted);font-size:var(--text-sm)">{{ c.last_seen|default('—') }}</td>
+                            <td style="color:var(--text-muted);font-size:var(--text-sm)">{{ c.last_session_date.strftime('%b %d, %Y') if c.last_session_date else '—' }}</td>
                         </tr>
                         {% endfor %}
                     </tbody>

@@ -473,13 +473,30 @@ async def reports_page(request: Request):
     if not user:
         return RedirectResponse("/web/login", status_code=302)
 
+    # Parse optional date filters
+    from_date = request.query_params.get("from")
+    to_date = request.query_params.get("to")
+
     async with async_session_maker() as db:
-        result = await db.execute(
-            select(Session).where(
-                Session.org_id == user.org_id,
-                Session.status.in_(["completed", "active"]),
-            ).order_by(Session.started_at.desc())
+        query = select(Session).where(
+            Session.org_id == user.org_id,
+            Session.status.in_(["completed", "active"]),
         )
+
+        if from_date:
+            try:
+                from_dt = datetime.strptime(from_date, "%Y-%m-%d")
+                query = query.where(Session.started_at >= from_dt)
+            except ValueError:
+                pass
+        if to_date:
+            try:
+                to_dt = datetime.strptime(to_date, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
+                query = query.where(Session.started_at <= to_dt)
+            except ValueError:
+                pass
+
+        result = await db.execute(query.order_by(Session.started_at.desc()))
         sessions = result.scalars().all()
 
         for s in sessions:
@@ -802,3 +819,36 @@ async def session_report(request: Request, session_id: str):
         "precheck_items": [],
     })
 
+
+# ── Badge Endpoint (no auth, for embedding) ──
+
+@router.get("/badge/{org_id}", response_class=HTMLResponse)
+async def badge_endpoint(org_id: str):
+    """Return an SVG badge showing org's average integrity score. No auth required."""
+    async with async_session_maker() as db:
+        result = await db.execute(
+            select(Session).where(Session.org_id == org_id, Session.status.in_(["completed", "active"]))
+        )
+        sessions = result.scalars().all()
+
+    scores = [s.integrity_score for s in sessions if s.integrity_score is not None]
+    avg = int(sum(scores) / len(scores)) if scores else 100
+    count = len(sessions)
+
+    if avg >= 80:
+        color = "#2D5016"
+        label = "Verified"
+    elif avg >= 50:
+        color = "#C4890D"
+        label = "Review"
+    else:
+        color = "#B8352E"
+        label = "Flagged"
+
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="190" height="36" viewBox="0 0 190 36">
+  <rect width="190" height="36" rx="6" fill="#FAF8F4" stroke="#D4CFC4" stroke-width="1"/>
+  <text x="10" y="23" font-family="Inter,sans-serif" font-size="12" font-weight="600" fill="#2C2C2C">🛡️ DeGhost</text>
+  <rect x="90" y="6" width="90" height="24" rx="4" fill="{color}"/>
+  <text x="135" y="22" font-family="Inter,sans-serif" font-size="11" font-weight="600" fill="white" text-anchor="middle">{label} · {avg}%</text>
+</svg>"""
+    return HTMLResponse(content=svg, media_type="image/svg+xml")

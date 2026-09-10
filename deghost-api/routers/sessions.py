@@ -109,7 +109,17 @@ async def join_session(request: SessionJoin, db: AsyncSession = Depends(get_db))
 
     session_token = create_access_token(data={"session_id": str(session.id)})
 
-    return {"session_token": session_token, "session_id": str(session.id)}
+    return {
+        "session_token": session_token,
+        "session_id": str(session.id),
+        "code": session.code,
+        "candidate_name": session.candidate_name,
+        "position": session.position,
+        "platform": session.platform,
+        "integrity_score": session.integrity_score,
+        "status": session.status,
+        "org_id": session.org_id,
+    }
 
 
 @router.patch("/sessions/{session_id}/end", response_model=SessionResponse)

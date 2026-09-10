@@ -1,13 +1,50 @@
 import json
+import logging
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Header
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from database import get_db
-from models import Alert, Session
+from database import get_db, async_session_maker
+from models import Alert, Session, Webhook
 from typing import Dict, Any, Optional
 from jose import jwt, JWTError
 from config import settings
 from routers.websocket_router import manager
+
+logger = logging.getLogger(__name__)
+
+
+async def dispatch_webhooks(org_id: str, event_type: str, payload: dict):
+    """Fire webhook POSTs to all configured webhooks for the org (best-effort, non-blocking)."""
+    try:
+        async with async_session_maker() as db:
+            result = await db.execute(
+                select(Webhook).where(Webhook.org_id == org_id, Webhook.active == 1)
+            )
+            webhooks = result.scalars().all()
+
+        async with httpx.AsyncClient(timeout=10) as client:
+            for wh in webhooks:
+                # Check if this webhook subscribes to this event type
+                if wh.events:
+                    subscribed = [e.strip() for e in wh.events.split(",")]
+                    if event_type not in subscribed and "all" not in subscribed:
+                        continue
+                try:
+                    headers = {"Content-Type": "application/json"}
+                    if wh.secret:
+                        import hashlib, hmac
+                        body = json.dumps(payload)
+                        sig = hmac.new(wh.secret.encode(), body.encode(), hashlib.sha256).hexdigest()
+                        headers["X-DeGhost-Signature"] = sig
+                    await client.post(wh.url, json={
+                        "event": event_type,
+                        "data": payload,
+                    }, headers=headers)
+                except Exception as e:
+                    logger.warning(f"Webhook dispatch failed for {wh.url}: {e}")
+    except Exception as e:
+        logger.warning(f"Webhook dispatch error: {e}")
 
 router = APIRouter()
 
@@ -65,6 +102,12 @@ async def ingest_alert(alert_data: Dict[str, Any], authorization: Optional[str] 
         status="active",
     )
     db.add(new_alert)
+
+    # Update session integrity score immediately (don't wait for heartbeat)
+    alert_integrity = alert_data.get("integrity_score")
+    if alert_integrity is not None and alert_integrity < (session_obj.integrity_score or 100):
+        session_obj.integrity_score = alert_integrity
+
     await db.commit()
     await db.refresh(new_alert)
 
@@ -76,10 +119,22 @@ async def ingest_alert(alert_data: Dict[str, Any], authorization: Optional[str] 
             "alert_type": new_alert.alert_type,
             "tool_name": new_alert.tool_name,
             "risk_score": new_alert.risk_score,
+            "integrity_score": alert_integrity or session_obj.integrity_score,
             "process_name": new_alert.process_name,
             "detected_at": str(new_alert.detected_at),
         }
     })
+
+    # Dispatch webhooks (best-effort, non-blocking)
+    import asyncio
+    asyncio.ensure_future(dispatch_webhooks(session_obj.org_id, "alert.created", {
+        "alert_id": str(new_alert.id),
+        "session_id": session_id,
+        "alert_type": new_alert.alert_type,
+        "tool_name": new_alert.tool_name,
+        "risk_score": new_alert.risk_score,
+        "integrity_score": alert_integrity or session_obj.integrity_score,
+    }))
 
     return {"status": "received", "alert_id": str(new_alert.id)}
 

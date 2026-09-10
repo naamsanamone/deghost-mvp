@@ -301,8 +301,10 @@ async def calendar_sync(request: Request):
                 end_str = end_raw.get("dateTime") or end_raw.get("date")
                 if start_str:
                     start_dt = datetime.fromisoformat(start_str.replace("Z", "+00:00"))
+                    start_dt = start_dt.replace(tzinfo=None)  # Strip tz for naive column
                 if end_str:
                     end_dt = datetime.fromisoformat(end_str.replace("Z", "+00:00"))
+                    end_dt = end_dt.replace(tzinfo=None)  # Strip tz for naive column
             except Exception:
                 pass
 

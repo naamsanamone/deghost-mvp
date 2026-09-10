@@ -41,7 +41,7 @@
             <div class="info-banner animate__animated animate__fadeInUp" style="margin-bottom:var(--space-6)">
                 <div style="display:flex;align-items:center;gap:var(--space-3)">
                     <i data-lucide="info" style="width:18px;height:18px;color:var(--accent-blue)"></i>
-                    <span>Tracking <strong>{{ detection_count|default(0) }}</strong> tool detections across <strong>{{ category_count|default(0) }}</strong> categories.</span>
+                    <span>Tracking <strong>{{ total_tools|default(0) }}</strong> tool signatures across <strong>{{ total_categories|default(0) }}</strong> categories.</span>
                 </div>
             </div>
 

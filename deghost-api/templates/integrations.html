@@ -72,6 +72,18 @@
                         </div>
 
                         {% if api_key_display %}
+                        {% if new_api_key %}
+                        <div class="info-banner" style="margin-bottom:20px;background:#f0fdf4;border-color:#2D5016">
+                            <i data-lucide="alert-circle" style="width:14px;height:14px;flex-shrink:0;color:#2D5016"></i>
+                            <div>
+                                <strong style="color:#2D5016">Your new API key (shown once only):</strong>
+                                <div class="code-block" style="margin-top:8px;padding:10px 16px;font-size:14px;word-break:break-all;background:#fff" id="newApiKeyValue">{{ new_api_key }}</div>
+                                <button class="btn btn-secondary" style="margin-top:8px" onclick="navigator.clipboard.writeText(document.getElementById('newApiKeyValue').textContent.trim()); this.textContent='Copied!'; setTimeout(() => this.innerHTML='<i data-lucide=\'clipboard\' style=\'width:14px;height:14px\'></i> Copy Key', 1500)">
+                                    <i data-lucide="clipboard" style="width:14px;height:14px"></i> Copy Key
+                                </button>
+                            </div>
+                        </div>
+                        {% endif %}
                         <div class="info-banner" style="margin-bottom:20px">
                             <i data-lucide="info" style="width:14px;height:14px;flex-shrink:0"></i>
                             <span>Keep your API key secret. It grants full access to your workspace.</span>
@@ -111,7 +123,7 @@
                             <i data-lucide="plus-circle" style="width:18px;height:18px;color:var(--text-muted)"></i>
                             <h3 style="margin:0;font-size:15px;font-weight:600">Add Webhook</h3>
                         </div>
-                        <form method="POST" action="/web/integrations/webhooks">
+                        <form method="POST" action="/web/integrations/webhook">
                             <div class="form-group">
                                 <label class="form-label">ENDPOINT URL</label>
                                 <input type="url" name="url" class="form-input" placeholder="https://your-app.com/webhook" required>
@@ -164,15 +176,15 @@
                                     </td>
                                     <td>
                                         {% if wh.events %}
-                                            {% for ev in wh.events %}
-                                            <span class="badge badge-neutral" style="margin:2px">{{ ev }}</span>
+                                            {% for ev in wh.events.split(',') if wh.events %}
+                                            <span class="badge badge-neutral" style="margin:2px">{{ ev.strip() }}</span>
                                             {% endfor %}
                                         {% else %}
                                         <span style="color:var(--text-muted)">—</span>
                                         {% endif %}
                                     </td>
                                     <td>
-                                        <form method="POST" action="/web/integrations/webhooks/{{ wh.id }}/delete" style="margin:0">
+                                        <form method="POST" action="/web/integrations/webhook/{{ wh.id }}/delete" style="margin:0">
                                             <button type="submit" class="btn btn-ghost" style="color:#B8352E;font-size:13px">
                                                 <i data-lucide="trash-2" style="width:14px;height:14px"></i> Delete
                                             </button>

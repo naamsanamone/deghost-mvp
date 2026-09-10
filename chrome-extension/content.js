@@ -242,7 +242,16 @@
       });
       if (resp.ok) {
         const data = await resp.json();
-        state.session = data;
+        state.session = {
+          session_id: data.session_id,
+          session_token: data.session_token,
+          code: data.code,
+          candidate_name: data.candidate_name || "Unknown",
+          position: data.position || "",
+          platform: data.platform || "",
+          integrity_score: data.integrity_score || 100,
+          status: data.status || "active",
+        };
         state.status = "live";
         updateUI();
       }
