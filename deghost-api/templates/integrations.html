@@ -73,29 +73,31 @@
 
                         {% if api_key_display %}
                         {% if new_api_key %}
-                        <div class="info-banner" style="margin-bottom:20px;background:#f0fdf4;border-color:#2D5016">
-                            <i data-lucide="alert-circle" style="width:14px;height:14px;flex-shrink:0;color:#2D5016"></i>
-                            <div>
-                                <strong style="color:#2D5016">Your new API key (shown once only):</strong>
-                                <div class="code-block" style="margin-top:8px;padding:10px 16px;font-size:14px;word-break:break-all;background:#fff" id="newApiKeyValue">{{ new_api_key }}</div>
-                                <button class="btn btn-secondary" style="margin-top:8px" onclick="navigator.clipboard.writeText(document.getElementById('newApiKeyValue').textContent.trim()); this.textContent='Copied!'; setTimeout(() => this.innerHTML='<i data-lucide=\'clipboard\' style=\'width:14px;height:14px\'></i> Copy Key', 1500)">
+                        <div style="background:#F0FDF4;border:1.5px solid #22C55E;border-radius:10px;padding:18px 20px;margin-bottom:20px">
+                            <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+                                <i data-lucide="check-circle-2" style="width:18px;height:18px;color:#16A34A"></i>
+                                <strong style="color:#15803D;font-size:14px">Your new API key (shown once only — copy now):</strong>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                                <code style="flex:1;min-width:0;padding:10px 14px;font-size:14px;font-family:var(--font-mono);background:#FFFFFF;border:1px solid #BBF7D0;border-radius:6px;word-break:break-all;color:#0F172A;font-weight:600" id="newApiKeyValue">{{ new_api_key }}</code>
+                                <button type="button" class="btn btn-primary" style="background:#16A34A;border-color:#16A34A;padding:10px 20px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border-radius:6px" onclick="navigator.clipboard.writeText(document.getElementById('newApiKeyValue').textContent.trim()); this.innerHTML='<i data-lucide=\'check\' style=\'width:14px;height:14px\'></i> Copied!'; if(typeof lucide!=='undefined') lucide.createIcons(); setTimeout(() => { this.innerHTML='<i data-lucide=\'clipboard\' style=\'width:14px;height:14px\'></i> Copy Key'; if(typeof lucide!=='undefined') lucide.createIcons(); }, 2000)">
                                     <i data-lucide="clipboard" style="width:14px;height:14px"></i> Copy Key
                                 </button>
                             </div>
                         </div>
                         {% endif %}
-                        <div class="info-banner" style="margin-bottom:20px">
-                            <i data-lucide="info" style="width:14px;height:14px;flex-shrink:0"></i>
-                            <span>Keep your API key secret. It grants full access to your workspace.</span>
-                        </div>
-                        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-                            <div class="code-block" style="flex:1;min-width:0;padding:10px 16px;font-size:14px;word-break:break-all" id="apiKeyValue">{{ api_key_display }}</div>
-                            <button class="btn btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('apiKeyValue').textContent.trim()); this.textContent='Copied!'; setTimeout(() => this.innerHTML='<i data-lucide=\'clipboard\' style=\'width:14px;height:14px\'></i> Copy', 1500)">
-                                <i data-lucide="clipboard" style="width:14px;height:14px"></i> Copy
-                            </button>
-                            <form method="POST" action="/web/integrations/api-key" style="margin:0">
-                                <button type="submit" class="btn btn-danger">
-                                    <i data-lucide="refresh-cw" style="width:14px;height:14px"></i> Regenerate
+
+                        <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;background:var(--bg-subtle,#F8FAFC);border:1px solid var(--border,#E2E8F0);border-radius:8px;gap:16px;flex-wrap:wrap">
+                            <div style="display:flex;align-items:center;gap:12px">
+                                <span style="display:inline-block;width:10px;height:10px;background:#22C55E;border-radius:50%"></span>
+                                <div>
+                                    <div style="font-weight:600;font-size:14px;color:var(--text-primary)">Active API Key Configured</div>
+                                    <div style="font-size:12px;color:var(--text-muted);margin-top:2px">Grants full programmatic access to your DeGhost workspace</div>
+                                </div>
+                            </div>
+                            <form method="POST" action="/web/integrations/api-key" style="margin:0" onsubmit="return confirm('Regenerating will revoke the current API key immediately. Any tools using it will stop working until updated. Are you sure?');">
+                                <button type="submit" class="btn btn-secondary" style="display:inline-flex;align-items:center;gap:6px;color:#B8352E;border-color:#FCA5A5">
+                                    <i data-lucide="refresh-cw" style="width:14px;height:14px"></i> Regenerate Key
                                 </button>
                             </form>
                         </div>
