@@ -73,29 +73,43 @@
 
                         {% if api_key_display %}
                         {% if new_api_key %}
-                        <div class="info-banner" style="margin-bottom:20px;background:#f0fdf4;border-color:#2D5016">
-                            <i data-lucide="alert-circle" style="width:14px;height:14px;flex-shrink:0;color:#2D5016"></i>
-                            <div>
-                                <strong style="color:#2D5016">Your new API key (shown once only):</strong>
-                                <div class="code-block" style="margin-top:8px;padding:10px 16px;font-size:14px;word-break:break-all;background:#fff" id="newApiKeyValue">{{ new_api_key }}</div>
-                                <button class="btn btn-secondary" style="margin-top:8px" onclick="navigator.clipboard.writeText(document.getElementById('newApiKeyValue').textContent.trim()); this.textContent='Copied!'; setTimeout(() => this.innerHTML='<i data-lucide=\'clipboard\' style=\'width:14px;height:14px\'></i> Copy Key', 1500)">
+                        <div style="background:#F0FDF4;border:1.5px solid #22C55E;border-radius:12px;padding:20px 24px;margin-bottom:24px;box-shadow:0 1px 3px rgba(0,0,0,0.04)">
+                            <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+                                <div style="width:36px;height:36px;border-radius:50%;background:#DCFCE7;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#16A34A">
+                                    <i data-lucide="check-circle-2" style="width:20px;height:20px"></i>
+                                </div>
+                                <div>
+                                    <div style="font-weight:700;font-size:15px;color:#15803D">API Key Generated Successfully</div>
+                                    <div style="font-size:13px;color:#166534;margin-top:2px">
+                                        Please copy and save your API key now. For security reasons, <strong>you will not be able to view it again</strong>.
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div style="display:flex;align-items:center;gap:10px;background:#FFFFFF;border:1.5px solid #86EFAC;border-radius:8px;padding:8px 12px">
+                                <span style="font-size:11px;font-weight:700;letter-spacing:0.05em;color:#15803D;background:#DCFCE7;padding:3px 8px;border-radius:4px;text-transform:uppercase;white-space:nowrap">New Key</span>
+                                <code style="flex:1;min-width:0;font-family:var(--font-mono);font-size:14px;color:#0F172A;font-weight:600;word-break:break-all;user-select:all" id="newApiKeyValue">{{ new_api_key }}</code>
+                                <button type="button" class="btn btn-primary" style="background:#16A34A;border-color:#16A34A;display:inline-flex;align-items:center;gap:6px;padding:9px 20px;font-size:13px;font-weight:600;white-space:nowrap;border-radius:6px;cursor:pointer"
+                                        onclick="navigator.clipboard.writeText(document.getElementById('newApiKeyValue').textContent.trim()); this.innerHTML='<i data-lucide=\'check\' style=\'width:14px;height:14px\'></i> Copied!'; if(typeof lucide!=='undefined') lucide.createIcons(); setTimeout(() => { this.innerHTML='<i data-lucide=\'clipboard\' style=\'width:14px;height:14px\'></i> Copy Key'; if(typeof lucide!=='undefined') lucide.createIcons(); }, 2000)">
                                     <i data-lucide="clipboard" style="width:14px;height:14px"></i> Copy Key
                                 </button>
                             </div>
                         </div>
                         {% endif %}
+
                         <div class="info-banner" style="margin-bottom:20px">
-                            <i data-lucide="info" style="width:14px;height:14px;flex-shrink:0"></i>
-                            <span>Keep your API key secret. It grants full access to your workspace.</span>
+                            <i data-lucide="shield-alert" style="width:16px;height:16px;flex-shrink:0"></i>
+                            <span>Keep your API key secret. Anyone with this key has full programmatic access to your workspace.</span>
                         </div>
+
                         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-                            <div class="code-block" style="flex:1;min-width:0;padding:10px 16px;font-size:14px;word-break:break-all" id="apiKeyValue">{{ api_key_display }}</div>
-                            <button class="btn btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('apiKeyValue').textContent.trim()); this.textContent='Copied!'; setTimeout(() => this.innerHTML='<i data-lucide=\'clipboard\' style=\'width:14px;height:14px\'></i> Copy', 1500)">
-                                <i data-lucide="clipboard" style="width:14px;height:14px"></i> Copy
-                            </button>
-                            <form method="POST" action="/web/integrations/api-key" style="margin:0">
-                                <button type="submit" class="btn btn-danger">
-                                    <i data-lucide="refresh-cw" style="width:14px;height:14px"></i> Regenerate
+                            <div class="code-block" style="flex:1;min-width:0;padding:12px 16px;font-size:14px;font-family:var(--font-mono);display:flex;align-items:center;justify-content:space-between;border-radius:8px" id="apiKeyValue">
+                                <span style="color:var(--text-secondary);letter-spacing:1px">{{ api_key_display }}</span>
+                                <span class="badge badge-green" style="font-size:11px;padding:2px 8px">Active</span>
+                            </div>
+                            <form method="POST" action="/web/integrations/api-key" style="margin:0" onsubmit="return confirm('Regenerating will revoke the current API key immediately. Any integrations using it will stop working until updated. Proceed?');">
+                                <button type="submit" class="btn btn-danger" style="display:inline-flex;align-items:center;gap:6px">
+                                    <i data-lucide="refresh-cw" style="width:14px;height:14px"></i> Regenerate Key
                                 </button>
                             </form>
                         </div>

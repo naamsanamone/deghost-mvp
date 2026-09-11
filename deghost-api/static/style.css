@@ -776,7 +776,7 @@ a:hover { color: var(--accent-green-light); text-decoration: underline; }
 .info-banner {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: var(--space-3);
     padding: var(--space-4) var(--space-6);
     background: var(--accent-green-bg);
     border: 1px solid var(--accent-green-border);
