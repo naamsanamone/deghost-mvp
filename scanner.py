@@ -313,6 +313,7 @@ alerted_hwnds = set()
 alerted_pids = {}           # pid -> timestamp
 alerted_exes = {}           # file_hash -> timestamp
 alerted_exe_paths = {}      # exe_path -> timestamp
+alerted_tools = {}          # tool_name -> timestamp (prevents multi-process flood)
 DEDUP_WINDOW = 30           # seconds — allow re-detection after this
 _alert_lock = threading.Lock()  # Prevents race condition between detection threads
 
@@ -592,19 +593,28 @@ def match_known_tool(exe_path, process_name=""):
     # Normalize inputs
     name_lower = process_name.lower().replace('.exe', '').strip() if process_name else ""
     path_lower = exe_path.lower() if exe_path else ""
-    
+
+    # Self-whitelist: DeGhost itself and common dev binaries never match cheat DB
+    if "deghost" in name_lower or "deghost" in os.path.basename(path_lower):
+        return None
+    if name_lower in ("python", "pythonw", "uvicorn", "node", "cmd", "powershell", "pwsh", "conhost"):
+        return None
+
+    # Clean path to avoid parent directories (like .gemini workspace) from triggering false positives
+    cleaned_path = path_lower.replace(".gemini", "")
+
     # Check each known tool pattern
     for pattern, tool_info in KNOWN_TOOLS.items():
         # Exact match on process name (most reliable)
         if name_lower and pattern == name_lower:
             return tool_info
-        # Substring match on process name
-        if name_lower and pattern in name_lower:
+        # Substring match on process name (minimum length 3 to avoid tiny false matches)
+        if name_lower and len(pattern) >= 3 and pattern in name_lower:
             return tool_info
         # Substring match on full exe path (catches disguised names)
-        if path_lower and pattern in path_lower:
+        if cleaned_path and pattern in cleaned_path:
             return tool_info
-    
+
     return None
 
 def get_file_hash(filepath):
@@ -2811,6 +2821,10 @@ def start_process_watcher():
                 proc_name = current.get(pid, '')
                 name_base = proc_name.replace('.exe', '').strip().lower()
 
+                # Ignore DeGhost itself and common development tools
+                if "deghost" in name_base or name_base in ("python", "pythonw", "uvicorn", "node", "cmd", "powershell", "pwsh", "conhost"):
+                    continue
+
                 # Check 1: Process name against cheat DB
                 is_suspicious = any(cheat in name_base for cheat in KNOWN_CHEAT_PROCESSES)
 
@@ -2824,9 +2838,11 @@ def start_process_watcher():
                             buf = ctypes.create_unicode_buffer(260)
                             if psapi.GetModuleFileNameExW(hProc, 0, buf, 260):
                                 path_lower = buf.value.lower()
-                                is_suspicious = any(
-                                    cheat in path_lower for cheat in KNOWN_CHEAT_PROCESSES
-                                )
+                                if "deghost" not in path_lower:
+                                    cleaned_p = path_lower.replace(".gemini", "")
+                                    is_suspicious = any(
+                                        cheat in cleaned_p for cheat in KNOWN_CHEAT_PROCESSES
+                                    )
                             kernel32.CloseHandle(hProc)
                     except Exception:
                         pass
@@ -2850,25 +2866,31 @@ def start_process_watcher():
                     except Exception:
                         pass
                     tool_info = match_known_tool(exe_path_for_match, proc_name)
-                    if tool_info and pid not in alerted_pids:
+                    if tool_info:
+                        now_t = time.time()
+                        tool_name = tool_info["name"]
                         with _alert_lock:
                             if pid not in alerted_pids:
-                                alerted_pids[pid] = time.time()
-                                evidence = {
-                                    "timestamp": datetime.now().isoformat(),
-                                    "session_id": CLOUD_SESSION_ID or SESSION_ID,
-                                    "alert_type": "PROCESS_DETECTED",
-                                    "detection_method": "PROCESS_WATCH",
-                                    "process_name": proc_name,
-                                    "exe_path": exe_path_for_match or "Unknown",
-                                    "pid": pid,
-                                    "risk_score": 50 + tool_info.get("risk_boost", 0),
-                                    "risk_level": "HIGH",
-                                    "tool_name": tool_info["name"],
-                                    "tool_category": tool_info.get("category"),
-                                }
-                                send_alert(evidence)
-                                session_events.append(evidence)
+                                alerted_pids[pid] = now_t
+                                # Deduplicate per tool name so multi-process apps don't flood 10+ alerts
+                                last_t = alerted_tools.get(tool_name, 0)
+                                if now_t - last_t >= DEDUP_WINDOW:
+                                    alerted_tools[tool_name] = now_t
+                                    evidence = {
+                                        "timestamp": datetime.now().isoformat(),
+                                        "session_id": CLOUD_SESSION_ID or SESSION_ID,
+                                        "alert_type": "PROCESS_DETECTED",
+                                        "detection_method": "PROCESS_WATCH",
+                                        "process_name": proc_name,
+                                        "exe_path": exe_path_for_match or "Unknown",
+                                        "pid": pid,
+                                        "risk_score": 50 + tool_info.get("risk_boost", 0),
+                                        "risk_level": "HIGH",
+                                        "tool_name": tool_info["name"],
+                                        "tool_category": tool_info.get("category"),
+                                    }
+                                    send_alert(evidence)
+                                    session_events.append(evidence)
 
             # Update baseline
             known_pids = current_pids
