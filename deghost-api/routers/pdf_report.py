@@ -70,13 +70,27 @@ class DeGhostReport(FPDF):
         self.set_fill_color(*GREEN)
         self.rect(0, 0, 210, 28, "F")
 
-        # Shield icon (drawn with simple shapes)
+        # Shield icon drawn with lines
         self.set_draw_color(255, 255, 255)
-        self.set_line_width(0.5)
-        # Simple shield outline
-        cx, cy = 18, 14
         self.set_fill_color(255, 255, 255)
-        self.ellipse(cx - 5, cy - 6, 10, 12, "D")
+        self.set_line_width(0.6)
+        # Shield body (pentagon-like shape)
+        cx, cy = 17, 14
+        shield_pts = [
+            (cx, cy - 7),       # top center
+            (cx + 5, cy - 4),   # top right
+            (cx + 5, cy + 1),   # mid right
+            (cx + 3, cy + 4),   # lower right
+            (cx, cy + 6),       # bottom center
+            (cx - 3, cy + 4),   # lower left
+            (cx - 5, cy + 1),   # mid left
+            (cx - 5, cy - 4),   # top left
+        ]
+        self.polygon(shield_pts, "D")
+        # Checkmark inside shield
+        self.set_line_width(0.8)
+        self.line(cx - 2, cy, cx - 0.5, cy + 2)
+        self.line(cx - 0.5, cy + 2, cx + 3, cy - 2)
 
         # Title text
         self.set_text_color(255, 255, 255)
