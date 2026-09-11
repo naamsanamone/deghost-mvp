@@ -776,23 +776,27 @@ async def generate_api_key_web(request: Request):
 
 
 @router.post("/web/integrations/webhook")
-async def add_webhook(request: Request, url: str = Form(...), events: str = Form("")):
+async def add_webhook(request: Request, url: str = Form(...)):
     user = await get_web_user(request)
     if not user:
         return RedirectResponse("/web/login", status_code=302)
+
+    form = await request.form()
+    event_list = form.getlist("events")
+    events_str = ",".join(event_list) if event_list else "all"
 
     async with async_session_maker() as db:
         import secrets
         new_wh = Webhook(
             org_id=user.org_id,
-            url=url,
-            events=events,
+            url=url.strip(),
+            events=events_str,
             secret=secrets.token_hex(16),
         )
         db.add(new_wh)
         await db.commit()
 
-    return RedirectResponse("/web/integrations", status_code=302)
+    return RedirectResponse("/web/integrations?tab=webhooks", status_code=302)
 
 
 @router.post("/web/integrations/webhook/{webhook_id}/delete")
@@ -808,7 +812,7 @@ async def delete_webhook(request: Request, webhook_id: str):
             await db.delete(wh)
             await db.commit()
 
-    return RedirectResponse("/web/integrations", status_code=302)
+    return RedirectResponse("/web/integrations?tab=webhooks", status_code=302)
 
 
 # ── HTMX Partials ──

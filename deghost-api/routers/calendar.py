@@ -42,7 +42,7 @@ async def get_web_user_from_request(request: Request):
         if not user_id:
             return None
         async with async_session_maker() as db:
-            result = await db.execute(select(User).where(User.id == user_id))
+            result = await db.execute(select(User).where((User.email == user_id) | (User.id == user_id)))
             return result.scalar_one_or_none()
     except JWTError:
         return None

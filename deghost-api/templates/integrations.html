@@ -39,7 +39,7 @@
             </div>
 
             <!-- Tabbed Interface -->
-            <div x-data="{ tab: 'apikeys' }">
+            <div x-data="{ tab: new URLSearchParams(window.location.search).get('tab') || 'apikeys' }">
                 <div class="tabs" style="margin-bottom:24px">
                     <button class="tab-btn" :class="tab === 'apikeys' && 'active'" @click="tab = 'apikeys'">
                         <i data-lucide="key" style="width:14px;height:14px"></i> API Keys
