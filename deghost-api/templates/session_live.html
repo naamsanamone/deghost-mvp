@@ -29,9 +29,11 @@
             <div class="session-header animate__animated animate__fadeInUp">
                 <div>
                     <h1 class="page-title">
-                        {% if session.status == 'active' %}
-                        <span style="display:inline-block;width:10px;height:10px;background:#22C55E;border-radius:50%;margin-right:var(--space-2);animation:pulse 2s infinite"></span>
-                        {% endif %}
+                        <span id="session-pulse-dot">
+                            {% if session.status == 'active' %}
+                            <span style="display:inline-block;width:10px;height:10px;background:#22C55E;border-radius:50%;margin-right:var(--space-2);animation:pulse 2s infinite"></span>
+                            {% endif %}
+                        </span>
                         {{ session.candidate_name or 'Unknown Candidate' }}
                     </h1>
                     <div class="session-meta">
@@ -43,13 +45,15 @@
                         <a href="/join/{{ session.code }}" target="_blank" class="btn btn-secondary btn-sm" style="padding:2px 8px;font-size:11px;margin-left:4px;vertical-align:middle;text-decoration:none">
                             <i data-lucide="external-link" style="width:12px;height:12px"></i> Candidate View
                         </a> ·
-                        {% if session.status == 'active' %}
-                            <span class="status-dot live">Live</span>
-                        {% elif session.status == 'completed' %}
-                            <span class="status-dot completed">Completed</span>
-                        {% else %}
-                            <span class="status-dot pending">{{ session.status|title }}</span>
-                        {% endif %}
+                        <span id="session-status-badge">
+                            {% if session.status == 'active' %}
+                                <span class="status-dot live">Live</span>
+                            {% elif session.status == 'completed' %}
+                                <span class="status-dot completed">Completed</span>
+                            {% else %}
+                                <span class="status-dot pending">{{ session.status|title }}</span>
+                            {% endif %}
+                        </span>
                         {% if session.precheck_passed == 'passed' %}
                             · <span class="badge-green">✓ Pre-check Passed</span>
                         {% elif session.precheck_passed == 'failed' %}

@@ -139,6 +139,19 @@ async def ingest_alert(alert_data: Dict[str, Any], authorization: Optional[str] 
     return {"status": "received", "alert_id": str(new_alert.id)}
 
 
+import time
+
+_last_heartbeat: Dict[str, float] = {}
+
+def get_last_heartbeat(session_id: str) -> float:
+    """Return the unix timestamp of the last received heartbeat for session_id."""
+    return _last_heartbeat.get(str(session_id), 0.0)
+
+def clear_heartbeat(session_id: str):
+    """Remove heartbeat tracking when session ends."""
+    _last_heartbeat.pop(str(session_id), None)
+
+
 @router.post("/heartbeat")
 async def ingest_heartbeat(heartbeat_data: Dict[str, Any], authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_db)):
     """Receive heartbeat from scanner, update session integrity score. Requires valid token."""
@@ -147,6 +160,7 @@ async def ingest_heartbeat(heartbeat_data: Dict[str, Any], authorization: Option
     score = integrity.get("score", 100)
 
     if session_id:
+        _last_heartbeat[str(session_id)] = time.time()
         result = await db.execute(select(Session).where(Session.id == session_id))
         session = result.scalar_one_or_none()
         if session:

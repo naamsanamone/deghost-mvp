@@ -13,11 +13,23 @@ from database import async_session_maker
 from jose import jwt, JWTError
 from config import settings
 import os
+import time
+from routers.alerts import get_last_heartbeat
 
 logger = logging.getLogger("deghost.web")
 
 router = APIRouter()
 templates = Jinja2Templates(directory=os.path.join(os.path.dirname(os.path.dirname(__file__)), "templates"))
+
+
+async def check_session_liveness(session, db):
+    """If session is marked active but has received no heartbeat for > 8s, mark it completed."""
+    if session and session.status == "active" and session.started_at:
+        last_hb = get_last_heartbeat(session.id)
+        if last_hb > 0 and (time.time() - last_hb) > 8:
+            session.status = "completed"
+            session.ended_at = datetime.utcnow()
+            await db.commit()
 
 
 def render(request, name, context=None, status_code=200):
@@ -255,6 +267,8 @@ async def session_live(request: Request, session_id: str):
         session = result.scalar_one_or_none()
         if not session:
             return RedirectResponse("/web/dashboard", status_code=302)
+
+        await check_session_liveness(session, db)
 
         alerts_result = await db.execute(
             select(Alert).where(Alert.session_id == session_id).order_by(Alert.detected_at.desc())
@@ -733,6 +747,8 @@ async def session_score_partial(request: Request, session_id: str):
     async with async_session_maker() as db:
         result = await db.execute(select(Session).where(Session.id == session_id, Session.org_id == user.org_id))
         session = result.scalar_one_or_none()
+        if session:
+            await check_session_liveness(session, db)
 
     if not session:
         return HTMLResponse("")

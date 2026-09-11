@@ -156,6 +156,12 @@ async def scanner_end_session(session_id: str, data: dict | None = None, db: Asy
         session.integrity_score = data["integrity"].get("score", session.integrity_score)
     await db.commit()
 
+    try:
+        from routers.alerts import clear_heartbeat
+        clear_heartbeat(session_id)
+    except Exception:
+        pass
+
     return {"status": "ended", "session_id": session_id}
 
 

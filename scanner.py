@@ -3239,7 +3239,9 @@ def run_precheck():
             print()
             print(f"  {fail_count} issue(s) found that must be resolved.")
             print("  Please close the detected tools, then:")
-            print()
+            if not sys.stdin or not hasattr(sys.stdin, "isatty") or not sys.stdin.isatty():
+                print("  Non-interactive mode: proceeding...")
+                break
             try:
                 user_input = input("  Press Enter to re-check, or type 'skip' to proceed anyway: ").strip().lower()
                 if user_input == 'skip':
@@ -3377,6 +3379,7 @@ def run_scanner():
 
 def end_cloud_session():
     """Notify cloud API that the session has ended."""
+    global CLOUD_CONNECTED
     if not CLOUD_CONNECTED or not CLOUD_SESSION_ID:
         return
     try:
@@ -3395,10 +3398,28 @@ def end_cloud_session():
             },
             method='POST',
         )
-        urllib.request.urlopen(req, timeout=5)
+        urllib.request.urlopen(req, timeout=3)
         print("  [Cloud] Session ended in cloud")
+        CLOUD_CONNECTED = False
     except Exception as e:
         print(f"  [Cloud] Failed to end session: {e}")
+
+
+# Register atexit handler so Python exits cleanly notify the cloud
+import atexit
+atexit.register(end_cloud_session)
+atexit.register(save_session_summary)
+
+# Windows Console Handler for clean shutdown on Ctrl+C or window close ([X] button)
+PHANDLER_ROUTINE = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.DWORD)
+
+def _win_console_ctrl_handler(dwCtrlType):
+    end_cloud_session()
+    save_session_summary()
+    return False
+
+_console_ctrl_handler_ref = PHANDLER_ROUTINE(_win_console_ctrl_handler)
+kernel32.SetConsoleCtrlHandler(_console_ctrl_handler_ref, True)
 
 
 # ═══════════════════════════════════════════
@@ -3410,6 +3431,9 @@ if __name__ == "__main__":
         run_scanner()
     except KeyboardInterrupt:
         print("\n[Scanner] Stopped by user.")
-        end_cloud_session()   # Signal cloud FIRST (before anything that might crash)
+    except Exception as e:
+        print(f"\n[Scanner] Exited: {e}")
+    finally:
+        end_cloud_session()
         save_session_summary()
         print(f"[Scanner] Total alerts this session: {len(session_events)}")
