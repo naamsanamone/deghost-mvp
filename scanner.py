@@ -223,6 +223,15 @@ def detect_interview_platform():
     return detected
 
 
+def normalize_tool_family(name):
+    """Normalize tool name to its core family to prevent multiple deductions for helpers/subprocesses."""
+    lower = (name or "").lower()
+    for fam in ("parakeet", "finalround", "lockedin", "interviewcoder", "cluely", "interviewpilot", "claude", "chatgpt", "gemini"):
+        if fam in lower:
+            return fam
+    return lower
+
+
 # Deduction rules by risk score
 def deduct_integrity(alert_type, risk_score, tool_name):
     """Deduct from integrity score based on detection severity.
@@ -232,8 +241,10 @@ def deduct_integrity(alert_type, risk_score, tool_name):
     if alert_type not in SCORE_AFFECTING_ALERTS:
         return  # Informational only — no score impact
 
-    # Prevent duplicate deductions for same tool
-    if tool_name in [d["tool"] for d in _integrity_deductions]:
+    family = normalize_tool_family(tool_name)
+
+    # Prevent duplicate deductions for same tool family (e.g. Parakeet + pmodule + child PIDs)
+    if family in [normalize_tool_family(d["tool"]) for d in _integrity_deductions]:
         return
 
     # Calculate deduction based on risk score
@@ -3250,6 +3261,16 @@ def run_scanner():
       Layer 2: Process creation watcher (CreateToolhelp32Snapshot, 500ms)
       Layer 3: Polling fallback (EnumWindows, every 5s)
     """
+    # Single-instance guard (prevents multiple scanner processes from fighting over the same session)
+    global _single_instance_mutex
+    ERROR_ALREADY_EXISTS = 183
+    _single_instance_mutex = kernel32.CreateMutexW(None, False, "Global\\DeGhost_Scanner_SingleInstance_Mutex")
+    if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
+        print("\n  [Notice] DeGhost Scanner is already running in another window.")
+        print("  Please close the other scanner before opening a new one.\n")
+        time.sleep(3)
+        sys.exit(0)
+
     ensure_log_dir()
 
     print("=" * 55)

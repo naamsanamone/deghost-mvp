@@ -105,7 +105,7 @@ async def ingest_alert(alert_data: Dict[str, Any], authorization: Optional[str] 
 
     # Update session integrity score immediately (don't wait for heartbeat)
     alert_integrity = alert_data.get("integrity_score")
-    if alert_integrity is not None and alert_integrity < (session_obj.integrity_score or 100):
+    if alert_integrity is not None:
         session_obj.integrity_score = alert_integrity
 
     await db.commit()
