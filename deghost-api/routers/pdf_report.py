@@ -70,27 +70,32 @@ class DeGhostReport(FPDF):
         self.set_fill_color(*GREEN)
         self.rect(0, 0, 210, 28, "F")
 
-        # Shield icon drawn with lines
+        # Shield icon — matches the web UI SVG shield with checkmark
+        cx, cy = 17, 14
+        sw, sh = 5.5, 7  # shield half-width and half-height
+
+        # Shield outline (white on green) — pointed bottom like web SVG
         self.set_draw_color(255, 255, 255)
         self.set_fill_color(255, 255, 255)
-        self.set_line_width(0.6)
-        # Shield body (pentagon-like shape)
-        cx, cy = 17, 14
         shield_pts = [
-            (cx, cy - 7),       # top center
-            (cx + 5, cy - 4),   # top right
-            (cx + 5, cy + 1),   # mid right
-            (cx + 3, cy + 4),   # lower right
-            (cx, cy + 6),       # bottom center
-            (cx - 3, cy + 4),   # lower left
-            (cx - 5, cy + 1),   # mid left
-            (cx - 5, cy - 4),   # top left
+            (cx, cy - sh),           # top center
+            (cx + sw, cy - sh + 3),  # top right
+            (cx + sw, cy),           # mid right
+            (cx + 3, cy + sh - 2),   # lower right curve
+            (cx, cy + sh),           # bottom point
+            (cx - 3, cy + sh - 2),   # lower left curve
+            (cx - sw, cy),           # mid left
+            (cx - sw, cy - sh + 3),  # top left
         ]
-        self.polygon(shield_pts, "D")
-        # Checkmark inside shield
-        self.set_line_width(0.8)
-        self.line(cx - 2, cy, cx - 0.5, cy + 2)
-        self.line(cx - 0.5, cy + 2, cx + 3, cy - 2)
+        # Light fill inside shield (semi-white on green = lighter green)
+        self.set_fill_color(70, 120, 55)  # slightly lighter than header green
+        self.polygon(shield_pts, "DF")
+
+        # Checkmark inside shield (white, thick)
+        self.set_draw_color(255, 255, 255)
+        self.set_line_width(1.0)
+        self.line(cx - 2.2, cy + 0.5, cx - 0.3, cy + 2.5)   # short leg
+        self.line(cx - 0.3, cy + 2.5, cx + 2.8, cy - 1.5)    # long leg
 
         # Title text
         self.set_text_color(255, 255, 255)
