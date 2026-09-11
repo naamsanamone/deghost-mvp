@@ -1005,29 +1005,58 @@ async def download_candidate_launcher(request: Request, code: str):
     base_url = str(request.base_url).rstrip("/")
 
     bat_content = f"""@echo off
+chcp 65001 >nul 2>&1
 title DeGhost Interview Integrity Scanner
-echo =======================================================
-echo          DeGhost Scanner - Session {clean_code}
-echo =======================================================
-echo.
-echo Preparing environment check...
-echo.
+cd /d "%~dp0"
 
-if not exist "DeGhost-Scanner.exe" (
-    echo [1/2] Downloading scanner binary (8.7 MB)...
-    powershell -NoProfile -Command "Invoke-WebRequest -Uri '{base_url}/download/scanner' -OutFile 'DeGhost-Scanner.exe'"
-)
+echo.
+echo  ========================================================
+echo   DeGhost Scanner - Session {clean_code}
+echo  ========================================================
+echo.
+echo  Preparing environment check...
+echo.
 
 if exist "DeGhost-Scanner.exe" (
-    echo [2/2] Launching scanner for session {clean_code}...
-    echo.
-    "DeGhost-Scanner.exe" --code {clean_code} --cloud "{base_url}"
-) else (
-    echo.
-    echo [ERROR] Could not download DeGhost-Scanner.exe.
-    echo Please visit {base_url}/join/{clean_code} to download manually.
-    pause
+    echo  [OK] Scanner binary found locally.
+    goto :launch
 )
+
+echo  [1/2] Downloading scanner binary...
+echo.
+
+REM Try curl first (built into Win10+), then PowerShell fallback
+where curl >nul 2>&1
+if %ERRORLEVEL% equ 0 (
+    curl -L -o "DeGhost-Scanner.exe" "{base_url}/download/scanner" --progress-bar
+) else (
+    powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+        "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; ^
+         Invoke-WebRequest -Uri '{base_url}/download/scanner' -OutFile 'DeGhost-Scanner.exe' -UseBasicParsing"
+)
+
+if not exist "DeGhost-Scanner.exe" (
+    echo.
+    echo  [ERROR] Download failed.
+    echo  Please download manually from: {base_url}/join/{clean_code}
+    echo.
+    pause
+    exit /b 1
+)
+
+:launch
+echo.
+echo  [2/2] Launching scanner for session {clean_code}...
+echo  (Keep this window open during your interview)
+echo.
+"DeGhost-Scanner.exe" --code {clean_code} --cloud "{base_url}"
+
+echo.
+echo  ========================================================
+echo   Scanner has stopped. You may close this window.
+echo  ========================================================
+echo.
+pause
 """
     return Response(
         content=bat_content,
