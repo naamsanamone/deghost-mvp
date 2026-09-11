@@ -15,6 +15,7 @@ from config import settings
 import os
 import time
 from routers.alerts import get_last_heartbeat
+from routers.pdf_report import generate_session_pdf
 
 logger = logging.getLogger("deghost.web")
 
@@ -304,6 +305,80 @@ async def end_session(request: Request, session_id: str):
             await db.commit()
 
     return RedirectResponse(f"/web/sessions/{session_id}", status_code=302)
+
+
+# ── PDF Report Download ──
+
+@router.get("/web/sessions/{session_id}/report/pdf")
+async def download_session_pdf(request: Request, session_id: str):
+    """Generate and download a PDF integrity report for the session (requires login)."""
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    async with async_session_maker() as db:
+        result = await db.execute(select(Session).where(Session.id == session_id, Session.org_id == user.org_id))
+        session = result.scalar_one_or_none()
+        if not session:
+            return RedirectResponse("/web/dashboard", status_code=302)
+
+        alerts_result = await db.execute(
+            select(Alert).where(Alert.session_id == session_id).order_by(Alert.detected_at.asc())
+        )
+        alerts = alerts_result.scalars().all()
+
+    # Parse precheck results
+    precheck_items = []
+    if session.precheck_results:
+        try:
+            precheck_items = json_mod.loads(session.precheck_results)
+        except Exception:
+            pass
+
+    pdf_bytes = generate_session_pdf(session, alerts, precheck_items)
+    filename = f"DeGhost-Report-{session.code}-{session.candidate_name or 'candidate'}.pdf"
+    filename = filename.replace(" ", "_")
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/report/{session_id}")
+async def public_report_pdf(session_id: str):
+    """
+    Public shareable PDF report — no login required.
+    Hiring managers can use this link to download the report directly.
+    """
+    async with async_session_maker() as db:
+        result = await db.execute(select(Session).where(Session.id == session_id))
+        session = result.scalar_one_or_none()
+        if not session:
+            return HTMLResponse("<h3>Report not found.</h3>", status_code=404)
+
+        alerts_result = await db.execute(
+            select(Alert).where(Alert.session_id == session_id).order_by(Alert.detected_at.asc())
+        )
+        alerts = alerts_result.scalars().all()
+
+    precheck_items = []
+    if session.precheck_results:
+        try:
+            precheck_items = json_mod.loads(session.precheck_results)
+        except Exception:
+            pass
+
+    pdf_bytes = generate_session_pdf(session, alerts, precheck_items)
+    filename = f"DeGhost-Report-{session.code}-{session.candidate_name or 'candidate'}.pdf"
+    filename = filename.replace(" ", "_")
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
 
 
 # ── Candidates ──
