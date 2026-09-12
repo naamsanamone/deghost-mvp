@@ -73,30 +73,30 @@
 
                         {% if api_key_display %}
                         {% if new_api_key %}
-                        <div style="background:#F0FDF4;border:1px solid #2D5016;border-radius:8px;padding:18px 20px;margin-bottom:20px">
-                            <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-                                <i data-lucide="check-circle-2" style="width:18px;height:18px;color:#2D5016"></i>
-                                <strong style="color:#2D5016;font-size:14px">Your new API key (shown once only — copy now):</strong>
+                        <div class="info-banner" style="margin-bottom:20px;flex-direction:column;align-items:stretch;gap:12px">
+                            <div style="display:flex;align-items:center;gap:8px">
+                                <i data-lucide="check-circle-2" style="width:18px;height:18px;color:var(--accent-green);flex-shrink:0"></i>
+                                <strong style="color:var(--accent-green);font-size:14px">Your new API key (shown once only — copy now):</strong>
                             </div>
                             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                                <code style="flex:1;min-width:0;padding:10px 14px;font-size:14px;font-family:var(--font-mono);background:#FFFFFF;border:1px solid #D4CFC4;border-radius:6px;word-break:break-all;color:#0F172A;font-weight:600" id="newApiKeyValue">{{ new_api_key }}</code>
-                                <button type="button" class="btn btn-primary" style="padding:10px 20px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border-radius:6px" onclick="navigator.clipboard.writeText(document.getElementById('newApiKeyValue').textContent.trim()); this.innerHTML='<i data-lucide=\'check\' style=\'width:14px;height:14px\'></i> Copied!'; if(typeof lucide!=='undefined') lucide.createIcons(); setTimeout(() => { this.innerHTML='<i data-lucide=\'clipboard\' style=\'width:14px;height:14px\'></i> Copy Key'; if(typeof lucide!=='undefined') lucide.createIcons(); }, 2000)">
+                                <code style="flex:1;min-width:0;padding:10px 14px;font-size:14px;font-family:var(--font-mono);background:var(--bg-card);border:1px solid var(--border);border-radius:6px;word-break:break-all;color:var(--text-primary);font-weight:600" id="newApiKeyValue">{{ new_api_key }}</code>
+                                <button type="button" class="btn btn-primary" style="padding:10px 20px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap" onclick="navigator.clipboard.writeText(document.getElementById('newApiKeyValue').textContent.trim()); this.innerHTML='<i data-lucide=\'check\' style=\'width:14px;height:14px\'></i> Copied!'; if(typeof lucide!=='undefined') lucide.createIcons(); setTimeout(() => { this.innerHTML='<i data-lucide=\'clipboard\' style=\'width:14px;height:14px\'></i> Copy Key'; if(typeof lucide!=='undefined') lucide.createIcons(); }, 2000)">
                                     <i data-lucide="clipboard" style="width:14px;height:14px"></i> Copy Key
                                 </button>
                             </div>
                         </div>
                         {% endif %}
 
-                        <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;background:var(--bg-subtle,#F8FAFC);border:1px solid var(--border,#E2E8F0);border-radius:8px;gap:16px;flex-wrap:wrap">
+                        <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;background:var(--bg-card);border:1px solid var(--border);border-radius:8px;gap:16px;flex-wrap:wrap">
                             <div style="display:flex;align-items:center;gap:12px">
-                                <span style="display:inline-block;width:10px;height:10px;background:#2D5016;border-radius:50%"></span>
+                                <span style="display:inline-block;width:10px;height:10px;background:var(--accent-green);border-radius:50%"></span>
                                 <div>
                                     <div style="font-weight:600;font-size:14px;color:var(--text-primary)">Active API Key Configured</div>
                                     <div style="font-size:12px;color:var(--text-muted);margin-top:2px">Grants full programmatic access to your DeGhost workspace</div>
                                 </div>
                             </div>
                             <form method="POST" action="/web/integrations/api-key" style="margin:0" onsubmit="return confirm('Regenerating will revoke the current API key immediately. Any tools using it will stop working until updated. Are you sure?');">
-                                <button type="submit" class="btn btn-secondary" style="display:inline-flex;align-items:center;gap:6px;color:#B8352E;border-color:#FCA5A5">
+                                <button type="submit" class="btn btn-secondary" style="display:inline-flex;align-items:center;gap:6px;color:var(--accent-red,#B8352E);border-color:var(--accent-red-border,#FCA5A5)">
                                     <i data-lucide="refresh-cw" style="width:14px;height:14px"></i> Regenerate Key
                                 </button>
                             </form>
@@ -187,7 +187,7 @@
                                     </td>
                                     <td>
                                         <form method="POST" action="/web/integrations/webhook/{{ wh.id }}/delete" style="margin:0">
-                                            <button type="submit" class="btn btn-ghost" style="color:#B8352E;font-size:13px">
+                                            <button type="submit" class="btn btn-ghost" style="color:var(--accent-red,#B8352E);font-size:13px">
                                                 <i data-lucide="trash-2" style="width:14px;height:14px"></i> Delete
                                             </button>
                                         </form>
