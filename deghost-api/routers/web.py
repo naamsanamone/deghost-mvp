@@ -1183,14 +1183,20 @@ async def download_scanner_exe():
     if remote_url:
         return RedirectResponse(remote_url, status_code=302)
 
-    exe_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "dist", "DeGhost-Scanner.exe"))
-    if not os.path.exists(exe_path):
-        return HTMLResponse(content="<h3>Scanner binary is not available on this server.</h3>", status_code=404)
-    return FileResponse(
-        exe_path,
-        media_type="application/octet-stream",
-        filename="DeGhost-Scanner.exe"
-    )
+    possible_paths = [
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "static", "DeGhost-Scanner.exe")),
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "dist", "DeGhost-Scanner.exe")),
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "DeGhost-Scanner.exe")),
+    ]
+    for p in possible_paths:
+        if os.path.exists(p):
+            return FileResponse(
+                p,
+                media_type="application/octet-stream",
+                filename="DeGhost-Scanner.exe"
+            )
+
+    return HTMLResponse(content="<h3>Scanner binary is not available on this server.</h3>", status_code=404)
 
 
 @router.get("/join/{code}/download")

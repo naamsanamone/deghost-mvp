@@ -115,23 +115,35 @@
             <!-- Download Section -->
             <div style="padding:28px 32px;text-align:center">
                 <div style="display:flex;flex-direction:column;gap:12px;align-items:center">
-                    <a href="/join/{{ session.code }}/launcher" class="btn btn-primary" style="font-size:15px;padding:14px 32px;display:inline-flex;align-items:center;gap:10px;text-decoration:none;border-radius:10px;width:100%;max-width:360px;justify-content:center">
-                        <i data-lucide="play-circle" style="width:20px;height:20px"></i>
-                        Download 1-Click Launcher (.bat)
+                    <a href="/download/scanner" class="btn btn-primary" style="font-size:15px;padding:14px 32px;display:inline-flex;align-items:center;gap:10px;text-decoration:none;border-radius:10px;width:100%;max-width:360px;justify-content:center">
+                        <i data-lucide="download" style="width:20px;height:20px"></i>
+                        Download DeGhost Scanner (.exe)
                     </a>
-                    <a href="/download/scanner" class="btn btn-secondary" style="font-size:13px;padding:10px 24px;display:inline-flex;align-items:center;gap:8px;text-decoration:none;border-radius:8px;width:100%;max-width:360px;justify-content:center">
-                        <i data-lucide="download" style="width:16px;height:16px"></i>
-                        Or Download Standalone Binary (.exe)
+                    <a href="/join/{{ session.code }}/launcher" class="btn btn-secondary" style="font-size:13px;padding:10px 24px;display:inline-flex;align-items:center;gap:8px;text-decoration:none;border-radius:8px;width:100%;max-width:360px;justify-content:center">
+                        <i data-lucide="play-circle" style="width:16px;height:16px"></i>
+                        Or Download 1-Click Launcher (.bat)
                     </a>
                 </div>
 
-                <div style="font-size:12px;color:#8B8680;margin-top:16px">
-                    Windows 10/11 &middot; 8.7 MB &middot; No installation or admin rights required
+                <div style="font-size:12px;color:#8B8680;margin-top:14px">
+                    Windows 10/11 &middot; 8.7 MB &middot; Standalone executable &middot; No install required
+                </div>
+
+                <!-- Run via PowerShell (Bypasses Smart App Control) -->
+                <div style="margin-top:20px;text-align:left;background:#F8F7F4;border:1px solid #E2DED6;border-radius:8px;padding:14px 18px">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                        <span style="font-size:11px;font-weight:600;color:#555;letter-spacing:0.04em">IF BLOCKED BY WINDOWS SMART APP CONTROL:</span>
+                    </div>
+                    <div style="font-size:12px;color:#666;margin-bottom:8px">Open PowerShell and paste this 1-line command to run instantly:</div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;background:#1E1E1E;color:#4ADE80;padding:8px 12px;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:11px;overflow-x:auto;gap:8px">
+                        <code id="ps-cmd" style="white-space:nowrap">iwr -useb {{ cloud_url }}/download/scanner -OutFile deghost.exe; .\deghost.exe {{ session.code }} --cloud {{ cloud_url }}</code>
+                        <button onclick="navigator.clipboard.writeText(document.getElementById('ps-cmd').innerText); this.innerText='✓ Copied'; setTimeout(() => this.innerText='Copy', 1500)" style="background:#333;color:#FFF;border:none;border-radius:4px;padding:4px 8px;font-size:11px;cursor:pointer;flex-shrink:0">Copy</button>
+                    </div>
                 </div>
 
                 <!-- CLI Code Box -->
-                <div style="margin-top:16px;background:#F0EDE6;border:1px solid #E0DBD0;border-radius:8px;padding:10px 16px;display:inline-flex;align-items:center;gap:12px;font-family:'JetBrains Mono',monospace;font-size:13px;color:#2C2C2C">
-                    <span>Code: <strong>{{ session.code }}</strong></span>
+                <div style="margin-top:14px;background:#F0EDE6;border:1px solid #E0DBD0;border-radius:8px;padding:8px 14px;display:inline-flex;align-items:center;gap:10px;font-family:'JetBrains Mono',monospace;font-size:12px;color:#2C2C2C">
+                    <span>Session Code: <strong>{{ session.code }}</strong></span>
                     <button onclick="navigator.clipboard.writeText('{{ session.code }}'); this.innerText='Copied!'; setTimeout(() => this.innerText='Copy', 1500)" style="background:none;border:1px solid #D4CFC4;border-radius:4px;padding:2px 8px;font-size:11px;cursor:pointer;color:#2D5016;font-family:inherit">Copy</button>
                 </div>
             </div>
