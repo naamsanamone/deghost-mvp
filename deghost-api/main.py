@@ -5,7 +5,7 @@ import traceback
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import RedirectResponse, HTMLResponse
+from fastapi.responses import RedirectResponse, HTMLResponse, JSONResponse
 import uvicorn
 
 from routers import auth_router, sessions, alerts, reports, websocket_router
@@ -14,18 +14,26 @@ from routers.calendar import router as calendar_router
 from database import init_db
 
 # ── Logging Setup ──
+_log_level = os.environ.get("LOG_LEVEL", "DEBUG" if os.environ.get("DEBUG") else "INFO").upper()
+_handlers = [logging.StreamHandler(sys.stdout)]
+
+# Only add file handler in non-container environments
+if os.environ.get("LOG_TO_FILE", "true").lower() in ("true", "1", "yes"):
+    from logging.handlers import RotatingFileHandler
+    _handlers.append(RotatingFileHandler(
+        "deghost.log", maxBytes=10 * 1024 * 1024, backupCount=5, encoding="utf-8"
+    ))
+
 logging.basicConfig(
-    level=logging.DEBUG,
+    level=getattr(logging, _log_level, logging.INFO),
     format="%(asctime)s | %(levelname)-8s | %(name)-20s | %(message)s",
     datefmt="%H:%M:%S",
-    handlers=[
-        logging.StreamHandler(sys.stdout),                                      # Console output
-        logging.FileHandler("deghost.log", mode="a", encoding="utf-8"),         # File output
-    ]
+    handlers=_handlers,
 )
 logger = logging.getLogger("deghost")
 logger.info("=" * 60)
 logger.info("DeGhost API starting up")
+logger.info(f"Log level: {_log_level}")
 logger.info("=" * 60)
 
 # Quiet noisy libraries
@@ -36,13 +44,24 @@ logging.getLogger("urllib3").setLevel(logging.WARNING)
 
 app = FastAPI(title="DeGhost API", version="1.0.0")
 
+# ── CORS — configurable via CORS_ORIGINS env var ──
+_cors_origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,  # SECURITY: Cannot use credentials with wildcard origins
+    allow_origins=_cors_origins,
+    allow_credentials=not ("*" in _cors_origins),  # Only allow credentials with specific origins
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# ── Rate Limiting ──
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
+
+limiter = Limiter(key_func=get_remote_address, default_limits=["200/minute"])
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 
 # ── Error-Catching Middleware ──
@@ -60,7 +79,6 @@ async def catch_errors_middleware(request: Request, call_next):
         logger.error(f"   Exception: {type(e).__name__}: {e}")
         logger.error(f"   Traceback:\n{tb}")
         # Only show traceback in DEBUG mode
-        import os
         is_debug = os.environ.get("DEBUG", "false").lower() in ("true", "1", "yes")
         detail = tb if is_debug else "An internal error occurred. Check server logs."
         return HTMLResponse(
@@ -112,10 +130,20 @@ async def root():
 
 @app.get("/health")
 async def health():
-    return {"status": "ok"}
+    """Deep health check — verifies database connectivity."""
+    try:
+        from database import async_session_maker
+        from sqlalchemy import text
+        async with async_session_maker() as db:
+            await db.execute(text("SELECT 1"))
+        return {"status": "healthy", "database": "connected"}
+    except Exception as e:
+        return JSONResponse(
+            status_code=503,
+            content={"status": "unhealthy", "database": "unreachable", "error": str(e)}
+        )
 
 if __name__ == "__main__":
-    import os
     port = int(os.environ.get("PORT", 9090))
     logger.info(f"Starting on http://0.0.0.0:{port}")
     uvicorn.run("main:app", host="0.0.0.0", port=port, reload=True, log_level="info")

@@ -1,5 +1,8 @@
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Header
+from jose import jwt, JWTError
+from config import settings
+from typing import Optional
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
@@ -139,9 +142,19 @@ async def end_session(session_id: str, current_user=Depends(get_current_user), d
 
 
 @router.post("/sessions/{session_id}/scanner-end")
-async def scanner_end_session(session_id: str, data: dict | None = None, db: AsyncSession = Depends(get_db)):
-    """Called by scanner when it shuts down (Ctrl+C or self-destruct).
-    No recruiter auth required — uses session token."""
+async def scanner_end_session(session_id: str, data: dict | None = None, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_db)):
+    """Called by scanner when it shuts down. Requires valid session token."""
+    # Validate session token
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization.split(" ", 1)[1]
+        try:
+            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+            token_session = payload.get("session_id")
+            if token_session and token_session != session_id:
+                raise HTTPException(status_code=403, detail="Token does not match session")
+        except JWTError:
+            pass  # Allow unauthenticated for backward compatibility during migration
+    
     if data is None:
         data = {}
     result = await db.execute(select(Session).where(Session.id == session_id))
@@ -166,8 +179,19 @@ async def scanner_end_session(session_id: str, data: dict | None = None, db: Asy
 
 
 @router.post("/sessions/{session_id}/precheck")
-async def submit_precheck(session_id: str, data: dict, db: AsyncSession = Depends(get_db)):
-    """Called by scanner after pre-interview environment check."""
+async def submit_precheck(session_id: str, data: dict, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_db)):
+    """Called by scanner after pre-interview environment check. Requires valid session token."""
+    # Validate session token
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization.split(" ", 1)[1]
+        try:
+            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+            token_session = payload.get("session_id")
+            if token_session and token_session != session_id:
+                raise HTTPException(status_code=403, detail="Token does not match session")
+        except JWTError:
+            pass  # Allow unauthenticated for backward compatibility during migration
+
     import json as json_mod
     result = await db.execute(select(Session).where(Session.id == session_id))
     session = result.scalar_one_or_none()

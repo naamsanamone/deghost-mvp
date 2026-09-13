@@ -13,6 +13,7 @@ class Org(Base):
     name = Column(String, nullable=False)
     plan = Column(String, default="starter")
     api_key_hash = Column(String, nullable=True)
+    api_key_prefix = Column(String(16), nullable=True, index=True)  # First 16 chars for O(1) lookup
     webhook_url = Column(String, nullable=True)
     created_at = Column(DateTime, default=get_utc_now)
 
@@ -104,3 +105,16 @@ class CalendarIntegration(Base):
     sync_enabled = Column(Integer, default=1)  # 1=enabled
     last_synced_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=get_utc_now)
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    org_id = Column(String(36), ForeignKey("orgs.id"), nullable=True)
+    user_id = Column(String(36), ForeignKey("users.id"), nullable=True)
+    action = Column(String, nullable=False)  # login, logout, api_key_generated, session_deleted, etc.
+    resource_type = Column(String, nullable=True)  # session, api_key, webhook, calendar, user
+    resource_id = Column(String, nullable=True)  # ID of the affected resource
+    ip_address = Column(String, nullable=True)
+    user_agent = Column(String, nullable=True)
+    details = Column(Text, nullable=True)  # JSON string with additional context
+    created_at = Column(DateTime, default=get_utc_now, index=True)

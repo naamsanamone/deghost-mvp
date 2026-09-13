@@ -25,7 +25,23 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
     return encoded_jwt
 
 def generate_api_key() -> str:
-    return "sk_live_" + secrets.token_hex(20)
+    """Generate API key with indexable prefix for O(1) lookup.
+    Format: sk_live_<8-char-prefix>_<32-char-secret>
+    The prefix is stored in Org.api_key_prefix for indexed DB lookup.
+    The full key is bcrypt-hashed and stored in Org.api_key_hash.
+    """
+    prefix = secrets.token_hex(4)  # 8 hex chars
+    secret = secrets.token_hex(16)  # 32 hex chars
+    return f"sk_live_{prefix}_{secret}"
+
+def extract_api_key_prefix(api_key: str) -> str:
+    """Extract the prefix portion from an API key for indexed lookup.
+    sk_live_<prefix>_<secret> → <prefix>
+    """
+    parts = api_key.split("_", 3)  # ['sk', 'live', '<prefix>', '<secret>']
+    if len(parts) >= 3:
+        return parts[2]  # The prefix part
+    return ""
 
 def generate_session_code() -> str:
     alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -53,8 +69,28 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
     # ── Path 1: API Key (sk_live_...) ──
     if token.startswith("sk_live_"):
         async with async_session_maker() as db:
-            # Find all orgs that have an API key set
-            result = await db.execute(select(Org).where(Org.api_key_hash.isnot(None)))
+            # O(1) lookup: extract prefix and query by indexed column
+            prefix = extract_api_key_prefix(token)
+            if prefix:
+                result = await db.execute(
+                    select(Org).where(Org.api_key_prefix == prefix, Org.api_key_hash.isnot(None))
+                )
+                org = result.scalar_one_or_none()
+                if org:
+                    try:
+                        if verify_password(token, org.api_key_hash):
+                            # Return the first admin user of this org
+                            user_result = await db.execute(
+                                select(User).where(User.org_id == org.id).limit(1)
+                            )
+                            user = user_result.scalar_one_or_none()
+                            if user:
+                                return user
+                    except Exception:
+                        pass
+
+            # Fallback: O(N) scan for legacy keys without prefix
+            result = await db.execute(select(Org).where(Org.api_key_hash.isnot(None), Org.api_key_prefix.is_(None)))
             orgs = result.scalars().all()
             matched_org = None
             for org in orgs:

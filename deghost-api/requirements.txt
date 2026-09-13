@@ -11,3 +11,4 @@ python-multipart
 jinja2
 httpx
 fpdf2
+slowapi

@@ -1,5 +1,6 @@
 import os
 import secrets
+import logging
 from pydantic_settings import BaseSettings
 
 _DEFAULT_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "deghost.db").replace("\\", "/")
@@ -19,3 +20,18 @@ class Settings(BaseSettings):
         extra = "ignore"
 
 settings = Settings()
+
+# Warn if SECRET_KEY is not explicitly set — JWTs won't survive restarts
+_cfg_logger = logging.getLogger("deghost.config")
+if not os.environ.get("SECRET_KEY"):
+    _env_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    _has_key_in_env = False
+    if os.path.exists(_env_file):
+        with open(_env_file) as f:
+            _has_key_in_env = any(line.strip().startswith("SECRET_KEY=") for line in f)
+    if not _has_key_in_env:
+        _cfg_logger.warning(
+            "⚠ SECRET_KEY not set in .env — using random key. "
+            "Sessions will NOT persist across server restarts. "
+            "Set SECRET_KEY in .env for production."
+        )

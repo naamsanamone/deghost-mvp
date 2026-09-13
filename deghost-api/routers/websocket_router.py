@@ -1,6 +1,8 @@
 import json
 from typing import Dict, List
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query
+from jose import jwt, JWTError
+from config import settings
 
 router = APIRouter()
 
@@ -24,13 +26,42 @@ class ConnectionManager:
     async def broadcast(self, session_id: str, message_dict: dict):
         if session_id in self.active_connections:
             message_str = json.dumps(message_dict)
+            dead = []
             for connection in self.active_connections[session_id]:
-                await connection.send_text(message_str)
+                try:
+                    await connection.send_text(message_str)
+                except Exception:
+                    dead.append(connection)
+            for d in dead:
+                self.disconnect(session_id, d)
 
 manager = ConnectionManager()
 
 @router.websocket("/ws/session/{session_id}")
-async def websocket_endpoint(websocket: WebSocket, session_id: str):
+async def websocket_endpoint(websocket: WebSocket, session_id: str, token: str = Query(default=None)):
+    """WebSocket endpoint with token-based authentication.
+    Connect with: ws://host/ws/session/{id}?token=JWT_TOKEN
+    Also accepts cookie-based auth for web dashboard.
+    """
+    # Try query param token first, then cookie
+    auth_token = token or websocket.cookies.get("token")
+    
+    if not auth_token:
+        await websocket.close(code=4001, reason="Authentication required")
+        return
+    
+    try:
+        payload = jwt.decode(auth_token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        # Valid token — either a user JWT (sub=email) or session JWT (session_id=...)
+        # For session tokens, verify the session_id matches
+        token_session = payload.get("session_id")
+        if token_session and token_session != session_id:
+            await websocket.close(code=4003, reason="Token does not match session")
+            return
+    except JWTError:
+        await websocket.close(code=4001, reason="Invalid token")
+        return
+    
     await manager.connect(session_id, websocket)
     try:
         while True:

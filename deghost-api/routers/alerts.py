@@ -1,7 +1,13 @@
 import json
 import logging
+import time
+import ipaddress
+import asyncio
+from urllib.parse import urlparse
+
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Header
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from database import get_db, async_session_maker
@@ -14,8 +20,71 @@ from routers.websocket_router import manager
 logger = logging.getLogger(__name__)
 
 
+# ── Pydantic Schemas ──
+
+class AlertPayload(BaseModel):
+    session_id: str
+    alert_type: str = "UNKNOWN"
+    severity: str | None = None
+    process_name: str | None = None
+    tool_name: str | None = None
+    tool_category: str | None = None
+    risk_score: int = Field(default=0, ge=0, le=100)
+    integrity_score: int = Field(default=100, ge=0, le=100)
+    details: dict | None = None
+
+
+class HeartbeatPayload(BaseModel):
+    session_id: str
+    integrity: dict = Field(default_factory=dict)
+    alerts_sent: int = 0
+    timestamp: str | None = None
+    detected_platform: str | None = None
+
+
+# ── SSRF Protection ──
+
+_BLOCKED_NETWORKS = [
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+    ipaddress.ip_network("127.0.0.0/8"),
+    ipaddress.ip_network("169.254.0.0/16"),  # Link-local / cloud metadata
+    ipaddress.ip_network("0.0.0.0/8"),
+    ipaddress.ip_network("::1/128"),
+    ipaddress.ip_network("fc00::/7"),  # IPv6 private
+    ipaddress.ip_network("fe80::/10"),  # IPv6 link-local
+]
+
+
+def is_safe_webhook_url(url: str) -> bool:
+    """Validate that a webhook URL is safe (not internal/private)."""
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+        if not hostname:
+            return False
+        # Resolve hostname to IP and check against blocked ranges
+        import socket
+        try:
+            addr_infos = socket.getaddrinfo(hostname, None)
+            for info in addr_infos:
+                ip = ipaddress.ip_address(info[4][0])
+                for network in _BLOCKED_NETWORKS:
+                    if ip in network:
+                        logger.warning(f"Webhook URL {url} blocked: resolves to private IP {ip}")
+                        return False
+        except socket.gaierror:
+            return False  # Cannot resolve hostname
+        return True
+    except Exception:
+        return False
+
+
+# ── Webhook Dispatch ──
+
 async def dispatch_webhooks(org_id: str, event_type: str, payload: dict):
-    """Fire webhook POSTs to all configured webhooks for the org (best-effort, non-blocking)."""
+    """Fire webhook POSTs to all configured webhooks for the org (best-effort, with retry)."""
     try:
         async with async_session_maker() as db:
             result = await db.execute(
@@ -30,24 +99,38 @@ async def dispatch_webhooks(org_id: str, event_type: str, payload: dict):
                     subscribed = [e.strip() for e in wh.events.split(",")]
                     if event_type not in subscribed and "all" not in subscribed:
                         continue
-                try:
-                    headers = {"Content-Type": "application/json"}
-                    if wh.secret:
-                        import hashlib, hmac
-                        body = json.dumps(payload)
-                        sig = hmac.new(wh.secret.encode(), body.encode(), hashlib.sha256).hexdigest()
-                        headers["X-DeGhost-Signature"] = sig
-                    await client.post(wh.url, json={
-                        "event": event_type,
-                        "data": payload,
-                    }, headers=headers)
-                except Exception as e:
-                    logger.warning(f"Webhook dispatch failed for {wh.url}: {e}")
+
+                # SSRF protection: skip unsafe URLs
+                if not is_safe_webhook_url(wh.url):
+                    logger.warning(f"Skipping webhook {wh.id}: URL {wh.url} fails SSRF check")
+                    continue
+
+                # Retry with exponential backoff (max 3 attempts)
+                for attempt in range(3):
+                    try:
+                        headers = {"Content-Type": "application/json"}
+                        if wh.secret:
+                            import hashlib, hmac
+                            body = json.dumps(payload)
+                            sig = hmac.new(wh.secret.encode(), body.encode(), hashlib.sha256).hexdigest()
+                            headers["X-DeGhost-Signature"] = sig
+                        resp = await client.post(wh.url, json={
+                            "event": event_type,
+                            "data": payload,
+                        }, headers=headers)
+                        if resp.status_code < 500:
+                            break  # Success or client error, don't retry
+                    except Exception as e:
+                        logger.warning(f"Webhook dispatch attempt {attempt+1}/3 failed for {wh.url}: {e}")
+                        if attempt < 2:
+                            await asyncio.sleep(2 ** attempt)  # 1s, 2s backoff
     except Exception as e:
         logger.warning(f"Webhook dispatch error: {e}")
 
 router = APIRouter()
 
+
+# ── Token Validation ──
 
 async def get_session_from_token(authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_db)):
     """Extract session_id from Bearer token (session token or user token)."""
@@ -61,14 +144,23 @@ async def get_session_from_token(authorization: Optional[str] = Header(None), db
         return None
 
 
+# ── Alert Ingestion ──
+
 @router.post("/alerts")
-async def ingest_alert(alert_data: Dict[str, Any], authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_db)):
+async def ingest_alert(alert_data: AlertPayload, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_db)):
     """Ingest alert from scanner agent. Requires valid session token."""
     token_payload = await get_session_from_token(authorization, db)
 
-    session_id = alert_data.get("session_id")
-    if not session_id:
-        raise HTTPException(status_code=400, detail="session_id required")
+    # Enforce authentication
+    if not token_payload:
+        raise HTTPException(status_code=401, detail="Valid session token required")
+
+    # For session-scoped tokens, verify the token's session matches the alert's session
+    token_session_id = token_payload.get("session_id")
+    if token_session_id and token_session_id != alert_data.session_id:
+        raise HTTPException(status_code=403, detail="Token does not match session")
+
+    session_id = alert_data.session_id
 
     # Verify session exists
     result = await db.execute(select(Session).where(Session.id == session_id))
@@ -77,8 +169,8 @@ async def ingest_alert(alert_data: Dict[str, Any], authorization: Optional[str] 
         raise HTTPException(status_code=404, detail="Session not found")
 
     # Auto-calculate severity from risk_score if not provided
-    risk = alert_data.get("risk_score", 0)
-    severity = alert_data.get("severity")
+    risk = alert_data.risk_score
+    severity = alert_data.severity
     if not severity:
         if risk >= 80:
             severity = "CRITICAL"
@@ -91,20 +183,20 @@ async def ingest_alert(alert_data: Dict[str, Any], authorization: Optional[str] 
 
     new_alert = Alert(
         session_id=session_id,
-        alert_type=alert_data.get("alert_type", "UNKNOWN"),
+        alert_type=alert_data.alert_type,
         severity=severity,
-        process_name=alert_data.get("process_name"),
-        tool_name=alert_data.get("tool_name"),
-        tool_category=alert_data.get("tool_category"),
-        details_json=json.dumps(alert_data),
+        process_name=alert_data.process_name,
+        tool_name=alert_data.tool_name,
+        tool_category=alert_data.tool_category,
+        details_json=alert_data.model_dump_json(),
         risk_score=risk,
-        integrity_score=alert_data.get("integrity_score", 100),
+        integrity_score=alert_data.integrity_score,
         status="active",
     )
     db.add(new_alert)
 
     # Update session integrity score immediately (don't wait for heartbeat)
-    alert_integrity = alert_data.get("integrity_score")
+    alert_integrity = alert_data.integrity_score
     if alert_integrity is not None:
         session_obj.integrity_score = alert_integrity
 
@@ -126,7 +218,6 @@ async def ingest_alert(alert_data: Dict[str, Any], authorization: Optional[str] 
     })
 
     # Dispatch webhooks (best-effort, non-blocking)
-    import asyncio
     asyncio.ensure_future(dispatch_webhooks(session_obj.org_id, "alert.created", {
         "alert_id": str(new_alert.id),
         "session_id": session_id,
@@ -139,7 +230,7 @@ async def ingest_alert(alert_data: Dict[str, Any], authorization: Optional[str] 
     return {"status": "received", "alert_id": str(new_alert.id)}
 
 
-import time
+# ── Heartbeat Tracking ──
 
 _last_heartbeat: Dict[str, float] = {}
 
@@ -153,22 +244,31 @@ def clear_heartbeat(session_id: str):
 
 
 @router.post("/heartbeat")
-async def ingest_heartbeat(heartbeat_data: Dict[str, Any], authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_db)):
+async def ingest_heartbeat(heartbeat_data: HeartbeatPayload, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_db)):
     """Receive heartbeat from scanner, update session integrity score. Requires valid token."""
-    session_id = heartbeat_data.get("session_id")
-    integrity = heartbeat_data.get("integrity", {})
+    # Enforce authentication
+    token_payload = await get_session_from_token(authorization, db)
+    if not token_payload:
+        raise HTTPException(status_code=401, detail="Valid session token required")
+
+    session_id = heartbeat_data.session_id
+    integrity = heartbeat_data.integrity
     score = integrity.get("score", 100)
 
     if session_id:
+        # For session-scoped tokens, verify match
+        token_session_id = token_payload.get("session_id")
+        if token_session_id and token_session_id != session_id:
+            raise HTTPException(status_code=403, detail="Token does not match session")
+
         _last_heartbeat[str(session_id)] = time.time()
         result = await db.execute(select(Session).where(Session.id == session_id))
         session = result.scalar_one_or_none()
         if session:
             session.integrity_score = score
             # Save detected platform if provided
-            detected_platform = heartbeat_data.get("detected_platform")
-            if detected_platform:
-                session.detected_platform = detected_platform
+            if heartbeat_data.detected_platform:
+                session.detected_platform = heartbeat_data.detected_platform
             await db.commit()
 
         # Broadcast heartbeat to dashboard
@@ -176,9 +276,9 @@ async def ingest_heartbeat(heartbeat_data: Dict[str, Any], authorization: Option
             "event": "heartbeat",
             "data": {
                 "integrity_score": score,
-                "alerts_sent": heartbeat_data.get("alerts_sent", 0),
-                "timestamp": heartbeat_data.get("timestamp"),
-                "detected_platform": heartbeat_data.get("detected_platform"),
+                "alerts_sent": heartbeat_data.alerts_sent,
+                "timestamp": heartbeat_data.timestamp,
+                "detected_platform": heartbeat_data.detected_platform,
             }
         })
 

@@ -12,7 +12,11 @@ from auth import hash_password, verify_password, create_access_token, generate_s
 from database import async_session_maker
 from jose import jwt, JWTError
 from config import settings
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 import os
+
+limiter = Limiter(key_func=get_remote_address)
 import time
 from routers.alerts import get_last_heartbeat
 from routers.pdf_report import generate_session_pdf
@@ -92,12 +96,35 @@ async def login_page(request: Request):
 
 
 @router.post("/web/login", response_class=HTMLResponse)
+@limiter.limit("5/minute")
 async def login_submit(request: Request, email: str = Form(...), password: str = Form(...)):
     async with async_session_maker() as db:
         result = await db.execute(select(User).where(User.email == email))
         user = result.scalar_one_or_none()
-    if not user or not verify_password(password, user.password_hash):
-        return render(request, "login.html", {"error": "Invalid email or password"})
+
+        # Audit log for login attempts
+        from models import AuditLog
+        if not user or not verify_password(password, user.password_hash):
+            db.add(AuditLog(
+                action="login_failed",
+                resource_type="user",
+                ip_address=request.client.host if request.client else None,
+                user_agent=request.headers.get("user-agent"),
+                details=f'{{"email": "{email}"}}',
+            ))
+            await db.commit()
+            return render(request, "login.html", {"error": "Invalid email or password"})
+
+        db.add(AuditLog(
+            org_id=user.org_id,
+            user_id=user.id,
+            action="login_success",
+            resource_type="user",
+            ip_address=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent"),
+        ))
+        await db.commit()
+
     token = create_access_token(data={"sub": user.email})
     response = RedirectResponse("/web/overview", status_code=302)
     response.set_cookie("token", token, httponly=True, samesite="lax", max_age=86400)
@@ -766,7 +793,20 @@ async def generate_api_key_web(request: Request):
         org = org_result.scalar_one_or_none()
         if org:
             raw_key = generate_api_key()
+            from auth import extract_api_key_prefix
             org.api_key_hash = hash_password(raw_key)
+            org.api_key_prefix = extract_api_key_prefix(raw_key)
+            
+            # Audit log
+            from models import AuditLog
+            db.add(AuditLog(
+                org_id=user.org_id,
+                user_id=user.id,
+                action="api_key_generated",
+                resource_type="api_key",
+                ip_address=request.client.host if request.client else None,
+                user_agent=request.headers.get("user-agent"),
+            ))
             await db.commit()
 
     # Show the key once via secure cookie (URL params are logged by servers/proxies)
@@ -781,6 +821,12 @@ async def add_webhook(request: Request, url: str = Form(...)):
     if not user:
         return RedirectResponse("/web/login", status_code=302)
 
+    # SSRF protection: validate webhook URL
+    clean_url = url.strip()
+    from routers.alerts import is_safe_webhook_url
+    if not is_safe_webhook_url(clean_url):
+        return RedirectResponse("/web/integrations?tab=webhooks&error=invalid_url", status_code=302)
+
     form = await request.form()
     event_list = form.getlist("events")
     events_str = ",".join(event_list) if event_list else "all"
@@ -789,7 +835,7 @@ async def add_webhook(request: Request, url: str = Form(...)):
         import secrets
         new_wh = Webhook(
             org_id=user.org_id,
-            url=url.strip(),
+            url=clean_url,
             events=events_str,
             secret=secrets.token_hex(16),
         )
@@ -960,6 +1006,7 @@ async def candidate_join_index(request: Request, code: str = None):
 
 
 @router.get("/join/{code}")
+@limiter.limit("10/minute")
 async def candidate_join_page(request: Request, code: str):
     """Candidate landing page with pre-interview check instructions & download."""
     clean_code = code.strip().upper()
