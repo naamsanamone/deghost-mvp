@@ -64,6 +64,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ── Proxy Headers (Render / HTTPS reverse proxy support) ──
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=["*"])
+
+
 # ── Rate Limiting ──
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address

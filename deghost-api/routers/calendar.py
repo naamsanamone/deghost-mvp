@@ -48,6 +48,15 @@ async def get_web_user_from_request(request: Request):
         return None
 
 
+def _get_redirect_uri(request: Request) -> str:
+    """Compute OAuth redirect URI, honoring HTTPS when deployed behind reverse proxy/Render."""
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+    host = request.headers.get("x-forwarded-host", request.headers.get("host", request.url.netloc))
+    if "onrender.com" in str(host) or proto == "https":
+        return f"https://{host}/web/calendar/callback"
+    return f"{proto}://{host}/web/calendar/callback"
+
+
 # ── OAuth2 Connect ──
 
 @router.get("/web/calendar/connect")
@@ -65,7 +74,7 @@ async def calendar_connect(request: Request):
         return RedirectResponse("/web/integrations?error=missing_google_credentials", status_code=302)
 
     # Build redirect URI
-    redirect_uri = f"{request.base_url}web/calendar/callback"
+    redirect_uri = _get_redirect_uri(request)
 
     params = urllib.parse.urlencode({
         "client_id": client_id,
@@ -101,7 +110,7 @@ async def calendar_callback(request: Request, code: str = None, error: str = Non
 
     client_id = getattr(settings, "GOOGLE_CLIENT_ID", "")
     client_secret = getattr(settings, "GOOGLE_CLIENT_SECRET", "")
-    redirect_uri = f"{request.base_url}web/calendar/callback"
+    redirect_uri = _get_redirect_uri(request)
 
     # Exchange code for tokens
     try:
