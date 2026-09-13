@@ -26,7 +26,8 @@ target_metadata = Base.metadata
 
 
 def get_url():
-    """Convert async DB URL to sync driver URL for Alembic migrations."""
+    """Convert async DB URL to sync driver URL for Alembic migrations.
+    Handles postgres://, postgresql+asyncpg://, sqlite+aiosqlite://, and sslmode params."""
     db_url = settings.DATABASE_URL
     if db_url.startswith("postgres://"):
         return db_url.replace("postgres://", "postgresql://", 1)

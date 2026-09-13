@@ -3,3 +3,6 @@ deghost.db
 __pycache__/
 *.pyc
 evidence_logs/
+deghost.log*
+error_response.html
+test_report.pdf
