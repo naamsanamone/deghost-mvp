@@ -3,6 +3,7 @@ import logging
 import time
 import ipaddress
 import asyncio
+from datetime import datetime
 from urllib.parse import urlparse
 
 import httpx
@@ -266,6 +267,7 @@ async def ingest_heartbeat(heartbeat_data: HeartbeatPayload, authorization: Opti
         session = result.scalar_one_or_none()
         if session:
             session.integrity_score = score
+            session.last_heartbeat_at = datetime.utcnow()
             # Save detected platform if provided
             if heartbeat_data.detected_platform:
                 session.detected_platform = heartbeat_data.detected_platform

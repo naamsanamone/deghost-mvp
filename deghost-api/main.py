@@ -13,6 +13,16 @@ from routers.web import router as web_router
 from routers.calendar import router as calendar_router
 from database import init_db
 
+# ── Sentry Error Tracking ──
+import sentry_sdk
+_sentry_dsn = os.environ.get("SENTRY_DSN", "")
+if _sentry_dsn:
+    sentry_sdk.init(
+        dsn=_sentry_dsn,
+        traces_sample_rate=0.1,  # 10% of transactions for performance monitoring
+        environment=os.environ.get("ENVIRONMENT", "development"),
+    )
+
 # ── Logging Setup ──
 _log_level = os.environ.get("LOG_LEVEL", "DEBUG" if os.environ.get("DEBUG") else "INFO").upper()
 _handlers = [logging.StreamHandler(sys.stdout)]

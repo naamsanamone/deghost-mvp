@@ -50,6 +50,7 @@ class Session(Base):
     scheduled_start = Column(DateTime, nullable=True)   # Calendar scheduled start
     scheduled_end = Column(DateTime, nullable=True)     # Calendar scheduled end
     meeting_url = Column(String, nullable=True)         # Zoom/Meet/Teams link from calendar
+    last_heartbeat_at = Column(DateTime, nullable=True)  # Updated by scanner heartbeats
 
 class Alert(Base):
     __tablename__ = "alerts"

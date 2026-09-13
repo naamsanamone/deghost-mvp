@@ -20,11 +20,18 @@
         <h1 class="auth-title">Welcome back</h1>
         <p class="auth-subtitle">Sign in to your account</p>
 
-        <!-- Error -->
+        <!-- Messages -->
         {% if error %}
         <div class="auth-error">
             <i data-lucide="alert-circle" style="width:16px;height:16px;vertical-align:middle;margin-right:6px"></i>
             {{ error }}
+        </div>
+        {% endif %}
+
+        {% if success %}
+        <div class="info-banner" style="margin-bottom:var(--space-4)">
+            <i data-lucide="check-circle-2" style="width:16px;height:16px;flex-shrink:0;color:var(--accent-green)"></i>
+            <span style="font-size:var(--text-sm)">{{ success }}</span>
         </div>
         {% endif %}
 
@@ -35,7 +42,10 @@
                 <input class="form-input" type="email" id="email" name="email" placeholder="you@company.com" required autofocus>
             </div>
             <div class="form-group">
-                <label class="form-label" for="password">PASSWORD</label>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-1)">
+                    <label class="form-label" for="password" style="margin-bottom:0">PASSWORD</label>
+                    <a href="/web/forgot-password" style="font-size:var(--text-xs);color:var(--accent-green);text-decoration:none">Forgot?</a>
+                </div>
                 <input class="form-input" type="password" id="password" name="password" placeholder="••••••••" required>
             </div>
             <button type="submit" class="btn btn-primary">

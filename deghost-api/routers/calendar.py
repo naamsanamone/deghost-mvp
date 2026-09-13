@@ -56,6 +56,8 @@ async def calendar_connect(request: Request):
     user = await get_web_user_from_request(request)
     if not user:
         return RedirectResponse("/web/login", status_code=302)
+    if user.role != "admin":
+        return RedirectResponse("/web/integrations?error=admin_required", status_code=302)
 
     client_id = getattr(settings, "GOOGLE_CLIENT_ID", None)
     if not client_id:
@@ -161,6 +163,8 @@ async def calendar_disconnect(request: Request):
     user = await get_web_user_from_request(request)
     if not user:
         return RedirectResponse("/web/login", status_code=302)
+    if user.role != "admin":
+        return RedirectResponse("/web/integrations?error=admin_required", status_code=302)
 
     async with async_session_maker() as db:
         result = await db.execute(

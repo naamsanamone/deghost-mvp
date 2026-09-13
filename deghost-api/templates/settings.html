@@ -166,10 +166,29 @@
             <div x-show="tab === 'advanced'" x-transition>
                 <div class="card animate__animated animate__fadeInUp" style="margin-bottom:var(--space-6)">
                     <div class="card-header">
-                        <h3 class="card-title"><i data-lucide="terminal" style="width:18px;height:18px;margin-right:var(--space-2);vertical-align:middle"></i> Advanced Settings</h3>
+                        <h3 class="card-title"><i data-lucide="shield-check" style="width:18px;height:18px;margin-right:var(--space-2);vertical-align:middle"></i> Data Retention & Privacy (GDPR / DPDP)</h3>
                     </div>
-                    <div class="empty-state" style="padding:var(--space-8)">
-                        <div class="desc">Advanced configuration options coming soon.</div>
+                    <div style="padding:var(--space-4) 0">
+                        <p style="font-size:var(--text-sm);color:var(--text-secondary);margin-bottom:var(--space-4)">
+                            Configure automatic data retention rules for completed interview sessions, alerts, and forensic logs. Expired telemetry and candidate logs will be permanently purged to ensure regulatory compliance.
+                        </p>
+                        <form method="POST" action="/web/settings/retention" onsubmit="return confirm('This will permanently delete candidate alert telemetry and logs older than the selected retention window. Continue?');">
+                            <div style="display:flex;align-items:flex-end;gap:var(--space-4);flex-wrap:wrap">
+                                <div class="form-group" style="margin-bottom:0;min-width:200px">
+                                    <label class="form-label">Retention Period</label>
+                                    <select name="days" class="form-select">
+                                        <option value="30">30 days (Strict privacy)</option>
+                                        <option value="60">60 days</option>
+                                        <option value="90" selected>90 days (Recommended)</option>
+                                        <option value="180">180 days</option>
+                                        <option value="365">1 year (Enterprise)</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-secondary" style="display:inline-flex;align-items:center;gap:6px">
+                                    <i data-lucide="trash-2" style="width:14px;height:14px"></i> Purge Expired Data
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
 

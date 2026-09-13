@@ -6,7 +6,7 @@ from datetime import datetime
 from fastapi import APIRouter, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse, FileResponse, Response
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select, func, distinct
+from sqlalchemy import select, func, distinct, delete
 from models import User, Org, Session, Alert, Webhook
 from auth import hash_password, verify_password, create_access_token, generate_session_code, generate_api_key
 from database import async_session_maker
@@ -155,6 +155,91 @@ async def signup_submit(request: Request, email: str = Form(...), password: str 
     response = RedirectResponse("/web/overview", status_code=302)
     response.set_cookie("token", token, httponly=True, samesite="lax", max_age=86400)
     return response
+
+
+# ── Password Reset Flow ──
+
+@router.get("/web/forgot-password", response_class=HTMLResponse)
+async def forgot_password_page(request: Request):
+    return render(request, "forgot_password.html", {"error": None, "success": None})
+
+
+@router.post("/web/forgot-password", response_class=HTMLResponse)
+@limiter.limit("3/minute")
+async def forgot_password_submit(request: Request, email: str = Form(...)):
+    """Generate a password reset token. In production, send via email."""
+    async with async_session_maker() as db:
+        result = await db.execute(select(User).where(User.email == email))
+        user = result.scalar_one_or_none()
+
+        if user:
+            from datetime import timedelta
+            reset_token = create_access_token(
+                data={"sub": user.email, "purpose": "password_reset"},
+                expires_delta=timedelta(minutes=15)
+            )
+            logger.info(f"Password reset requested for {email}")
+
+            from models import AuditLog
+            db.add(AuditLog(
+                org_id=user.org_id,
+                user_id=user.id,
+                action="password_reset_requested",
+                resource_type="user",
+                ip_address=request.client.host if request.client else None,
+            ))
+            await db.commit()
+
+    # Always show success (don't reveal if email exists)
+    return render(request, "forgot_password.html", {
+        "error": None,
+        "success": "If an account with that email exists, a password reset link has been generated. Check your email or server logs."
+    })
+
+
+@router.get("/web/reset-password", response_class=HTMLResponse)
+async def reset_password_page(request: Request, token: str = ""):
+    if not token:
+        return RedirectResponse("/web/forgot-password", status_code=302)
+    return render(request, "reset_password.html", {"token": token, "error": None})
+
+
+@router.post("/web/reset-password", response_class=HTMLResponse)
+@limiter.limit("5/minute")
+async def reset_password_submit(request: Request, token: str = Form(...), password: str = Form(...), confirm_password: str = Form(...)):
+    if password != confirm_password:
+        return render(request, "reset_password.html", {"token": token, "error": "Passwords do not match"})
+    if len(password) < 6:
+        return render(request, "reset_password.html", {"token": token, "error": "Password must be at least 6 characters"})
+
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        email = payload.get("sub")
+        purpose = payload.get("purpose")
+        if not email or purpose != "password_reset":
+            return render(request, "reset_password.html", {"token": token, "error": "Invalid or expired reset link"})
+    except JWTError:
+        return render(request, "reset_password.html", {"token": token, "error": "Invalid or expired reset link"})
+
+    async with async_session_maker() as db:
+        result = await db.execute(select(User).where(User.email == email))
+        user = result.scalar_one_or_none()
+        if not user:
+            return render(request, "reset_password.html", {"token": token, "error": "User not found"})
+
+        user.password_hash = hash_password(password)
+
+        from models import AuditLog
+        db.add(AuditLog(
+            org_id=user.org_id,
+            user_id=user.id,
+            action="password_reset_completed",
+            resource_type="user",
+            ip_address=request.client.host if request.client else None,
+        ))
+        await db.commit()
+
+    return render(request, "login.html", {"error": None, "success": "Password reset successfully. Please log in with your new password."})
 
 
 @router.get("/web/logout")
@@ -787,6 +872,8 @@ async def generate_api_key_web(request: Request):
     user = await get_web_user(request)
     if not user:
         return RedirectResponse("/web/login", status_code=302)
+    if user.role != "admin":
+        return RedirectResponse("/web/integrations?error=admin_required", status_code=302)
 
     async with async_session_maker() as db:
         org_result = await db.execute(select(Org).where(Org.id == user.org_id))
@@ -820,6 +907,8 @@ async def add_webhook(request: Request, url: str = Form(...)):
     user = await get_web_user(request)
     if not user:
         return RedirectResponse("/web/login", status_code=302)
+    if user.role != "admin":
+        return RedirectResponse("/web/integrations?tab=webhooks&error=admin_required", status_code=302)
 
     # SSRF protection: validate webhook URL
     clean_url = url.strip()
@@ -850,6 +939,8 @@ async def delete_webhook(request: Request, webhook_id: str):
     user = await get_web_user(request)
     if not user:
         return RedirectResponse("/web/login", status_code=302)
+    if user.role != "admin":
+        return RedirectResponse("/web/integrations?tab=webhooks&error=admin_required", status_code=302)
 
     async with async_session_maker() as db:
         result = await db.execute(select(Webhook).where(Webhook.id == webhook_id, Webhook.org_id == user.org_id))
@@ -922,6 +1013,8 @@ async def settings_update(request: Request, company_name: str = Form(None)):
     user = await get_web_user(request)
     if not user:
         return RedirectResponse("/web/login", status_code=302)
+    if user.role != "admin":
+        return RedirectResponse("/web/settings?error=admin_required", status_code=302)
 
     if company_name:
         async with async_session_maker() as db:
@@ -932,6 +1025,54 @@ async def settings_update(request: Request, company_name: str = Form(None)):
                 await db.commit()
 
     return RedirectResponse("/web/settings", status_code=302)
+
+
+@router.post("/web/settings/retention", response_class=HTMLResponse)
+async def update_retention_and_purge(request: Request, days: int = Form(90)):
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+    if user.role != "admin":
+        return RedirectResponse("/web/settings?error=admin_required", status_code=302)
+
+    from datetime import timedelta
+    cutoff = datetime.utcnow() - timedelta(days=days)
+
+    async with async_session_maker() as db:
+        old_sessions_res = await db.execute(
+            select(Session.id).where(
+                Session.org_id == user.org_id,
+                Session.status == "completed",
+                Session.ended_at < cutoff
+            )
+        )
+        old_session_ids = old_sessions_res.scalars().all()
+        purged_alerts = 0
+        if old_session_ids:
+            del_alerts = await db.execute(
+                delete(Alert).where(Alert.session_id.in_(old_session_ids))
+            )
+            purged_alerts = del_alerts.rowcount or 0
+
+        # Purge old audit logs
+        from models import AuditLog
+        del_audit = await db.execute(
+            delete(AuditLog).where(AuditLog.org_id == user.org_id, AuditLog.created_at < cutoff)
+        )
+        purged_audit = del_audit.rowcount or 0
+
+        # Audit log of the purge action
+        db.add(AuditLog(
+            org_id=user.org_id,
+            user_id=user.id,
+            action="data_retention_purge",
+            resource_type="retention",
+            details=f'{{"days": {days}, "purged_alerts": {purged_alerts}, "purged_audit": {purged_audit}}}',
+            ip_address=request.client.host if request.client else None,
+        ))
+        await db.commit()
+
+    return RedirectResponse(f"/web/settings?success=purged_{purged_alerts}_alerts", status_code=302)
 
 
 # ── Session Report ──
