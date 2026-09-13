@@ -1,14 +1,35 @@
+databases:
+  - name: deghost-db
+    databaseName: deghost
+    user: deghost
+    plan: free
+
 services:
   - type: web
     name: deghost-api
     runtime: python
     rootDir: deghost-api
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    preDeployCommand: alembic upgrade head
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --proxy-headers
     envVars:
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: deghost-db
+          property: connectionString
       - key: SECRET_KEY
-        sync: false
+        generateValue: true
       - key: PYTHON_VERSION
         value: "3.12"
+      - key: LOG_TO_FILE
+        value: "false"
+      - key: LOG_LEVEL
+        value: "INFO"
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: SCANNER_DOWNLOAD_URL
+        sync: false
+      - key: SENTRY_DSN
+        sync: false

@@ -28,10 +28,12 @@ target_metadata = Base.metadata
 def get_url():
     """Convert async DB URL to sync driver URL for Alembic migrations."""
     db_url = settings.DATABASE_URL
-    if db_url.startswith("sqlite+aiosqlite"):
-        return db_url.replace("sqlite+aiosqlite", "sqlite")
+    if db_url.startswith("postgres://"):
+        return db_url.replace("postgres://", "postgresql://", 1)
+    elif db_url.startswith("sqlite+aiosqlite"):
+        return db_url.replace("sqlite+aiosqlite", "sqlite", 1)
     elif db_url.startswith("postgresql+asyncpg"):
-        return db_url.replace("postgresql+asyncpg", "postgresql")
+        return db_url.replace("postgresql+asyncpg", "postgresql", 1)
     return db_url
 
 

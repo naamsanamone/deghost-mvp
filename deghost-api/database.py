@@ -2,19 +2,29 @@ from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, Asyn
 from sqlalchemy.orm import declarative_base
 from config import settings
 
+def _normalize_db_url(url: str) -> str:
+    """Normalize DATABASE_URL for asyncpg. Render/Heroku provide postgres:// or postgresql://."""
+    if url.startswith("postgres://"):
+        return url.replace("postgres://", "postgresql+asyncpg://", 1)
+    elif url.startswith("postgresql://") and not url.startswith("postgresql+"):
+        return url.replace("postgresql://", "postgresql+asyncpg://", 1)
+    return url
+
+db_url = _normalize_db_url(settings.DATABASE_URL)
+
 # Configure engine — let asyncpg handle SSL natively
 connect_args = {}
 engine_kwargs = {}
 
-if settings.DATABASE_URL.startswith("postgresql"):
-    # Supabase pooler: disable prepared statement cache
+if "postgresql" in db_url:
+    # Supabase / Render pooler: disable prepared statement cache
     connect_args["prepared_statement_cache_size"] = 0
     engine_kwargs["pool_pre_ping"] = True
     # Let asyncpg handle SSL automatically via server_settings
     connect_args["server_settings"] = {}
 
 engine = create_async_engine(
-    settings.DATABASE_URL,
+    db_url,
     echo=False,
     connect_args=connect_args,
     **engine_kwargs,
