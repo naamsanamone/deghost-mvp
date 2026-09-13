@@ -31,9 +31,10 @@ connect_args = {}
 engine_kwargs = {}
 
 if "postgresql" in db_url:
-    # Supabase / Render pooler: disable prepared statement cache
-    connect_args["prepared_statement_cache_size"] = 0
-    engine_kwargs["pool_pre_ping"] = True
+    from sqlalchemy.pool import NullPool
+    # Supabase PgBouncer (port 6543) / Render pooler: disable statement cache and client-side pool
+    connect_args["statement_cache_size"] = 0
+    engine_kwargs["poolclass"] = NullPool
     connect_args["server_settings"] = {}
 
     # Detect if SSL is needed (Supabase, Render external, any sslmode in original URL)
@@ -46,7 +47,7 @@ if "postgresql" in db_url:
         connect_args["ssl"] = ssl_ctx
         logger.info("PostgreSQL SSL enabled for remote connection")
 
-    logger.info("PostgreSQL engine configured (pool_pre_ping=True)")
+    logger.info("PostgreSQL engine configured (NullPool, statement_cache_size=0)")
 else:
     logger.info("SQLite engine configured (local development)")
 
