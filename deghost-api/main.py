@@ -93,9 +93,17 @@ async def catch_errors_middleware(request: Request, call_next):
         logger.error(f"💥 UNHANDLED ERROR │ {request.method} {request.url.path}")
         logger.error(f"   Exception: {type(e).__name__}: {e}")
         logger.error(f"   Traceback:\n{tb}")
-        # Only show traceback in DEBUG mode
-        is_debug = os.environ.get("DEBUG", "false").lower() in ("true", "1", "yes")
-        detail = tb if is_debug else "An internal error occurred. Check server logs."
+
+        # If client expects JSON or this is an API/Auth request, return JSON
+        accept = request.headers.get("accept", "")
+        if request.url.path.startswith(("/api", "/auth")) or "application/json" in accept:
+            return JSONResponse(
+                status_code=500,
+                content={"error": type(e).__name__, "detail": str(e), "path": request.url.path}
+            )
+
+        # For browser UI requests, show descriptive error box
+        detail = f"{type(e).__name__}: {e}\n\n{tb}"
         return HTMLResponse(
             content=f"""<!DOCTYPE html>
 <html><head><title>Error — DeGhost</title>
