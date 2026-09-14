@@ -28,10 +28,10 @@
             <!-- Tabs -->
             <div x-data="{ tab: 'all' }" style="margin-bottom:24px">
                 <div class="tabs">
-                    <button class="tab-btn" :class="tab === 'all' && 'active'" @click="tab = 'all'">All time</button>
-                    <button class="tab-btn" :class="tab === 'today' && 'active'" @click="tab = 'today'">Today</button>
-                    <button class="tab-btn" :class="tab === 'yesterday' && 'active'" @click="tab = 'yesterday'">Yesterday</button>
-                    <button class="tab-btn" :class="tab === 'custom' && 'active'" @click="tab = 'custom'">Custom</button>
+                    <button class="tab-btn" :class="tab === 'all' && 'active'" @click="tab = 'all'; setFilterTab('all')">All time</button>
+                    <button class="tab-btn" :class="tab === 'today' && 'active'" @click="tab = 'today'; setFilterTab('today')">Today</button>
+                    <button class="tab-btn" :class="tab === 'yesterday' && 'active'" @click="tab = 'yesterday'; setFilterTab('yesterday')">Yesterday</button>
+                    <button class="tab-btn" :class="tab === 'custom' && 'active'" @click="tab = 'custom'; setFilterTab('custom')">Custom</button>
                 </div>
 
                 <!-- Custom date range (shown only when Custom tab active) -->
@@ -64,7 +64,7 @@
                     </thead>
                     <tbody>
                         {% for s in sessions %}
-                        <tr>
+                        <tr data-date="{{ s.started_at.strftime('%Y-%m-%d') if s.started_at else '' }}">
                             <td>
                                 <code style="font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--text-primary)">{{ s.code }}</code>
                             </td>
@@ -133,12 +133,42 @@
 </div>
 
 <script>
+let currentTab = 'all';
+
+function setFilterTab(tab) {
+    currentTab = tab;
+    filterReports();
+}
+
 function filterReports() {
-    const query = document.getElementById('reportSearch').value.toLowerCase();
+    const query = (document.getElementById('reportSearch') ? document.getElementById('reportSearch').value : '').toLowerCase();
     const rows = document.querySelectorAll('#reportsTable tbody tr');
+    
+    // Get local today and yesterday in YYYY-MM-DD
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    
+    const yest = new Date(now);
+    yest.setDate(yest.getDate() - 1);
+    const yesterdayStr = `${yest.getFullYear()}-${pad(yest.getMonth() + 1)}-${pad(yest.getDate())}`;
+
+    let visibleCount = 0;
     rows.forEach(row => {
         const text = row.textContent.toLowerCase();
-        row.style.display = text.includes(query) ? '' : 'none';
+        const rowDate = (row.getAttribute('data-date') || '').split('T')[0];
+        
+        let matchesDate = true;
+        if (currentTab === 'today') {
+            matchesDate = (rowDate === todayStr);
+        } else if (currentTab === 'yesterday') {
+            matchesDate = (rowDate === yesterdayStr);
+        }
+        
+        const matchesQuery = !query || text.includes(query);
+        const shouldShow = matchesDate && matchesQuery;
+        row.style.display = shouldShow ? '' : 'none';
+        if (shouldShow) visibleCount++;
     });
 }
 

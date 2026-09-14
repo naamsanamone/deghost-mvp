@@ -1,25 +1,26 @@
 {% if alerts %}
     {% for alert in alerts %}
-        {% set sev = 'critical' if alert.risk_score and alert.risk_score >= 150 else ('warning' if alert.risk_score and alert.risk_score >= 50 else 'info') %}
+        {% set sev = 'critical' if (alert.severity and alert.severity|lower == 'critical') or (alert.risk_score and alert.risk_score >= 80) else ('warning' if (alert.severity and alert.severity|lower in ['high', 'warning', 'medium']) or (alert.risk_score and alert.risk_score >= 40) else 'info') %}
         <div class="alert-item">
-            <div class="alert-icon" style="background:{% if sev == 'critical' %}var(--accent-red-bg){% elif sev == 'warning' %}var(--accent-yellow-bg){% else %}var(--accent-blue-bg){% endif %}">
+            <div class="alert-icon" style="background:{% if sev == 'critical' %}var(--accent-red-bg, #FEF2F2){% elif sev == 'warning' %}var(--accent-yellow-bg, #FFFBEB){% else %}var(--accent-blue-bg, #EFF6FF){% endif %}">
                 {% if sev == 'critical' %}
-                    <i data-lucide="alert-octagon" style="width:16px;height:16px;color:var(--accent-red)"></i>
+                    <i data-lucide="alert-octagon" style="width:16px;height:16px;color:var(--accent-red, #DC2626)"></i>
                 {% elif sev == 'warning' %}
-                    <i data-lucide="alert-triangle" style="width:16px;height:16px;color:var(--accent-yellow)"></i>
+                    <i data-lucide="alert-triangle" style="width:16px;height:16px;color:var(--accent-yellow, #D97706)"></i>
                 {% else %}
-                    <i data-lucide="info" style="width:16px;height:16px;color:var(--accent-blue)"></i>
+                    <i data-lucide="info" style="width:16px;height:16px;color:var(--accent-blue, #2563EB)"></i>
                 {% endif %}
             </div>
             <div class="alert-body">
                 <div class="alert-title">{{ alert.alert_type|replace('_', ' ')|title }}</div>
                 <div class="alert-meta">
-                    {{ alert.tool_name or alert.process_name or 'Unknown' }}
+                    <strong>{{ alert.tool_name or alert.process_name or 'Unknown' }}</strong>
+                    {% if alert.tool_category %} · <span style="color:var(--text-secondary)">{{ alert.tool_category }}</span>{% endif %}
                     · {{ alert.detected_at.strftime('%H:%M:%S') if alert.detected_at and alert.detected_at.strftime else '' }}
                 </div>
             </div>
             <span class="badge {% if sev == 'critical' %}badge-red{% elif sev == 'warning' %}badge-yellow{% else %}badge-blue{% endif %}">
-                {{ alert.risk_score or 0 }}
+                Risk {{ alert.risk_score or 0 }}
             </span>
         </div>
     {% endfor %}

@@ -3,19 +3,28 @@
 
 {% block body %}
 <div class="app-container">
-    {% set active_page = 'sessions' %}
+    {% set active_page = active_page|default('sessions') %}
     {% include 'partials/_sidebar.html' %}
 
     <div class="main-content">
         <div class="breadcrumb-bar">
             <div>
-                <a href="/web/dashboard">← Workspace</a>
+                {% if active_page == 'reports' %}
+                <a href="/web/reports">← Reports</a>
+                <span class="separator">/</span>
+                <span class="current">Report: {{ session.code }}</span>
+                {% else %}
+                <a href="/web/overview">← Workspace</a>
                 <span class="separator">/</span>
                 <span class="current">Session {{ session.code }}</span>
+                {% endif %}
             </div>
             <div class="breadcrumb-actions" style="display:flex;gap:8px;align-items:center">
                 <a href="/web/sessions/{{ session.id }}/report/pdf" class="btn btn-secondary" style="min-height:36px;padding:var(--space-2) var(--space-4);text-decoration:none;display:inline-flex;align-items:center;gap:6px">
-                    <i data-lucide="file-text" style="width:14px;height:14px"></i> Download PDF
+                    <i data-lucide="download" style="width:14px;height:14px"></i> Download PDF
+                </a>
+                <a href="/report/{{ session.id }}" target="_blank" class="btn btn-secondary" style="min-height:36px;padding:var(--space-2) var(--space-4);text-decoration:none;display:inline-flex;align-items:center;gap:6px">
+                    <i data-lucide="external-link" style="width:14px;height:14px"></i> Open PDF
                 </a>
                 <button class="btn btn-secondary" style="min-height:36px;padding:var(--space-2) var(--space-4)" onclick="navigator.clipboard.writeText(window.location.origin + '/report/{{ session.id }}'); this.innerHTML='<i data-lucide=\'check\' style=\'width:14px;height:14px\'></i> Copied!'; setTimeout(() => { this.innerHTML='<i data-lucide=\'share-2\' style=\'width:14px;height:14px\'></i> Share Report'; if(typeof lucide!=='undefined') lucide.createIcons(); }, 2000)">
                     <i data-lucide="share-2" style="width:14px;height:14px"></i> Share Report

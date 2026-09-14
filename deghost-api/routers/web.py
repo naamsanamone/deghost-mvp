@@ -429,13 +429,18 @@ async def download_session_pdf(request: Request, session_id: str):
         return RedirectResponse("/web/login", status_code=302)
 
     async with async_session_maker() as db:
-        result = await db.execute(select(Session).where(Session.id == session_id, Session.org_id == user.org_id))
+        result = await db.execute(
+            select(Session).where(
+                ((Session.id == session_id) | (Session.code == session_id)),
+                Session.org_id == user.org_id
+            )
+        )
         session = result.scalar_one_or_none()
         if not session:
-            return RedirectResponse("/web/dashboard", status_code=302)
+            return RedirectResponse("/web/reports", status_code=302)
 
         alerts_result = await db.execute(
-            select(Alert).where(Alert.session_id == session_id).order_by(Alert.detected_at.asc())
+            select(Alert).where(Alert.session_id == session.id).order_by(Alert.detected_at.asc())
         )
         alerts = alerts_result.scalars().all()
 
@@ -462,16 +467,18 @@ async def download_session_pdf(request: Request, session_id: str):
 async def public_report_pdf(session_id: str):
     """
     Public shareable PDF report — no login required.
-    Hiring managers can use this link to download the report directly.
+    Hiring managers can use this link to download/view the report directly.
     """
     async with async_session_maker() as db:
-        result = await db.execute(select(Session).where(Session.id == session_id))
+        result = await db.execute(
+            select(Session).where((Session.id == session_id) | (Session.code == session_id))
+        )
         session = result.scalar_one_or_none()
         if not session:
             return HTMLResponse("<h3>Report not found.</h3>", status_code=404)
 
         alerts_result = await db.execute(
-            select(Alert).where(Alert.session_id == session_id).order_by(Alert.detected_at.asc())
+            select(Alert).where(Alert.session_id == session.id).order_by(Alert.detected_at.asc())
         )
         alerts = alerts_result.scalars().all()
 
@@ -1085,21 +1092,35 @@ async def session_report(request: Request, session_id: str):
         return RedirectResponse("/web/login", status_code=302)
 
     async with async_session_maker() as db:
-        result = await db.execute(select(Session).where(Session.id == session_id, Session.org_id == user.org_id))
+        result = await db.execute(
+            select(Session).where(
+                ((Session.id == session_id) | (Session.code == session_id)),
+                Session.org_id == user.org_id
+            )
+        )
         session = result.scalar_one_or_none()
 
         if not session:
             return RedirectResponse("/web/reports", status_code=302)
 
         alerts_result = await db.execute(
-            select(Alert).where(Alert.session_id == session_id).order_by(Alert.detected_at.asc())
+            select(Alert).where(Alert.session_id == session.id).order_by(Alert.detected_at.asc())
         )
         alerts = alerts_result.scalars().all()
 
+    precheck_items = []
+    if session.precheck_results:
+        try:
+            precheck_items = json_mod.loads(session.precheck_results)
+        except Exception:
+            pass
+
     return render(request, "session_live.html", {
-        "user": user, "session": session, "alerts": alerts,
+        "user": user,
+        "session": session,
+        "alerts": alerts,
         "active_page": "reports",
-        "precheck_items": [],
+        "precheck_items": precheck_items,
     })
 
 
