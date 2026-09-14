@@ -121,8 +121,9 @@ SCORE_AFFECTING_ALERTS = {
     "PROCESS_DETECTED",      # Known cheat tool running as a process (no WDA needed)
     "BROWSER_AI_DETECTED",   # AI tool open in browser tab
     "NETWORK_AI_DETECTED",   # AI service detected via DNS/network connection
+    "RAT_DETECTED",          # Remote access tool running
+    "LOCAL_LLM_DETECTED",    # Local LLM server running
 }
-# Note: VM, RAT, LLM, Clipboard, Microphone are informational only
 
 # ─── Interview Platform Detection ───
 # Maps process names to platform identifiers
@@ -225,8 +226,18 @@ def detect_interview_platform():
 
 def normalize_tool_family(name):
     """Normalize tool name to its core family to prevent multiple deductions for helpers/subprocesses."""
-    lower = (name or "").lower()
-    for fam in ("parakeet", "finalround", "lockedin", "interviewcoder", "cluely", "interviewpilot", "claude", "chatgpt", "gemini"):
+    lower = (name or "").lower().replace(" ", "").replace("-", "").replace("_", "")
+    for fam in (
+        "parakeet", "finalround", "lockedin", "interviewcoder", "cluely", "interviewpilot",
+        "interviewsbyai", "interviewpal", "aiapply", "sensei", "interviewgenie", "coderpad",
+        "claude", "chatgpt", "gemini", "copilot", "perplexity", "phind", "deepseek",
+        "cursor", "windsurf", "teamviewer", "anydesk", "rustdesk", "ultravnc", "tightvnc",
+        "realvnc", "connectwise", "splashtop", "obs", "loom", "camtasia", "bandicam",
+        "sharex", "screenpal", "screencastify", "spacedesk", "parsec", "moonlight",
+        "sunshine", "virtualdesktop", "autohotkey", "autoit", "macrorecorder",
+        "tinytask", "robotask", "nordvpn", "expressvpn", "surfshark", "protonvpn",
+        "windscribe", "mullvad", "wireguard", "ollama", "lmstudio"
+    ):
         if fam in lower:
             return fam
     return lower
@@ -356,184 +367,258 @@ class PROCESSENTRY32(ctypes.Structure):
 # Each entry: process_pattern → {name, category, risk_boost}
 # Patterns are matched against lowercase process name (without .exe) and full exe path
 KNOWN_TOOLS = {
-    # ══════════════════════════════════════════
-    #  TIER 1: Interview Copilots (CRITICAL)
-    #  Real-time answer overlays — highest risk
-    # ══════════════════════════════════════════
-    "parakeet":            {"name": "Parakeet AI",          "category": "Interview Copilot", "risk_boost": 50},
-    "parakeetai":          {"name": "Parakeet AI",          "category": "Interview Copilot", "risk_boost": 50},
-    "parakeet-desktop":    {"name": "Parakeet AI",          "category": "Interview Copilot", "risk_boost": 50},
-    "pmodule":             {"name": "Parakeet AI (Helper)", "category": "Interview Copilot", "risk_boost": 50},
-    "finalround":          {"name": "Final Round AI",       "category": "Interview Copilot", "risk_boost": 50},
-    "finalroundai":        {"name": "Final Round AI",       "category": "Interview Copilot", "risk_boost": 50},
-    "lockedin":            {"name": "LockedIn AI",          "category": "Interview Copilot", "risk_boost": 50},
-    "lockedinai":          {"name": "LockedIn AI",          "category": "Interview Copilot", "risk_boost": 50},
-    "interview-pilot":     {"name": "Interview Pilot",      "category": "Interview Copilot", "risk_boost": 50},
-    "interviewpilot":      {"name": "Interview Pilot",      "category": "Interview Copilot", "risk_boost": 50},
-    "interview-copilot":   {"name": "Interview Copilot",    "category": "Interview Copilot", "risk_boost": 50},
-    "copilot-overlay":     {"name": "Interview Copilot",    "category": "Interview Copilot", "risk_boost": 50},
-    "interview-helper":    {"name": "Interview Helper",     "category": "Interview Copilot", "risk_boost": 50},
-    "interviewhelper":     {"name": "Interview Helper",     "category": "Interview Copilot", "risk_boost": 50},
-    "aceround":            {"name": "AceRound AI",          "category": "Interview Copilot", "risk_boost": 50},
-    "outsmartly":          {"name": "Outsmartly AI",        "category": "Interview Copilot", "risk_boost": 50},
-    "sensei-ai":           {"name": "Sensei AI",            "category": "Interview Copilot", "risk_boost": 50},
-    "senseiai":            {"name": "Sensei AI",            "category": "Interview Copilot", "risk_boost": 50},
-    "hireshark":           {"name": "HireShark",            "category": "Interview Copilot", "risk_boost": 50},
-    "exponent-ai":         {"name": "Exponent AI",          "category": "Interview Copilot", "risk_boost": 50},
-    "exponentai":          {"name": "Exponent AI",          "category": "Interview Copilot", "risk_boost": 50},
-    "pramp-cheat":         {"name": "Pramp Cheat Tool",     "category": "Interview Copilot", "risk_boost": 50},
-    "interview-gpt":       {"name": "Interview GPT",        "category": "Interview Copilot", "risk_boost": 50},
-    "interviewgpt":        {"name": "Interview GPT",        "category": "Interview Copilot", "risk_boost": 50},
-    "hirelytics":          {"name": "Hirelytics AI",        "category": "Interview Copilot", "risk_boost": 50},
-    "offergoose":          {"name": "OfferGoose",           "category": "Interview Copilot", "risk_boost": 50},
-    "algocademy":          {"name": "AlgoCademy",           "category": "Interview Copilot", "risk_boost": 45},
-    "transparent-overlay": {"name": "Transparent Overlay",  "category": "Interview Copilot", "risk_boost": 50},
-    "ghostoverlay":        {"name": "Ghost Overlay",        "category": "Interview Copilot", "risk_boost": 50},
-
-    # ══════════════════════════════════════════
-    #  TIER 1: Coding Copilots (CRITICAL)
-    #  Stealth code generation during interviews
-    # ══════════════════════════════════════════
-    "interviewcoder":      {"name": "InterviewCoder",       "category": "Coding Copilot",    "risk_boost": 50},
-    "interview-coder":     {"name": "InterviewCoder",       "category": "Coding Copilot",    "risk_boost": 50},
-    "shadecoder":          {"name": "ShadeCoder",           "category": "Coding Copilot",    "risk_boost": 50},
-    "stealthcoder":        {"name": "StealthCoder",         "category": "Coding Copilot",    "risk_boost": 50},
-    "crackitx":            {"name": "CrackItX",             "category": "Coding Copilot",    "risk_boost": 50},
-    "codeassist":          {"name": "CodeAssist",           "category": "Coding Copilot",    "risk_boost": 50},
-    "leetcode-helper":     {"name": "LeetCode Helper",      "category": "Coding Copilot",    "risk_boost": 50},
-    "leetcodehelper":      {"name": "LeetCode Helper",      "category": "Coding Copilot",    "risk_boost": 50},
-    "hackerrank-solver":   {"name": "HackerRank Solver",    "category": "Coding Copilot",    "risk_boost": 50},
-    "codesolver":          {"name": "CodeSolver AI",        "category": "Coding Copilot",    "risk_boost": 50},
-
-    # ══════════════════════════════════════════
-    #  TIER 1: Stealth AI Assistants (CRITICAL)
-    #  Overlay/invisible window tools
-    # ══════════════════════════════════════════
-    "cluely":              {"name": "Cluely",               "category": "AI Assistant",      "risk_boost": 50},
-    "chiku":               {"name": "Chiku AI",             "category": "AI Assistant",      "risk_boost": 50},
-    "chikuai":             {"name": "Chiku AI",             "category": "AI Assistant",      "risk_boost": 50},
-    "ghostlyai":           {"name": "Ghostly AI",           "category": "AI Assistant",      "risk_boost": 40},
-    "cocheat":             {"name": "CoCheat",              "category": "AI Assistant",      "risk_boost": 50},
-    "girgit":              {"name": "Girgit AI",            "category": "AI Assistant",      "risk_boost": 50},
-    "girgitai":            {"name": "Girgit AI",            "category": "AI Assistant",      "risk_boost": 50},
-    "gs-renderer":         {"name": "GhostScreen",          "category": "AI Assistant",      "risk_boost": 50},
-    "ghostscreen":         {"name": "GhostScreen",          "category": "AI Assistant",      "risk_boost": 50},
-    "screenwhisper":       {"name": "ScreenWhisper",        "category": "AI Assistant",      "risk_boost": 50},
-    "ai-overlay":          {"name": "AI Overlay",           "category": "AI Assistant",      "risk_boost": 50},
-    "aioverlay":           {"name": "AI Overlay",           "category": "AI Assistant",      "risk_boost": 50},
-    "subcue":              {"name": "SubCue AI",            "category": "AI Assistant",      "risk_boost": 50},
-    "uihost":              {"name": "UI Host (Overlay)",    "category": "AI Assistant",      "risk_boost": 30},
-    "smartwhisper":        {"name": "SmartWhisper",         "category": "AI Assistant",      "risk_boost": 50},
-    "whisperbox":          {"name": "WhisperBox",           "category": "AI Assistant",      "risk_boost": 50},
-    "invisibleai":         {"name": "InvisibleAI",          "category": "AI Assistant",      "risk_boost": 50},
-    "stealthgpt":          {"name": "StealthGPT",           "category": "AI Assistant",      "risk_boost": 50},
-    "hiddenai":            {"name": "HiddenAI",             "category": "AI Assistant",      "risk_boost": 50},
-
-    # ══════════════════════════════════════════
-    #  TIER 2: Desktop AI Applications (HIGH)
-    #  Legitimate apps, suspicious during interviews
-    # ══════════════════════════════════════════
-    "chatgpt":             {"name": "ChatGPT Desktop",      "category": "Desktop AI",        "risk_boost": 30},
-    "claude":              {"name": "Claude Desktop",       "category": "Desktop AI",        "risk_boost": 30},
-    "gemini":              {"name": "Gemini Desktop",       "category": "Desktop AI",        "risk_boost": 20},
-    "copilot":             {"name": "Microsoft Copilot",    "category": "Desktop AI",        "risk_boost": 15},
-    "mscopilot":           {"name": "Microsoft Copilot",    "category": "Desktop AI",        "risk_boost": 15},
-    "mscopilot_proxy":     {"name": "Microsoft Copilot",    "category": "Desktop AI",        "risk_boost": 15},
-    "deepseek":            {"name": "DeepSeek Desktop",     "category": "Desktop AI",        "risk_boost": 30},
-    "perplexity":          {"name": "Perplexity Desktop",   "category": "Desktop AI",        "risk_boost": 30},
-    "poe":                 {"name": "Poe AI",               "category": "Desktop AI",        "risk_boost": 25},
-
-    # ══════════════════════════════════════════
-    #  TIER 2: AI Code Editors (HIGH)
-    #  IDE-level AI coding assistance
-    # ══════════════════════════════════════════
-    "cursor":              {"name": "Cursor Editor",        "category": "AI Code Editor",    "risk_boost": 35},
-    "cursor.exe":          {"name": "Cursor Editor",        "category": "AI Code Editor",    "risk_boost": 35},
-    "windsurf":            {"name": "Windsurf (Codeium)",   "category": "AI Code Editor",    "risk_boost": 35},
-    "windsurf.exe":        {"name": "Windsurf (Codeium)",   "category": "AI Code Editor",    "risk_boost": 35},
-    "bolt":                {"name": "Bolt.new Desktop",     "category": "AI Code Editor",    "risk_boost": 30},
-    "replit":              {"name": "Replit Desktop",       "category": "AI Code Editor",    "risk_boost": 25},
-    "amazon-q":            {"name": "Amazon Q Developer",   "category": "AI Code Editor",    "risk_boost": 30},
-    "amazonq":             {"name": "Amazon Q Developer",   "category": "AI Code Editor",    "risk_boost": 30},
-    "tabnine":             {"name": "Tabnine AI",           "category": "AI Code Editor",    "risk_boost": 25},
-    "codeium":             {"name": "Codeium",              "category": "AI Code Editor",    "risk_boost": 25},
-    "supermaven":          {"name": "Supermaven",           "category": "AI Code Editor",    "risk_boost": 25},
-    "cody":                {"name": "Sourcegraph Cody",     "category": "AI Code Editor",    "risk_boost": 25},
-    "sourcegraph":         {"name": "Sourcegraph Cody",     "category": "AI Code Editor",    "risk_boost": 20},
-    "continue":            {"name": "Continue.dev",         "category": "AI Code Editor",    "risk_boost": 20},
-    "aider":               {"name": "Aider",                "category": "AI Code Editor",    "risk_boost": 30},
-    "github-copilot":      {"name": "GitHub Copilot",       "category": "AI Code Editor",    "risk_boost": 20},
-
-    # ══════════════════════════════════════════
-    #  TIER 2: Local LLM Runners (HIGH)
-    #  Running AI models locally to avoid network detection
-    # ══════════════════════════════════════════
-    "ollama":              {"name": "Ollama",               "category": "LLM Runner",        "risk_boost": 40},
-    "lm-studio":           {"name": "LM Studio",            "category": "LLM Runner",        "risk_boost": 40},
-    "lmstudio":            {"name": "LM Studio",            "category": "LLM Runner",        "risk_boost": 40},
-    "llama":               {"name": "llama.cpp",            "category": "LLM Runner",        "risk_boost": 40},
-    "koboldcpp":           {"name": "KoboldCPP",            "category": "LLM Runner",        "risk_boost": 40},
-    "gpt4all":             {"name": "GPT4All",              "category": "LLM Runner",        "risk_boost": 40},
-    "jan":                 {"name": "Jan.ai",               "category": "LLM Runner",        "risk_boost": 35},
-    "vllm":                {"name": "vLLM",                 "category": "LLM Runner",        "risk_boost": 40},
-    "text-generation":     {"name": "Text Gen WebUI",       "category": "LLM Runner",        "risk_boost": 35},
-    "localai":             {"name": "LocalAI",              "category": "LLM Runner",        "risk_boost": 40},
-    "llamafile":           {"name": "LlamaFile",            "category": "LLM Runner",        "risk_boost": 40},
-    "mlx-server":          {"name": "MLX Server",           "category": "LLM Runner",        "risk_boost": 35},
-    "openinterpreter":     {"name": "Open Interpreter",     "category": "LLM Runner",        "risk_boost": 40},
-    "open-interpreter":    {"name": "Open Interpreter",     "category": "LLM Runner",        "risk_boost": 40},
-    "msty":                {"name": "Msty.app",             "category": "LLM Runner",        "risk_boost": 35},
-
-    # ══════════════════════════════════════════
-    #  TIER 3: Browser AI Extensions (MEDIUM)
-    #  Chrome/Edge extensions with desktop processes
-    # ══════════════════════════════════════════
-    "monica":              {"name": "Monica AI",            "category": "AI Extension",      "risk_boost": 25},
-    "monicaai":            {"name": "Monica AI",            "category": "AI Extension",      "risk_boost": 25},
-    "merlin":              {"name": "Merlin AI",            "category": "AI Extension",      "risk_boost": 25},
-    "merlinai":            {"name": "Merlin AI",            "category": "AI Extension",      "risk_boost": 25},
-    "maxai":               {"name": "MaxAI",                "category": "AI Extension",      "risk_boost": 25},
-    "sider":               {"name": "Sider AI",             "category": "AI Extension",      "risk_boost": 25},
-    "siderai":             {"name": "Sider AI",             "category": "AI Extension",      "risk_boost": 25},
-    "harpa":               {"name": "Harpa AI",             "category": "AI Extension",      "risk_boost": 25},
-    "jasper":              {"name": "Jasper AI",             "category": "AI Extension",      "risk_boost": 20},
-    "writesonic":          {"name": "Writesonic",           "category": "AI Extension",      "risk_boost": 20},
-    "compose-ai":          {"name": "Compose AI",           "category": "AI Extension",      "risk_boost": 25},
-    "hyperwrite":          {"name": "HyperWrite",           "category": "AI Extension",      "risk_boost": 25},
-    "textblaze":           {"name": "Text Blaze",           "category": "AI Extension",      "risk_boost": 15},
-
-    # ══════════════════════════════════════════
-    #  TIER 3: Voice / Speech-to-Text (MEDIUM)
-    #  Could transcribe questions for AI to answer
-    # ══════════════════════════════════════════
-    "otter":               {"name": "Otter.ai",             "category": "Voice/STT",         "risk_boost": 30},
-    "otterai":             {"name": "Otter.ai",             "category": "Voice/STT",         "risk_boost": 30},
-    "fireflies":           {"name": "Fireflies.ai",         "category": "Voice/STT",         "risk_boost": 30},
-    "firefliesai":         {"name": "Fireflies.ai",         "category": "Voice/STT",         "risk_boost": 30},
-    "krisp":               {"name": "Krisp AI",             "category": "Voice/STT",         "risk_boost": 20},
-    "whisper":             {"name": "Whisper (OpenAI STT)", "category": "Voice/STT",         "risk_boost": 35},
-    "vosk":                {"name": "Vosk (Offline STT)",   "category": "Voice/STT",         "risk_boost": 35},
-    "deepgram":            {"name": "Deepgram",             "category": "Voice/STT",         "risk_boost": 30},
-    "assemblyai":          {"name": "AssemblyAI",           "category": "Voice/STT",         "risk_boost": 30},
-    "tactiq":              {"name": "Tactiq",               "category": "Voice/STT",         "risk_boost": 25},
-    "notta":               {"name": "Notta AI",             "category": "Voice/STT",         "risk_boost": 25},
-    "tldv":                {"name": "tl;dv",                "category": "Voice/STT",         "risk_boost": 25},
-    "fathom":              {"name": "Fathom",               "category": "Voice/STT",         "risk_boost": 25},
-    "grain":               {"name": "Grain",                "category": "Voice/STT",         "risk_boost": 25},
-
-    # ══════════════════════════════════════════
-    #  TIER 3: Screen Recording / Sharing (MEDIUM)
-    #  Could be sharing screen to accomplice
-    # ══════════════════════════════════════════
-    "obs64":               {"name": "OBS Studio",           "category": "Screen Recording",  "risk_boost": 20},
-    "obs":                 {"name": "OBS Studio",           "category": "Screen Recording",  "risk_boost": 20},
-    "streamlabs":          {"name": "Streamlabs",           "category": "Screen Recording",  "risk_boost": 20},
-    "loom":                {"name": "Loom",                 "category": "Screen Recording",  "risk_boost": 15},
-    "screenpal":           {"name": "ScreenPal",            "category": "Screen Recording",  "risk_boost": 15},
-    "bandicam":            {"name": "Bandicam",             "category": "Screen Recording",  "risk_boost": 20},
-    "camtasia":            {"name": "Camtasia",             "category": "Screen Recording",  "risk_boost": 15},
-    "sharex":              {"name": "ShareX",               "category": "Screen Recording",  "risk_boost": 10},
-    "screenrec":           {"name": "ScreenRec",            "category": "Screen Recording",  "risk_boost": 15},
+    "parakeet": {"name": "Parakeet AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "parakeetai": {"name": "Parakeet AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "parakeet-desktop": {"name": "Parakeet AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "parakeet_desktop": {"name": "Parakeet AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "pmodule": {"name": "Parakeet AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interview-copilot": {"name": "Interview Copilot", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interviewcopilot": {"name": "Interview Copilot", "category": "AI Interview Copilots", "risk_boost": 50},
+    "copilot-overlay": {"name": "Interview Copilot", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interview-helper": {"name": "Interview Copilot", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interviewhelper": {"name": "Interview Copilot", "category": "AI Interview Copilots", "risk_boost": 50},
+    "finalround": {"name": "Final Round AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "finalroundai": {"name": "Final Round AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "final-round": {"name": "Final Round AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "final_round": {"name": "Final Round AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interviewsbyai": {"name": "Interviews by AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interviews-by-ai": {"name": "Interviews by AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interviews_by_ai": {"name": "Interviews by AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interviewsai": {"name": "Interviews by AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interviewpal": {"name": "InterviewPal", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interview-pal": {"name": "InterviewPal", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interview_pal": {"name": "InterviewPal", "category": "AI Interview Copilots", "risk_boost": 50},
+    "aiapply": {"name": "AI Apply", "category": "AI Interview Copilots", "risk_boost": 50},
+    "ai-apply": {"name": "AI Apply", "category": "AI Interview Copilots", "risk_boost": 50},
+    "ai_apply": {"name": "AI Apply", "category": "AI Interview Copilots", "risk_boost": 50},
+    "sensei-ai": {"name": "Sensei AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "senseiai": {"name": "Sensei AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "sensei": {"name": "Sensei AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interviewgenie": {"name": "Interview Genie", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interview-genie": {"name": "Interview Genie", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interview_genie": {"name": "Interview Genie", "category": "AI Interview Copilots", "risk_boost": 50},
+    "coderpad": {"name": "CoderPad AI", "category": "AI Interview Copilots", "risk_boost": 45},
+    "coderpadai": {"name": "CoderPad AI", "category": "AI Interview Copilots", "risk_boost": 45},
+    "coderpad-ai": {"name": "CoderPad AI", "category": "AI Interview Copilots", "risk_boost": 45},
+    "coderpad_ai": {"name": "CoderPad AI", "category": "AI Interview Copilots", "risk_boost": 45},
+    "lockedin": {"name": "LockedIn AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "lockedinai": {"name": "LockedIn AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interview-pilot": {"name": "Interview Pilot", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interviewpilot": {"name": "Interview Pilot", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interviewcoder": {"name": "InterviewCoder", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interview-coder": {"name": "InterviewCoder", "category": "AI Interview Copilots", "risk_boost": 50},
+    "shadecoder": {"name": "ShadeCoder", "category": "AI Interview Copilots", "risk_boost": 50},
+    "stealthcoder": {"name": "StealthCoder", "category": "AI Interview Copilots", "risk_boost": 50},
+    "crackitx": {"name": "CrackItX", "category": "AI Interview Copilots", "risk_boost": 50},
+    "codeassist": {"name": "CodeAssist", "category": "AI Interview Copilots", "risk_boost": 50},
+    "leetcode-helper": {"name": "LeetCode Helper", "category": "AI Interview Copilots", "risk_boost": 50},
+    "leetcodehelper": {"name": "LeetCode Helper", "category": "AI Interview Copilots", "risk_boost": 50},
+    "hackerrank-solver": {"name": "HackerRank Solver", "category": "AI Interview Copilots", "risk_boost": 50},
+    "codesolver": {"name": "CodeSolver AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "aceround": {"name": "AceRound AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "outsmartly": {"name": "Outsmartly AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "hireshark": {"name": "HireShark", "category": "AI Interview Copilots", "risk_boost": 50},
+    "exponent-ai": {"name": "Exponent AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "exponentai": {"name": "Exponent AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "pramp-cheat": {"name": "Pramp Cheat Tool", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interview-gpt": {"name": "Interview GPT", "category": "AI Interview Copilots", "risk_boost": 50},
+    "interviewgpt": {"name": "Interview GPT", "category": "AI Interview Copilots", "risk_boost": 50},
+    "hirelytics": {"name": "Hirelytics AI", "category": "AI Interview Copilots", "risk_boost": 50},
+    "offergoose": {"name": "OfferGoose", "category": "AI Interview Copilots", "risk_boost": 50},
+    "algocademy": {"name": "AlgoCademy", "category": "AI Interview Copilots", "risk_boost": 45},
+    "cluely": {"name": "Cluely", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "chegg": {"name": "Chegg", "category": "Screen Overlay Tools", "risk_boost": 40},
+    "cheggstudy": {"name": "Chegg", "category": "Screen Overlay Tools", "risk_boost": 40},
+    "chegg-study": {"name": "Chegg", "category": "Screen Overlay Tools", "risk_boost": 40},
+    "coursehero": {"name": "Course Hero", "category": "Screen Overlay Tools", "risk_boost": 40},
+    "course-hero": {"name": "Course Hero", "category": "Screen Overlay Tools", "risk_boost": 40},
+    "iclicker": {"name": "iClicker", "category": "Screen Overlay Tools", "risk_boost": 40},
+    "iclicker-overlay": {"name": "iClicker", "category": "Screen Overlay Tools", "risk_boost": 40},
+    "glass": {"name": "Glass", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "glass-overlay": {"name": "Glass", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "transparent-overlay": {"name": "Glass", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "ghostoverlay": {"name": "Glass", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "recallai": {"name": "Recall AI", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "recall-ai": {"name": "Recall AI", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "recall_ai": {"name": "Recall AI", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "smartoverlay": {"name": "Smart Overlay", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "smart-overlay": {"name": "Smart Overlay", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "smart_overlay": {"name": "Smart Overlay", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "screenassist": {"name": "Screen Assist", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "screen-assist": {"name": "Screen Assist", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "screen_assist": {"name": "Screen Assist", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "chiku": {"name": "Chiku AI", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "chikuai": {"name": "Chiku AI", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "ghostlyai": {"name": "Ghostly AI", "category": "Screen Overlay Tools", "risk_boost": 40},
+    "cocheat": {"name": "CoCheat", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "girgit": {"name": "Girgit AI", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "girgitai": {"name": "Girgit AI", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "gs-renderer": {"name": "GhostScreen", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "ghostscreen": {"name": "GhostScreen", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "screenwhisper": {"name": "ScreenWhisper", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "ai-overlay": {"name": "AI Overlay", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "aioverlay": {"name": "AI Overlay", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "subcue": {"name": "SubCue AI", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "uihost": {"name": "UI Host (Overlay)", "category": "Screen Overlay Tools", "risk_boost": 30},
+    "smartwhisper": {"name": "SmartWhisper", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "whisperbox": {"name": "WhisperBox", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "invisibleai": {"name": "InvisibleAI", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "stealthgpt": {"name": "StealthGPT", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "hiddenai": {"name": "HiddenAI", "category": "Screen Overlay Tools", "risk_boost": 50},
+    "teamviewer": {"name": "TeamViewer", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "teamviewer_service": {"name": "TeamViewer", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "anydesk": {"name": "AnyDesk", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "rustdesk": {"name": "RustDesk", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "winvnc": {"name": "UltraVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "ultravnc": {"name": "UltraVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "tvnserver": {"name": "TightVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "tvnviewer": {"name": "TightVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "tightvnc": {"name": "TightVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "vncserver": {"name": "RealVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "vncviewer": {"name": "RealVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "vnc": {"name": "RealVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "realvnc": {"name": "RealVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "screenconnect": {"name": "ConnectWise", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "connectwise": {"name": "ConnectWise", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "splashtop": {"name": "Splashtop", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "sstransfer": {"name": "Splashtop", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "remoting_host": {"name": "Chrome Remote Desktop", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "remoting-host": {"name": "Chrome Remote Desktop", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "ultraviewer": {"name": "UltraViewer", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "rdpclip": {"name": "Windows RDP", "category": "Remote Access (RAT)", "risk_boost": 30},
+    "mstsc": {"name": "Windows RDP Client", "category": "Remote Access (RAT)", "risk_boost": 30},
+    "msra": {"name": "Windows Remote Assist", "category": "Remote Access (RAT)", "risk_boost": 30},
+    "ammyy_admin": {"name": "Ammyy Admin", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "supremo": {"name": "Supremo Remote", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "bomgar-scc": {"name": "BeyondTrust (Bomgar)", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "logmein": {"name": "LogMeIn", "category": "Remote Access (RAT)", "risk_boost": 40},
+    "chatgpt": {"name": "ChatGPT", "category": "AI Assistants", "risk_boost": 30},
+    "claude": {"name": "Claude", "category": "AI Assistants", "risk_boost": 30},
+    "gemini": {"name": "Gemini", "category": "AI Assistants", "risk_boost": 20},
+    "copilot": {"name": "Copilot", "category": "AI Assistants", "risk_boost": 20},
+    "mscopilot": {"name": "Copilot", "category": "AI Assistants", "risk_boost": 20},
+    "mscopilot_proxy": {"name": "Copilot", "category": "AI Assistants", "risk_boost": 20},
+    "perplexity": {"name": "Perplexity", "category": "AI Assistants", "risk_boost": 30},
+    "phind": {"name": "Phind", "category": "AI Assistants", "risk_boost": 30},
+    "deepseek": {"name": "DeepSeek", "category": "AI Assistants", "risk_boost": 30},
+    "cursor": {"name": "Cursor AI", "category": "AI Assistants", "risk_boost": 35},
+    "cursor.exe": {"name": "Cursor AI", "category": "AI Assistants", "risk_boost": 35},
+    "windsurf": {"name": "Windsurf", "category": "AI Assistants", "risk_boost": 35},
+    "windsurf.exe": {"name": "Windsurf", "category": "AI Assistants", "risk_boost": 35},
+    "poe": {"name": "Poe AI", "category": "AI Assistants", "risk_boost": 25},
+    "bolt": {"name": "Bolt.new Desktop", "category": "AI Assistants", "risk_boost": 30},
+    "replit": {"name": "Replit Desktop", "category": "AI Assistants", "risk_boost": 25},
+    "amazon-q": {"name": "Amazon Q Developer", "category": "AI Assistants", "risk_boost": 30},
+    "amazonq": {"name": "Amazon Q Developer", "category": "AI Assistants", "risk_boost": 30},
+    "tabnine": {"name": "Tabnine AI", "category": "AI Assistants", "risk_boost": 25},
+    "codeium": {"name": "Codeium", "category": "AI Assistants", "risk_boost": 25},
+    "supermaven": {"name": "Supermaven", "category": "AI Assistants", "risk_boost": 25},
+    "cody": {"name": "Sourcegraph Cody", "category": "AI Assistants", "risk_boost": 25},
+    "sourcegraph": {"name": "Sourcegraph Cody", "category": "AI Assistants", "risk_boost": 20},
+    "continue": {"name": "Continue.dev", "category": "AI Assistants", "risk_boost": 20},
+    "aider": {"name": "Aider", "category": "AI Assistants", "risk_boost": 30},
+    "github-copilot": {"name": "GitHub Copilot", "category": "AI Assistants", "risk_boost": 20},
+    "ollama": {"name": "Ollama", "category": "AI Assistants", "risk_boost": 40},
+    "lm-studio": {"name": "LM Studio", "category": "AI Assistants", "risk_boost": 40},
+    "lmstudio": {"name": "LM Studio", "category": "AI Assistants", "risk_boost": 40},
+    "llama": {"name": "llama.cpp", "category": "AI Assistants", "risk_boost": 40},
+    "koboldcpp": {"name": "KoboldCPP", "category": "AI Assistants", "risk_boost": 40},
+    "gpt4all": {"name": "GPT4All", "category": "AI Assistants", "risk_boost": 40},
+    "jan": {"name": "Jan.ai", "category": "AI Assistants", "risk_boost": 35},
+    "vllm": {"name": "vLLM", "category": "AI Assistants", "risk_boost": 40},
+    "text-generation": {"name": "Text Gen WebUI", "category": "AI Assistants", "risk_boost": 35},
+    "localai": {"name": "LocalAI", "category": "AI Assistants", "risk_boost": 40},
+    "llamafile": {"name": "LlamaFile", "category": "AI Assistants", "risk_boost": 40},
+    "mlx-server": {"name": "MLX Server", "category": "AI Assistants", "risk_boost": 35},
+    "openinterpreter": {"name": "Open Interpreter", "category": "AI Assistants", "risk_boost": 40},
+    "open-interpreter": {"name": "Open Interpreter", "category": "AI Assistants", "risk_boost": 40},
+    "msty": {"name": "Msty.app", "category": "AI Assistants", "risk_boost": 35},
+    "obs64": {"name": "OBS Studio", "category": "Screen Recording", "risk_boost": 20},
+    "obs": {"name": "OBS Studio", "category": "Screen Recording", "risk_boost": 20},
+    "obs32": {"name": "OBS Studio", "category": "Screen Recording", "risk_boost": 20},
+    "streamlabs": {"name": "OBS Studio", "category": "Screen Recording", "risk_boost": 20},
+    "loom": {"name": "Loom", "category": "Screen Recording", "risk_boost": 15},
+    "camtasia": {"name": "Camtasia", "category": "Screen Recording", "risk_boost": 15},
+    "camtasiastudio": {"name": "Camtasia", "category": "Screen Recording", "risk_boost": 15},
+    "bandicam": {"name": "Bandicam", "category": "Screen Recording", "risk_boost": 20},
+    "bdcam": {"name": "Bandicam", "category": "Screen Recording", "risk_boost": 20},
+    "sharex": {"name": "ShareX", "category": "Screen Recording", "risk_boost": 10},
+    "screenpal": {"name": "ScreenPal", "category": "Screen Recording", "risk_boost": 15},
+    "screencastify": {"name": "Screencastify", "category": "Screen Recording", "risk_boost": 15},
+    "screenrec": {"name": "ScreenRec", "category": "Screen Recording", "risk_boost": 15},
+    "virtualdisplaymanager": {"name": "Virtual Display Manager", "category": "Virtual Display", "risk_boost": 35},
+    "virtual-display-manager": {"name": "Virtual Display Manager", "category": "Virtual Display", "risk_boost": 35},
+    "vdm": {"name": "Virtual Display Manager", "category": "Virtual Display", "risk_boost": 35},
+    "spacedesk": {"name": "spacedesk", "category": "Virtual Display", "risk_boost": 35},
+    "spacedeskservice": {"name": "spacedesk", "category": "Virtual Display", "risk_boost": 35},
+    "spacedeskview": {"name": "spacedesk", "category": "Virtual Display", "risk_boost": 35},
+    "parsec": {"name": "Parsec", "category": "Virtual Display", "risk_boost": 35},
+    "parsecd": {"name": "Parsec", "category": "Virtual Display", "risk_boost": 35},
+    "moonlight": {"name": "Moonlight", "category": "Virtual Display", "risk_boost": 35},
+    "sunshine": {"name": "Sunshine", "category": "Virtual Display", "risk_boost": 35},
+    "virtualdesktop": {"name": "Virtual Desktop", "category": "Virtual Display", "risk_boost": 35},
+    "virtualdesktop.streamer": {"name": "Virtual Desktop", "category": "Virtual Display", "risk_boost": 35},
+    "chatgpt browser": {"name": "ChatGPT Browser", "category": "Browser Extensions", "risk_boost": 25},
+    "chatgpt-extension": {"name": "ChatGPT Browser", "category": "Browser Extensions", "risk_boost": 25},
+    "claude browser": {"name": "Claude Browser", "category": "Browser Extensions", "risk_boost": 25},
+    "claude-extension": {"name": "Claude Browser", "category": "Browser Extensions", "risk_boost": 25},
+    "bard tab": {"name": "Bard Tab", "category": "Browser Extensions", "risk_boost": 25},
+    "bard-extension": {"name": "Bard Tab", "category": "Browser Extensions", "risk_boost": 25},
+    "stackoverflow ai": {"name": "StackOverflow AI", "category": "Browser Extensions", "risk_boost": 25},
+    "overflowai": {"name": "StackOverflow AI", "category": "Browser Extensions", "risk_boost": 25},
+    "github copilot chat": {"name": "GitHub Copilot Chat", "category": "Browser Extensions", "risk_boost": 25},
+    "copilot chat": {"name": "GitHub Copilot Chat", "category": "Browser Extensions", "risk_boost": 25},
+    "monica": {"name": "Monica AI", "category": "Browser Extensions", "risk_boost": 25},
+    "monicaai": {"name": "Monica AI", "category": "Browser Extensions", "risk_boost": 25},
+    "merlin": {"name": "Merlin AI", "category": "Browser Extensions", "risk_boost": 25},
+    "merlinai": {"name": "Merlin AI", "category": "Browser Extensions", "risk_boost": 25},
+    "maxai": {"name": "MaxAI", "category": "Browser Extensions", "risk_boost": 25},
+    "sider": {"name": "Sider AI", "category": "Browser Extensions", "risk_boost": 25},
+    "siderai": {"name": "Sider AI", "category": "Browser Extensions", "risk_boost": 25},
+    "harpa": {"name": "Harpa AI", "category": "Browser Extensions", "risk_boost": 25},
+    "jasper": {"name": "Jasper AI", "category": "Browser Extensions", "risk_boost": 20},
+    "writesonic": {"name": "Writesonic", "category": "Browser Extensions", "risk_boost": 20},
+    "compose-ai": {"name": "Compose AI", "category": "Browser Extensions", "risk_boost": 25},
+    "hyperwrite": {"name": "HyperWrite", "category": "Browser Extensions", "risk_boost": 25},
+    "textblaze": {"name": "Text Blaze", "category": "Browser Extensions", "risk_boost": 15},
+    "autohotkey": {"name": "AutoHotkey", "category": "Automation", "risk_boost": 35},
+    "autohotkey64": {"name": "AutoHotkey", "category": "Automation", "risk_boost": 35},
+    "autohotkey32": {"name": "AutoHotkey", "category": "Automation", "risk_boost": 35},
+    "ahk": {"name": "AutoHotkey", "category": "Automation", "risk_boost": 35},
+    "autoit": {"name": "AutoIt", "category": "Automation", "risk_boost": 35},
+    "autoit3": {"name": "AutoIt", "category": "Automation", "risk_boost": 35},
+    "autoit3_x64": {"name": "AutoIt", "category": "Automation", "risk_boost": 35},
+    "macrorecorder": {"name": "Macro Recorder", "category": "Automation", "risk_boost": 30},
+    "macro-recorder": {"name": "Macro Recorder", "category": "Automation", "risk_boost": 30},
+    "tinytask": {"name": "TinyTask", "category": "Automation", "risk_boost": 30},
+    "robotask": {"name": "RoboTask", "category": "Automation", "risk_boost": 30},
+    "nordvpn": {"name": "NordVPN", "category": "Network/VPN", "risk_boost": 25},
+    "nordvpn-service": {"name": "NordVPN", "category": "Network/VPN", "risk_boost": 25},
+    "expressvpn": {"name": "ExpressVPN", "category": "Network/VPN", "risk_boost": 25},
+    "expressvpn-service": {"name": "ExpressVPN", "category": "Network/VPN", "risk_boost": 25},
+    "surfshark": {"name": "Surfshark", "category": "Network/VPN", "risk_boost": 25},
+    "surfsharkservice": {"name": "Surfshark", "category": "Network/VPN", "risk_boost": 25},
+    "protonvpn": {"name": "ProtonVPN", "category": "Network/VPN", "risk_boost": 25},
+    "protonvpnservice": {"name": "ProtonVPN", "category": "Network/VPN", "risk_boost": 25},
+    "windscribe": {"name": "Windscribe", "category": "Network/VPN", "risk_boost": 25},
+    "windscribeservice": {"name": "Windscribe", "category": "Network/VPN", "risk_boost": 25},
+    "mullvad-vpn": {"name": "Mullvad", "category": "Network/VPN", "risk_boost": 25},
+    "mullvad": {"name": "Mullvad", "category": "Network/VPN", "risk_boost": 25},
+    "wireguard": {"name": "WireGuard", "category": "Network/VPN", "risk_boost": 25},
+    "otter": {"name": "Otter.ai", "category": "Voice/STT", "risk_boost": 30},
+    "otterai": {"name": "Otter.ai", "category": "Voice/STT", "risk_boost": 30},
+    "fireflies": {"name": "Fireflies.ai", "category": "Voice/STT", "risk_boost": 30},
+    "firefliesai": {"name": "Fireflies.ai", "category": "Voice/STT", "risk_boost": 30},
+    "krisp": {"name": "Krisp AI", "category": "Voice/STT", "risk_boost": 20},
+    "whisper": {"name": "Whisper (OpenAI STT)", "category": "Voice/STT", "risk_boost": 35},
+    "vosk": {"name": "Vosk (Offline STT)", "category": "Voice/STT", "risk_boost": 35},
+    "deepgram": {"name": "Deepgram", "category": "Voice/STT", "risk_boost": 30},
+    "assemblyai": {"name": "AssemblyAI", "category": "Voice/STT", "risk_boost": 30},
+    "tactiq": {"name": "Tactiq", "category": "Voice/STT", "risk_boost": 25},
+    "notta": {"name": "Notta AI", "category": "Voice/STT", "risk_boost": 25},
+    "tldv": {"name": "tl;dv", "category": "Voice/STT", "risk_boost": 25},
+    "fathom": {"name": "Fathom", "category": "Voice/STT", "risk_boost": 25},
+    "grain": {"name": "Grain", "category": "Voice/STT", "risk_boost": 25},
 }
 
 # Build a flat set for fast substring matching (backward compat with process watcher)
@@ -596,7 +681,7 @@ def match_known_tool(exe_path, process_name=""):
     """Match a process against the KNOWN_TOOLS signature database.
     
     Checks both the process name (without .exe) and the full exe path
-    against all known tool patterns using substring matching.
+    against all known tool patterns using fast exact lookup and substring matching.
     
     Returns:
         dict or None: Tool info {name, category, risk_boost} if matched, else None.
@@ -614,16 +699,15 @@ def match_known_tool(exe_path, process_name=""):
     # Clean path to avoid parent directories (like .gemini workspace) from triggering false positives
     cleaned_path = path_lower.replace(".gemini", "")
 
-    # Check each known tool pattern
+    # 1. Exact match on process name (most reliable & instant O(1))
+    if name_lower and name_lower in KNOWN_TOOLS:
+        return KNOWN_TOOLS[name_lower]
+
+    # 2. Substring match on process name and path
     for pattern, tool_info in KNOWN_TOOLS.items():
-        # Exact match on process name (most reliable)
-        if name_lower and pattern == name_lower:
-            return tool_info
-        # Substring match on process name (minimum length 3 to avoid tiny false matches)
         if name_lower and len(pattern) >= 3 and pattern in name_lower:
             return tool_info
-        # Substring match on full exe path (catches disguised names)
-        if cleaned_path and pattern in cleaned_path:
+        if cleaned_path and len(pattern) >= 3 and pattern in cleaned_path:
             return tool_info
 
     return None
@@ -1157,24 +1241,33 @@ def run_vm_check():
 
 # Known remote access tools — process name (lowercase) → display name
 RAT_TOOLS = {
-    "anydesk.exe":              {"name": "AnyDesk",                 "risk": 80},
-    "teamviewer.exe":           {"name": "TeamViewer",              "risk": 80},
-    "teamviewer_service.exe":   {"name": "TeamViewer (Service)",    "risk": 80},
-    "rustdesk.exe":             {"name": "RustDesk",                "risk": 80},
-    "ultraviewer.exe":          {"name": "UltraViewer",             "risk": 80},
-    "remoting_host.exe":        {"name": "Chrome Remote Desktop",   "risk": 75},
-    "rdpclip.exe":              {"name": "Windows RDP (Clipboard)", "risk": 60},
-    "mstsc.exe":                {"name": "Windows RDP Client",      "risk": 70},
-    "msra.exe":                 {"name": "Windows Remote Assist",   "risk": 70},
-    "ammyy_admin.exe":          {"name": "Ammyy Admin",             "risk": 85},
-    "supremo.exe":              {"name": "Supremo Remote",          "risk": 80},
-    "splashtop.exe":            {"name": "Splashtop",               "risk": 75},
-    "bomgar-scc.exe":           {"name": "BeyondTrust (Bomgar)",    "risk": 70},
-    "logmein.exe":              {"name": "LogMeIn",                 "risk": 75},
-    "vnc.exe":                  {"name": "VNC Viewer",              "risk": 75},
-    "vncserver.exe":            {"name": "VNC Server",              "risk": 80},
-    "tvnserver.exe":            {"name": "TightVNC Server",         "risk": 80},
-    "winvnc.exe":               {"name": "UltraVNC",                "risk": 80},
+    "anydesk.exe": {"name": "AnyDesk", "category": "Remote Access (RAT)", "risk": 85},
+    "teamviewer.exe": {"name": "TeamViewer", "category": "Remote Access (RAT)", "risk": 85},
+    "teamviewer_service.exe": {"name": "TeamViewer", "category": "Remote Access (RAT)", "risk": 85},
+    "rustdesk.exe": {"name": "RustDesk", "category": "Remote Access (RAT)", "risk": 85},
+    "winvnc.exe": {"name": "UltraVNC", "category": "Remote Access (RAT)", "risk": 80},
+    "ultravnc.exe": {"name": "UltraVNC", "category": "Remote Access (RAT)", "risk": 80},
+    "tvnserver.exe": {"name": "TightVNC", "category": "Remote Access (RAT)", "risk": 80},
+    "tvnviewer.exe": {"name": "TightVNC", "category": "Remote Access (RAT)", "risk": 80},
+    "tightvnc.exe": {"name": "TightVNC", "category": "Remote Access (RAT)", "risk": 80},
+    "vncserver.exe": {"name": "RealVNC", "category": "Remote Access (RAT)", "risk": 80},
+    "vncviewer.exe": {"name": "RealVNC", "category": "Remote Access (RAT)", "risk": 80},
+    "vnc.exe": {"name": "RealVNC", "category": "Remote Access (RAT)", "risk": 80},
+    "realvnc.exe": {"name": "RealVNC", "category": "Remote Access (RAT)", "risk": 80},
+    "screenconnect.exe": {"name": "ConnectWise", "category": "Remote Access (RAT)", "risk": 85},
+    "screenconnect.client.exe": {"name": "ConnectWise", "category": "Remote Access (RAT)", "risk": 85},
+    "connectwise.exe": {"name": "ConnectWise", "category": "Remote Access (RAT)", "risk": 85},
+    "splashtop.exe": {"name": "Splashtop", "category": "Remote Access (RAT)", "risk": 80},
+    "sstransfer.exe": {"name": "Splashtop", "category": "Remote Access (RAT)", "risk": 80},
+    "remoting_host.exe": {"name": "Chrome Remote Desktop", "category": "Remote Access (RAT)", "risk": 80},
+    "ultraviewer.exe": {"name": "UltraViewer", "category": "Remote Access (RAT)", "risk": 80},
+    "rdpclip.exe": {"name": "Windows RDP", "category": "Remote Access (RAT)", "risk": 60},
+    "mstsc.exe": {"name": "Windows RDP Client", "category": "Remote Access (RAT)", "risk": 70},
+    "msra.exe": {"name": "Windows Remote Assist", "category": "Remote Access (RAT)", "risk": 70},
+    "ammyy_admin.exe": {"name": "Ammyy Admin", "category": "Remote Access (RAT)", "risk": 85},
+    "supremo.exe": {"name": "Supremo Remote", "category": "Remote Access (RAT)", "risk": 80},
+    "bomgar-scc.exe": {"name": "BeyondTrust (Bomgar)", "category": "Remote Access (RAT)", "risk": 70},
+    "logmein.exe": {"name": "LogMeIn", "category": "Remote Access (RAT)", "risk": 75},
 }
 
 # Track RATs already alerted this session (by process name)
@@ -1212,7 +1305,7 @@ def run_rat_check():
         
         evidence = {
             "timestamp": timestamp,
-            "session_id": SESSION_ID,
+            "session_id": CLOUD_SESSION_ID or SESSION_ID,
             "alert_type": "RAT_DETECTED",
             "detection_method": "RAT_SCAN",
             "process_name": rat["process"],
@@ -1221,7 +1314,7 @@ def run_rat_check():
             "risk_score": rat["risk"],
             "risk_level": get_risk_level(rat["risk"]),
             "tool_name": rat["name"],
-            "tool_category": "Remote Access",
+            "tool_category": "Remote Access (RAT)",
             "exe_path": "N/A",
             "sha256": "N/A",
             "display_affinity": "N/A",
@@ -1361,7 +1454,7 @@ def run_llm_check():
         
         evidence = {
             "timestamp": timestamp,
-            "session_id": SESSION_ID,
+            "session_id": CLOUD_SESSION_ID or SESSION_ID,
             "alert_type": "LLM_SERVER_DETECTED",
             "detection_method": "LLM_PORT_SCAN",
             "process_name": f"localhost:{llm['port']}",
@@ -1370,7 +1463,7 @@ def run_llm_check():
             "risk_score": 75,
             "risk_level": "High",
             "tool_name": llm["name"],
-            "tool_category": "LLM Runner",
+            "tool_category": "AI Assistants",
             "exe_path": llm["url"],
             "sha256": "N/A",
             "display_affinity": "N/A",
@@ -1619,36 +1712,53 @@ BROWSER_PROCESSES = {
 # Suspicious patterns to match in browser window titles
 # Browser titles usually show: "Page Title - Browser Name"
 BROWSER_SUSPICIOUS_PATTERNS = {
-    # ── Interview Cheating Tools ──
-    "parakeet":         {"name": "Parakeet AI",       "category": "Interview Copilot", "risk": 90},
-    "final round ai":   {"name": "Final Round AI",    "category": "Interview Copilot", "risk": 90},
-    "finalroundai":     {"name": "Final Round AI",    "category": "Interview Copilot", "risk": 90},
-    "lockedin ai":      {"name": "LockedIn AI",       "category": "Interview Copilot", "risk": 90},
-    "interviewcoder":   {"name": "InterviewCoder",    "category": "Coding Copilot",    "risk": 90},
-    "interview pilot":  {"name": "Interview Pilot",   "category": "Interview Copilot", "risk": 90},
-    "cluely":           {"name": "Cluely",            "category": "Interview Copilot", "risk": 90},
-    # ── AI Chat Interfaces ──
-    "chatgpt":          {"name": "ChatGPT",           "category": "AI Chat",           "risk": 60},
-    "chat.openai":      {"name": "ChatGPT",           "category": "AI Chat",           "risk": 60},
-    "claude.ai":        {"name": "Claude",            "category": "AI Chat",           "risk": 60},
-    "gemini.google":    {"name": "Gemini",            "category": "AI Chat",           "risk": 50},
-    "perplexity":       {"name": "Perplexity",        "category": "AI Chat",           "risk": 60},
-    "deepseek":         {"name": "DeepSeek",          "category": "AI Chat",           "risk": 60},
-    "poe.com":          {"name": "Poe",               "category": "AI Chat",           "risk": 55},
-    "phind.com":        {"name": "Phind",             "category": "AI Chat",           "risk": 60},
-    "you.com/search":   {"name": "You.com AI",        "category": "AI Chat",           "risk": 50},
-    # ── Coding Assistants (web) ──
-    "replit":           {"name": "Replit AI",          "category": "Coding Assistant",  "risk": 50},
-    "cursor.sh":        {"name": "Cursor",            "category": "Coding Assistant",  "risk": 55},
-    "codeium":          {"name": "Codeium",           "category": "Coding Assistant",  "risk": 55},
-    "v0.dev":           {"name": "Vercel v0",         "category": "Coding Assistant",  "risk": 55},
-    "bolt.new":         {"name": "Bolt.new",          "category": "Coding Assistant",  "risk": 55},
-    # ── LLM Playgrounds ──
-    "playground.openai": {"name": "OpenAI Playground","category": "LLM Playground",    "risk": 70},
-    "console.anthropic": {"name": "Anthropic Console","category": "LLM Playground",    "risk": 70},
-    "aistudio.google":  {"name": "AI Studio",         "category": "LLM Playground",    "risk": 65},
-    "huggingface.co/chat": {"name": "HuggingChat",   "category": "LLM Playground",    "risk": 60},
-    "groq.com":         {"name": "Groq Playground",   "category": "LLM Playground",    "risk": 65},
+    "parakeet": {"name": "Parakeet AI", "category": "AI Interview Copilots", "risk": 90},
+    "final round": {"name": "Final Round AI", "category": "AI Interview Copilots", "risk": 90},
+    "finalround": {"name": "Final Round AI", "category": "AI Interview Copilots", "risk": 90},
+    "lockedin": {"name": "LockedIn AI", "category": "AI Interview Copilots", "risk": 90},
+    "interviewcoder": {"name": "InterviewCoder", "category": "AI Interview Copilots", "risk": 90},
+    "interview pilot": {"name": "Interview Pilot", "category": "AI Interview Copilots", "risk": 90},
+    "interviewpilot": {"name": "Interview Pilot", "category": "AI Interview Copilots", "risk": 90},
+    "interviews by ai": {"name": "Interviews by AI", "category": "AI Interview Copilots", "risk": 90},
+    "interviewpal": {"name": "InterviewPal", "category": "AI Interview Copilots", "risk": 90},
+    "ai apply": {"name": "AI Apply", "category": "AI Interview Copilots", "risk": 90},
+    "aiapply": {"name": "AI Apply", "category": "AI Interview Copilots", "risk": 90},
+    "sensei ai": {"name": "Sensei AI", "category": "AI Interview Copilots", "risk": 90},
+    "interview genie": {"name": "Interview Genie", "category": "AI Interview Copilots", "risk": 90},
+    "coderpad": {"name": "CoderPad AI", "category": "AI Interview Copilots", "risk": 85},
+    "cluely": {"name": "Cluely", "category": "Screen Overlay Tools", "risk": 90},
+    "chegg": {"name": "Chegg", "category": "Screen Overlay Tools", "risk": 80},
+    "course hero": {"name": "Course Hero", "category": "Screen Overlay Tools", "risk": 80},
+    "iclicker": {"name": "iClicker", "category": "Screen Overlay Tools", "risk": 80},
+    "recall ai": {"name": "Recall AI", "category": "Screen Overlay Tools", "risk": 85},
+    "smart overlay": {"name": "Smart Overlay", "category": "Screen Overlay Tools", "risk": 85},
+    "screen assist": {"name": "Screen Assist", "category": "Screen Overlay Tools", "risk": 85},
+    "chatgpt": {"name": "ChatGPT Browser", "category": "Browser Extensions", "risk": 65},
+    "chat.openai": {"name": "ChatGPT Browser", "category": "Browser Extensions", "risk": 65},
+    "claude": {"name": "Claude Browser", "category": "Browser Extensions", "risk": 65},
+    "claude.ai": {"name": "Claude Browser", "category": "Browser Extensions", "risk": 65},
+    "bard": {"name": "Bard Tab", "category": "Browser Extensions", "risk": 60},
+    "gemini.google": {"name": "Bard Tab", "category": "Browser Extensions", "risk": 60},
+    "stackoverflow": {"name": "StackOverflow AI", "category": "Browser Extensions", "risk": 60},
+    "stack overflow": {"name": "StackOverflow AI", "category": "Browser Extensions", "risk": 60},
+    "overflowai": {"name": "StackOverflow AI", "category": "Browser Extensions", "risk": 60},
+    "copilot chat": {"name": "GitHub Copilot Chat", "category": "Browser Extensions", "risk": 65},
+    "copilot": {"name": "GitHub Copilot Chat", "category": "Browser Extensions", "risk": 65},
+    "perplexity": {"name": "Perplexity", "category": "AI Assistants", "risk": 60},
+    "deepseek": {"name": "DeepSeek", "category": "AI Assistants", "risk": 60},
+    "poe.com": {"name": "Poe", "category": "AI Assistants", "risk": 55},
+    "phind": {"name": "Phind", "category": "AI Assistants", "risk": 60},
+    "you.com": {"name": "You.com AI", "category": "AI Assistants", "risk": 50},
+    "replit": {"name": "Replit AI", "category": "AI Assistants", "risk": 50},
+    "cursor.sh": {"name": "Cursor AI", "category": "AI Assistants", "risk": 55},
+    "codeium": {"name": "Codeium", "category": "AI Assistants", "risk": 55},
+    "v0.dev": {"name": "Vercel v0", "category": "AI Assistants", "risk": 55},
+    "bolt.new": {"name": "Bolt.new", "category": "AI Assistants", "risk": 55},
+    "playground.openai": {"name": "OpenAI Playground", "category": "AI Assistants", "risk": 70},
+    "console.anthropic": {"name": "Anthropic Console", "category": "AI Assistants", "risk": 70},
+    "aistudio.google": {"name": "AI Studio", "category": "AI Assistants", "risk": 65},
+    "huggingface.co/chat": {"name": "HuggingChat", "category": "AI Assistants", "risk": 60},
+    "groq.com": {"name": "Groq Playground", "category": "AI Assistants", "risk": 65},
 }
 
 # Track browser tabs already alerted this session (by pattern match)
@@ -1738,7 +1848,7 @@ def run_browser_check():
         
         evidence = {
             "timestamp": timestamp,
-            "session_id": SESSION_ID,
+            "session_id": CLOUD_SESSION_ID or SESSION_ID,
             "alert_type": "BROWSER_AI_DETECTED",
             "detection_method": "BROWSER_TAB_SCAN",
             "process_name": tab["browser"],
@@ -2804,6 +2914,67 @@ def _enumerate_process_windows(target_pid):
                 _pending_windows[hwnd] = (time.time(), "PROCESS_WATCH")
 
 
+
+def scan_running_processes():
+    """Scan all currently running processes against KNOWN_TOOLS.
+    Catches tools that were already running before DeGhost started."""
+    try:
+        current = get_process_snapshot()
+        now_t = time.time()
+        for pid, proc_name in current.items():
+            name_base = proc_name.replace('.exe', '').strip().lower()
+            if "deghost" in name_base or name_base in ("python", "pythonw", "uvicorn", "node", "cmd", "powershell", "pwsh", "conhost"):
+                continue
+
+            tool_info = match_known_tool("", proc_name)
+            exe_path_found = ""
+            if not tool_info:
+                try:
+                    hProc = kernel32.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, pid)
+                    if hProc:
+                        buf = ctypes.create_unicode_buffer(260)
+                        if psapi.GetModuleFileNameExW(hProc, 0, buf, 260):
+                            exe_path_found = buf.value
+                            tool_info = match_known_tool(exe_path_found, proc_name)
+                        kernel32.CloseHandle(hProc)
+                except Exception:
+                    pass
+
+            if tool_info:
+                tool_name = tool_info["name"]
+                with _alert_lock:
+                    if pid not in alerted_pids:
+                        alerted_pids[pid] = now_t
+                        last_t = alerted_tools.get(tool_name, 0)
+                        if now_t - last_t >= DEDUP_WINDOW:
+                            alerted_tools[tool_name] = now_t
+                            risk_val = min(100, 50 + tool_info.get("risk_boost", 0))
+                            evidence = {
+                                "timestamp": datetime.now().isoformat(),
+                                "session_id": CLOUD_SESSION_ID or SESSION_ID,
+                                "alert_type": "PROCESS_DETECTED",
+                                "detection_method": "PROCESS_SCAN",
+                                "process_name": proc_name,
+                                "exe_path": exe_path_found or proc_name,
+                                "pid": pid,
+                                "risk_score": risk_val,
+                                "risk_level": get_risk_level(risk_val),
+                                "tool_name": tool_info["name"],
+                                "tool_category": tool_info.get("category", "Unknown"),
+                            }
+                            send_alert(evidence)
+                            session_events.append(evidence)
+                            print(f"\n{'='*55}")
+                            print(f"  [!!] ALERT: KNOWN TOOL DETECTED (RUNNING PROCESS)")
+                            print(f"{'='*55}")
+                            print(f"  Tool:         {tool_info['name']}")
+                            print(f"  Category:     {tool_info.get('category')}")
+                            print(f"  Process:      {proc_name} (PID: {pid})")
+                            print(f"  Risk Score:   {risk_val} ({get_risk_level(risk_val)})")
+                            print(f"{'='*55}\n")
+    except Exception as e:
+        print(f"  [Process Scan] Error: {e}")
+
 def start_process_watcher():
     """Thread entry: Monitor for new process creation via snapshot diffing.
     
@@ -2983,6 +3154,7 @@ def polling_loop(duration=0):
             # Run RAT check every 6th cycle (~30s at 5s interval)
             if _rat_poll_counter % 6 == 0:
                 run_rat_check()
+                scan_running_processes()
             # Run LLM + network + browser + mic check every 12th cycle (~60s)
             if _rat_poll_counter % 12 == 0:
                 run_llm_check()
@@ -3422,6 +3594,7 @@ def run_scanner():
     print(f"\n  [Boot] Running environment integrity checks...")
     run_vm_check()
     run_rat_check()
+    scan_running_processes()
     run_llm_check()
     run_network_check()
     run_browser_check()

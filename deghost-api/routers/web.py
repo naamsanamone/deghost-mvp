@@ -649,7 +649,8 @@ async def tools_page(request: Request):
                 ).group_by(Alert.tool_name, Alert.tool_category)
             )
             for row in det_result:
-                risk_level = "Critical" if row.max_risk >= 80 else ("High" if row.max_risk >= 60 else ("Medium" if row.max_risk >= 40 else "Low"))
+                max_r = row.max_risk or 0
+                risk_level = "critical" if max_r >= 80 else ("high" if max_r >= 60 else ("medium" if max_r >= 40 else "low"))
                 detections.append({
                     "tool_name": row.tool_name,
                     "category": row.tool_category or "Unknown",

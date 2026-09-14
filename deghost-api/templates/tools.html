@@ -97,12 +97,13 @@
                             </td>
                             <td style="color:var(--text-secondary)">{{ d.category|default('—') }}</td>
                             <td>
-                                {% if d.risk_level in ['critical', 'high'] %}
-                                <span class="badge badge-red">{{ d.risk_level|title }}</span>
-                                {% elif d.risk_level == 'medium' %}
-                                <span class="badge badge-yellow">{{ d.risk_level|title }}</span>
-                                {% elif d.risk_level == 'low' %}
-                                <span class="badge badge-green">{{ d.risk_level|title }}</span>
+                                {% set rl = (d.risk_level or '')|lower %}
+                                {% if rl in ['critical', 'high'] %}
+                                <span class="badge badge-red">{{ rl|title }}</span>
+                                {% elif rl == 'medium' %}
+                                <span class="badge badge-yellow">{{ rl|title }}</span>
+                                {% elif rl == 'low' %}
+                                <span class="badge badge-green">{{ rl|title }}</span>
                                 {% else %}
                                 <span class="badge badge-neutral">{{ (d.risk_level or '—')|title }}</span>
                                 {% endif %}

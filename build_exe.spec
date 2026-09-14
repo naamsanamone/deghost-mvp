@@ -35,14 +35,14 @@ a = Analysis(
         'datetime',
         'struct',
         'capture',
+        'tkinter',
+        'tkinter.messagebox',
     ],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
     excludes=[
         # Exclude unnecessary stdlib modules to reduce size
-        'tkinter',
-        '_tkinter',
         'unittest',
         'pydoc',
         'doctest',
