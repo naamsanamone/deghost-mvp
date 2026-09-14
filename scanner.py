@@ -3255,6 +3255,67 @@ def run_precheck():
 
 
 
+def get_code_from_filename():
+    """Extract session code from the executable or script filename (e.g. DeGhost-7K9X2M.exe)."""
+    try:
+        import re
+        target = sys.executable if getattr(sys, "frozen", False) else sys.argv[0]
+        fname = os.path.basename(target)
+        m = re.search(r'[-_]([A-Za-z0-9]{6})\.(exe|py)', fname, re.IGNORECASE)
+        if m:
+            return m.group(1).upper()
+    except Exception:
+        pass
+    return None
+
+
+def prompt_code_gui():
+    """Display a clean, branded GUI popup window to enter the 6-digit code without terminal typing."""
+    code_entered = None
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+
+        root = tk.Tk()
+        root.title("DeGhost Scanner")
+        root.geometry("380x240")
+        root.resizable(False, False)
+        root.configure(bg="#FAF8F4")
+
+        root.lift()
+        root.attributes("-topmost", True)
+        root.after_idle(root.attributes, "-topmost", False)
+
+        lbl = tk.Label(root, text="🛡️ DeGhost Interview Integrity", font=("Segoe UI", 12, "bold"), bg="#FAF8F4", fg="#2D5016")
+        lbl.pack(pady=(20, 4))
+
+        sub = tk.Label(root, text="Enter the 6-character code from your interview invitation:", font=("Segoe UI", 9), bg="#FAF8F4", fg="#555555", wraplength=320)
+        sub.pack(pady=(0, 14))
+
+        entry = tk.Entry(root, font=("Consolas", 18, "bold"), justify="center", width=10, bg="#FFFFFF", relief="solid", bd=1)
+        entry.pack(pady=4)
+        entry.focus_set()
+
+        def on_submit():
+            nonlocal code_entered
+            val = entry.get().strip().upper()
+            if len(val) == 6 and val.isalnum():
+                code_entered = val
+                root.destroy()
+            else:
+                messagebox.showwarning("Invalid Code", "Please enter a valid 6-character code.", parent=root)
+
+        btn = tk.Button(root, text="Start Monitoring", font=("Segoe UI", 10, "bold"), bg="#2D5016", fg="#FFFFFF", padx=16, pady=6, relief="flat", cursor="hand2", command=on_submit)
+        btn.pack(pady=16)
+
+        root.bind("<Return>", lambda event: on_submit())
+        root.mainloop()
+    except Exception:
+        pass
+
+    return code_entered
+
+
 def run_scanner():
     """Main entry point — starts all detection threads.
     
@@ -3310,6 +3371,18 @@ def run_scanner():
             i += 1
         else:
             i += 1
+
+    # Check if session code is embedded in filename (e.g. DeGhost-7K9X2M.exe)
+    if not session_code:
+        session_code = get_code_from_filename()
+        if session_code:
+            print(f"  [Auto-Detected Code from filename: {session_code}]")
+
+    # If still not found, prompt via clean GUI window
+    if not session_code:
+        session_code = prompt_code_gui()
+        if session_code:
+            print(f"  [Code entered via GUI: {session_code}]")
 
     # ── Cloud session join ──
     print(f"\n  Cloud API:   {CLOUD_API_URL}")

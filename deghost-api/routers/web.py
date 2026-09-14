@@ -1177,8 +1177,11 @@ async def candidate_join_page(request: Request, code: str):
 
 
 @router.get("/download/scanner")
-async def download_scanner_exe():
-    """Download the standalone DeGhost Scanner executable."""
+async def download_scanner_exe(code: str = None):
+    """Download the standalone DeGhost Scanner executable with optional embedded session code in filename."""
+    clean_code = code.strip().upper() if code else ""
+    dl_filename = f"DeGhost-{clean_code}.exe" if clean_code else "DeGhost-Scanner.exe"
+
     remote_url = os.environ.get("SCANNER_DOWNLOAD_URL", "").strip()
     if remote_url:
         return RedirectResponse(remote_url, status_code=302)
@@ -1193,7 +1196,7 @@ async def download_scanner_exe():
             return FileResponse(
                 p,
                 media_type="application/octet-stream",
-                filename="DeGhost-Scanner.exe"
+                filename=dl_filename
             )
 
     return HTMLResponse(content="<h3>Scanner binary is not available on this server.</h3>", status_code=404)

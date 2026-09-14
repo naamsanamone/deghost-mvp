@@ -140,9 +140,9 @@
                 </div>
 
                 <div style="display:flex;flex-direction:row;gap:12px;justify-content:center;flex-wrap:wrap">
-                    <a href="/download/scanner" class="btn btn-primary" style="font-size:13px;padding:10px 22px;display:inline-flex;align-items:center;gap:8px;text-decoration:none;border-radius:8px">
+                    <a href="/download/scanner?code={{ session.code }}" class="btn btn-primary" style="font-size:13px;padding:10px 22px;display:inline-flex;align-items:center;gap:8px;text-decoration:none;border-radius:8px">
                         <i data-lucide="download" style="width:16px;height:16px"></i>
-                        Download Scanner (.exe)
+                        Download DeGhost-{{ session.code }}.exe
                     </a>
                     <a href="/join/{{ session.code }}/zip" class="btn btn-secondary" style="font-size:13px;padding:10px 22px;display:inline-flex;align-items:center;gap:8px;text-decoration:none;border-radius:8px">
                         <i data-lucide="archive" style="width:16px;height:16px"></i>
