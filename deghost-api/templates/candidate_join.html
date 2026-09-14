@@ -113,35 +113,57 @@
             </div>
 
             <!-- Download Section -->
-            <div style="padding:28px 32px;text-align:center">
-                <div style="display:flex;flex-direction:column;gap:12px;align-items:center">
-                    <a href="/download/scanner" class="btn btn-primary" style="font-size:15px;padding:14px 32px;display:inline-flex;align-items:center;gap:10px;text-decoration:none;border-radius:10px;width:100%;max-width:360px;justify-content:center">
-                        <i data-lucide="download" style="width:20px;height:20px"></i>
-                        Download DeGhost Scanner (.exe)
-                    </a>
-                    <a href="/join/{{ session.code }}/launcher" class="btn btn-secondary" style="font-size:13px;padding:10px 24px;display:inline-flex;align-items:center;gap:8px;text-decoration:none;border-radius:8px;width:100%;max-width:360px;justify-content:center">
-                        <i data-lucide="play-circle" style="width:16px;height:16px"></i>
-                        Or Download 1-Click Launcher (.bat)
-                    </a>
-                </div>
-
-                <div style="font-size:12px;color:#8B8680;margin-top:14px">
-                    Windows 10/11 &middot; 8.7 MB &middot; Standalone executable &middot; No install required
-                </div>
-
-                <!-- Run via PowerShell (Bypasses Smart App Control) -->
-                <div style="margin-top:20px;text-align:left;background:#F8F7F4;border:1px solid #E2DED6;border-radius:8px;padding:14px 18px">
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-                        <span style="font-size:11px;font-weight:600;color:#555;letter-spacing:0.04em">IF BLOCKED BY WINDOWS SMART APP CONTROL:</span>
+            <div style="padding:24px 32px;text-align:center">
+                <!-- Method 1: Instant PowerShell Runner (100% Works with Smart App Control) -->
+                <div style="text-align:left;background:#F0FDF4;border:1.5px solid #86EFAC;border-radius:10px;padding:18px 20px;margin-bottom:20px">
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+                        <span style="background:#2D5016;color:#FFF;font-size:10px;font-weight:700;padding:2px 8px;border-radius:12px;letter-spacing:0.04em">RECOMMENDED</span>
+                        <span style="font-size:13px;font-weight:600;color:#166534">1-Click Terminal Launch (Works on all Windows 10/11)</span>
                     </div>
-                    <div style="font-size:12px;color:#666;margin-bottom:8px">Open PowerShell and paste this 1-line command to run instantly:</div>
-                    <div style="display:flex;align-items:center;justify-content:space-between;background:#1E1E1E;color:#4ADE80;padding:8px 12px;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:11px;overflow-x:auto;gap:8px">
-                        <code id="ps-cmd" style="white-space:nowrap">iwr -useb {{ cloud_url }}/download/scanner -OutFile deghost.exe; .\deghost.exe {{ session.code }} --cloud {{ cloud_url }}</code>
-                        <button onclick="navigator.clipboard.writeText(document.getElementById('ps-cmd').innerText); this.innerText='✓ Copied'; setTimeout(() => this.innerText='Copy', 1500)" style="background:#333;color:#FFF;border:none;border-radius:4px;padding:4px 8px;font-size:11px;cursor:pointer;flex-shrink:0">Copy</button>
+                    <div style="font-size:12px;color:#374151;margin-bottom:10px;line-height:1.4">
+                        Press <kbd style="background:#FFF;border:1px solid #D1D5DB;border-radius:4px;padding:1px 5px;font-family:monospace;font-size:11px">Win</kbd> + <kbd style="background:#FFF;border:1px solid #D1D5DB;border-radius:4px;padding:1px 5px;font-family:monospace;font-size:11px">R</kbd>, type <code>powershell</code>, press Enter, then paste and run:
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;background:#18181B;color:#4ADE80;padding:10px 14px;border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:11.5px;overflow-x:auto;gap:12px">
+                        <code id="ps-irm-cmd" style="white-space:nowrap">irm {{ cloud_url }}/run/{{ session.code }} | iex</code>
+                        <button onclick="navigator.clipboard.writeText(document.getElementById('ps-irm-cmd').innerText); this.innerText='✓ Copied'; setTimeout(() => this.innerText='Copy', 1500)" style="background:#27272A;color:#FFF;border:1px solid #3F3F46;border-radius:6px;padding:6px 12px;font-size:12px;font-weight:500;cursor:pointer;flex-shrink:0;transition:all 0.2s">Copy Command</button>
+                    </div>
+                    <div style="font-size:11px;color:#15803D;margin-top:8px">
+                        ✓ No install required &middot; Bypasses browser download restrictions &middot; Auto-connects to session {{ session.code }}
                     </div>
                 </div>
 
-                <!-- CLI Code Box -->
+                <!-- Method 2: Download Options -->
+                <div style="display:flex;align-items:center;gap:12px;margin:16px 0;color:#8B8680;font-size:12px">
+                    <div style="flex:1;height:1px;background:#E5E1D8"></div>
+                    <span>OR DOWNLOAD DIRECTLY</span>
+                    <div style="flex:1;height:1px;background:#E5E1D8"></div>
+                </div>
+
+                <div style="display:flex;flex-direction:row;gap:12px;justify-content:center;flex-wrap:wrap">
+                    <a href="/download/scanner" class="btn btn-primary" style="font-size:13px;padding:10px 22px;display:inline-flex;align-items:center;gap:8px;text-decoration:none;border-radius:8px">
+                        <i data-lucide="download" style="width:16px;height:16px"></i>
+                        Download Scanner (.exe)
+                    </a>
+                    <a href="/join/{{ session.code }}/zip" class="btn btn-secondary" style="font-size:13px;padding:10px 22px;display:inline-flex;align-items:center;gap:8px;text-decoration:none;border-radius:8px">
+                        <i data-lucide="archive" style="width:16px;height:16px"></i>
+                        Download ZIP Package (.zip)
+                    </a>
+                </div>
+
+                <!-- Windows Smart App Control Instructions Accordion -->
+                <div style="margin-top:16px;text-align:left;background:#FAF8F5;border:1px solid #E8E4DA;border-radius:8px;padding:12px 16px;font-size:12px">
+                    <div style="font-weight:600;color:#2C2C2C;margin-bottom:4px;display:flex;align-items:center;gap:6px">
+                        <i data-lucide="shield-alert" style="width:14px;height:14px;color:#D97706"></i>
+                        If Windows Smart App Control blocks a downloaded file:
+                    </div>
+                    <ol style="margin:4px 0 0 18px;padding:0;color:#555;line-height:1.5">
+                        <li>Right-click the downloaded file (or .bat inside the ZIP) and select <strong>Properties</strong>.</li>
+                        <li>At the bottom under <em>Security</em>, check the <strong>Unblock</strong> box.</li>
+                        <li>Click <strong>Apply</strong>, then <strong>OK</strong>, and launch normally.</li>
+                    </ol>
+                </div>
+
+                <!-- Session Code Box -->
                 <div style="margin-top:14px;background:#F0EDE6;border:1px solid #E0DBD0;border-radius:8px;padding:8px 14px;display:inline-flex;align-items:center;gap:10px;font-family:'JetBrains Mono',monospace;font-size:12px;color:#2C2C2C">
                     <span>Session Code: <strong>{{ session.code }}</strong></span>
                     <button onclick="navigator.clipboard.writeText('{{ session.code }}'); this.innerText='Copied!'; setTimeout(() => this.innerText='Copy', 1500)" style="background:none;border:1px solid #D4CFC4;border-radius:4px;padding:2px 8px;font-size:11px;cursor:pointer;color:#2D5016;font-family:inherit">Copy</button>

@@ -1266,3 +1266,137 @@ pause
         headers={"Content-Disposition": f'attachment; filename="DeGhost-Launch-{clean_code}.bat"'}
     )
 
+
+@router.get("/run/{code}")
+async def candidate_ps1_launcher(request: Request, code: str):
+    """Generate a clean PowerShell runner script that can be executed directly via irm | iex without Smart App Control blocks."""
+    clean_code = code.strip().upper()
+    base_url = str(request.base_url).rstrip("/")
+
+    ps_script = f"""# DeGhost Candidate Launcher - Session {clean_code}
+$Host.UI.RawUI.WindowTitle = "DeGhost Interview Integrity Scanner"
+Write-Host ""
+Write-Host " ========================================================" -ForegroundColor DarkGreen
+Write-Host "   DeGhost Scanner - Session {clean_code}" -ForegroundColor Green
+Write-Host " ========================================================" -ForegroundColor DarkGreen
+Write-Host ""
+
+$dir = "$env:LOCALAPPDATA\\DeGhost"
+if (-not (Test-Path $dir)) {{
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+}}
+
+$exePath = "$dir\\DeGhost-Scanner.exe"
+if (-not (Test-Path $exePath)) {{
+    Write-Host " [1/2] Downloading scanner binary..." -ForegroundColor Cyan
+    try {{
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -Uri "{base_url}/download/scanner" -OutFile $exePath -UseBasicParsing
+    }} catch {{
+        Write-Host " [ERROR] Download failed: $_" -ForegroundColor Red
+        return
+    }}
+}} else {{
+    Write-Host " [1/2] Scanner binary ready." -ForegroundColor Cyan
+}}
+
+# Automatically unblock the downloaded binary so SmartScreen/SAC never triggers
+try {{
+    Unblock-File -Path $exePath -ErrorAction SilentlyContinue
+}} catch {{}}
+
+Write-Host " [2/2] Launching scanner for session {clean_code}..." -ForegroundColor Green
+Write-Host " (Keep this window open during your interview)" -ForegroundColor Gray
+Write-Host ""
+
+& $exePath --code {clean_code} --cloud "{base_url}"
+"""
+    return Response(content=ps_script, media_type="text/plain; charset=utf-8")
+
+
+@router.get("/join/{code}/zip")
+async def download_candidate_zip(request: Request, code: str):
+    """Generate a .zip archive containing the launcher .bat and instructions. Avoids browser script warnings."""
+    import io
+    import zipfile
+
+    clean_code = code.strip().upper()
+    base_url = str(request.base_url).rstrip("/")
+
+    bat_content = f"""@echo off
+chcp 65001 >nul 2>&1
+title DeGhost Interview Integrity Scanner
+cd /d "%~dp0"
+
+echo.
+echo  ========================================================
+echo   DeGhost Scanner - Session {clean_code}
+echo  ========================================================
+echo.
+echo  Preparing environment check...
+echo.
+
+if exist "DeGhost-Scanner.exe" (
+    echo  [OK] Scanner binary found locally.
+    goto :launch
+)
+
+echo  [1/2] Downloading scanner binary...
+echo.
+
+where curl >nul 2>&1
+if %ERRORLEVEL% equ 0 (
+    curl -L -o "DeGhost-Scanner.exe" "{base_url}/download/scanner" --progress-bar
+) else (
+    powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+        "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; ^
+         Invoke-WebRequest -Uri '{base_url}/download/scanner' -OutFile 'DeGhost-Scanner.exe' -UseBasicParsing"
+)
+
+if not exist "DeGhost-Scanner.exe" (
+    echo.
+    echo  [ERROR] Download failed.
+    echo  Please download manually from: {base_url}/join/{clean_code}
+    echo.
+    pause
+    exit /b 1
+)
+
+:launch
+echo.
+echo  [2/2] Launching scanner for session {clean_code}...
+echo  (Keep this window open during your interview)
+echo.
+"DeGhost-Scanner.exe" --code {clean_code} --cloud "{base_url}"
+
+echo.
+echo  ========================================================
+echo   Scanner has stopped. You may close this window.
+echo  ========================================================
+echo.
+pause
+"""
+
+    readme_content = f"""DeGhost Interview Integrity Scanner
+Session Code: {clean_code}
+
+HOW TO RUN:
+1. Double-click "DeGhost-Launch-{clean_code}.bat" to run.
+2. If Windows Smart App Control or SmartScreen asks for permission:
+   Right-click the .bat file -> Properties -> Check "Unblock" -> Click OK.
+3. Keep the scanner console window open during your interview call.
+
+Support: {base_url}
+"""
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(f"DeGhost-Launch-{clean_code}.bat", bat_content)
+        z.writestr("README.txt", readme_content)
+
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="DeGhost-Session-{clean_code}.zip"'}
+    )
+
