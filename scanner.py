@@ -88,7 +88,7 @@ RISK_SCORES = {
 
 # ─── Configuration ───
 # Cloud API (production) or local dashboard (dev)
-CLOUD_API_URL = os.environ.get("DEGHOST_API", "http://localhost:8000")
+CLOUD_API_URL = os.environ.get("DEGHOST_API", "https://deghost-mvp.onrender.com")
 LOCAL_DASHBOARD_URL = "http://localhost:8080"
 if getattr(sys, "frozen", False):
     _APP_BASE = os.path.dirname(sys.executable)
