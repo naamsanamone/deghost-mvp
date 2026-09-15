@@ -1198,37 +1198,6 @@ async def candidate_join_page(request: Request, code: str):
     })
 
 
-@router.get("/join/{code}/web")
-@limiter.limit("10/minute")
-async def candidate_web_monitor(request: Request, code: str):
-    """Browser-only fallback monitor — zero download required.
-    For candidates on locked-down corporate/university laptops where
-    .exe/.bat/PowerShell scripts cannot be executed.
-    Uses getDisplayMedia, getUserMedia, and visibility APIs."""
-    clean_code = code.strip().upper()
-    async with async_session_maker() as db:
-        result = await db.execute(select(Session).where(Session.code == clean_code))
-        session = result.scalar_one_or_none()
-
-    if not session:
-        return render(request, "candidate_join.html", {
-            "session": None,
-            "error": f"Session code '{clean_code}' was not found. Please verify the code from your invitation."
-        }, status_code=404)
-
-    if session.status == "completed":
-        return render(request, "candidate_join.html", {
-            "session": None,
-            "error": f"Session '{clean_code}' has already ended."
-        }, status_code=410)
-
-    base_url = str(request.base_url).rstrip("/")
-    return render(request, "candidate_web_monitor.html", {
-        "session": session,
-        "cloud_url": base_url,
-    })
-
-
 @router.get("/download/scanner")
 async def download_scanner_exe(code: str = None):
     """Download the standalone DeGhost Scanner executable with optional embedded session code in filename."""
