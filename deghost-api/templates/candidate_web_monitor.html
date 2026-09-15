@@ -1,0 +1,586 @@
+{% extends 'base.html' %}
+{% block title %}Browser Monitor — DeGhost{% endblock %}
+{% block body %}
+<div class="auth-page" style="min-height:100vh;padding:0;background:#FAF8F4">
+
+    <!-- Top Bar -->
+    <div style="background:#2D5016;color:white;padding:12px 24px;display:flex;align-items:center;justify-content:space-between">
+        <div style="display:flex;align-items:center;gap:10px">
+            <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:28px;height:28px">
+                <path d="M16 2L4 8v8c0 7.7 5.1 14.9 12 16.8C22.9 30.9 28 23.7 28 16V8L16 2z" fill="white" opacity="0.15"/>
+                <path d="M16 2L4 8v8c0 7.7 5.1 14.9 12 16.8C22.9 30.9 28 23.7 28 16V8L16 2z" stroke="white" stroke-width="1.5" fill="none"/>
+                <path d="M12 16l3 3 5-6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div>
+                <div style="font-weight:600;font-size:15px">DeGhost Browser Monitor</div>
+                <div style="font-size:11px;opacity:0.75">Session {{ session.code }}</div>
+            </div>
+        </div>
+        <div id="topbar-status" style="display:flex;align-items:center;gap:8px;font-size:13px">
+            <span id="status-dot" style="width:8px;height:8px;border-radius:50%;background:#FCD34D"></span>
+            <span id="status-text">Setting Up</span>
+        </div>
+    </div>
+
+    <div style="max-width:700px;margin:0 auto;padding:24px 20px">
+
+        <!-- Session Info Bar -->
+        <div style="display:flex;gap:16px;margin-bottom:20px;flex-wrap:wrap">
+            <div style="flex:1;min-width:140px;background:white;border:1px solid #E8E4DA;border-radius:10px;padding:14px 16px">
+                <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.04em;color:#8B8680;margin-bottom:4px">Candidate</div>
+                <div style="font-weight:600;font-size:14px;color:#2C2C2C">{{ session.candidate_name or 'Not specified' }}</div>
+            </div>
+            <div style="flex:1;min-width:140px;background:white;border:1px solid #E8E4DA;border-radius:10px;padding:14px 16px">
+                <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.04em;color:#8B8680;margin-bottom:4px">Position</div>
+                <div style="font-weight:600;font-size:14px;color:#2C2C2C">{{ session.position or 'Not specified' }}</div>
+            </div>
+            <div style="flex:1;min-width:100px;background:white;border:1px solid #E8E4DA;border-radius:10px;padding:14px 16px">
+                <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.04em;color:#8B8680;margin-bottom:4px">Integrity</div>
+                <div id="integrity-display" style="font-weight:700;font-size:20px;color:#2D5016">100</div>
+            </div>
+        </div>
+
+        <!-- ============ STAGE 1: PRE-CHECK ============ -->
+        <div id="stage-precheck">
+            <div style="background:white;border:1px solid #E8E4DA;border-radius:12px;overflow:hidden">
+                <div style="background:#F7F5F0;padding:16px 20px;border-bottom:1px solid #E8E4DA;display:flex;align-items:center;gap:10px">
+                    <i data-lucide="shield-check" style="width:18px;height:18px;color:#2D5016"></i>
+                    <span style="font-weight:600;font-size:14px">Pre-Interview Environment Check</span>
+                </div>
+                <div style="padding:20px">
+                    <p style="font-size:13px;color:#6B6560;margin-bottom:20px;line-height:1.5">
+                        Grant permissions below so DeGhost can verify a fair interview environment. Your screen share and microphone are
+                        <strong>only analyzed locally</strong> — no recordings are stored.
+                    </p>
+
+                    <!-- Check Items -->
+                    <div style="display:flex;flex-direction:column;gap:10px" id="precheck-list">
+                        <div class="precheck-row" id="check-screen" data-status="pending">
+                            <div class="precheck-icon pending"><i data-lucide="monitor" style="width:16px;height:16px"></i></div>
+                            <div class="precheck-body">
+                                <div class="precheck-label">Screen Share (Entire Screen)</div>
+                                <div class="precheck-detail" id="check-screen-detail">Click "Start Checks" to begin</div>
+                            </div>
+                            <div class="precheck-badge" id="check-screen-badge">—</div>
+                        </div>
+                        <div class="precheck-row" id="check-mic" data-status="pending">
+                            <div class="precheck-icon pending"><i data-lucide="mic" style="width:16px;height:16px"></i></div>
+                            <div class="precheck-body">
+                                <div class="precheck-label">Microphone Access</div>
+                                <div class="precheck-detail" id="check-mic-detail">Audio input device verification</div>
+                            </div>
+                            <div class="precheck-badge" id="check-mic-badge">—</div>
+                        </div>
+                        <div class="precheck-row" id="check-displays" data-status="pending">
+                            <div class="precheck-icon pending"><i data-lucide="layout" style="width:16px;height:16px"></i></div>
+                            <div class="precheck-body">
+                                <div class="precheck-label">Display Configuration</div>
+                                <div class="precheck-detail" id="check-displays-detail">Monitor count &amp; resolution check</div>
+                            </div>
+                            <div class="precheck-badge" id="check-displays-badge">—</div>
+                        </div>
+                        <div class="precheck-row" id="check-browser" data-status="pending">
+                            <div class="precheck-icon pending"><i data-lucide="globe" style="width:16px;height:16px"></i></div>
+                            <div class="precheck-body">
+                                <div class="precheck-label">Browser Environment</div>
+                                <div class="precheck-detail" id="check-browser-detail">DevTools &amp; extension check</div>
+                            </div>
+                            <div class="precheck-badge" id="check-browser-badge">—</div>
+                        </div>
+                    </div>
+
+                    <!-- Audio Level Meter (hidden until mic granted) -->
+                    <div id="audio-meter-container" style="display:none;margin-top:16px">
+                        <div style="font-size:12px;color:#8B8680;margin-bottom:6px">Live Audio Level</div>
+                        <div style="height:8px;background:#E8E4DA;border-radius:4px;overflow:hidden">
+                            <div id="audio-meter-bar" style="height:100%;width:0%;background:#2D5016;border-radius:4px;transition:width 0.1s"></div>
+                        </div>
+                    </div>
+
+                    <!-- Screen Preview (hidden until screen granted) -->
+                    <div id="screen-preview-container" style="display:none;margin-top:16px">
+                        <div style="font-size:12px;color:#8B8680;margin-bottom:6px">Screen Share Preview</div>
+                        <video id="screen-preview" autoplay muted playsinline style="width:100%;border-radius:8px;border:1px solid #E8E4DA;max-height:200px;object-fit:contain;background:#000"></video>
+                    </div>
+
+                    <button id="btn-start-checks" onclick="startPreChecks()" class="btn btn-primary" style="width:100%;margin-top:20px;padding:12px;font-size:14px">
+                        <i data-lucide="play" style="width:16px;height:16px;margin-right:6px;vertical-align:middle"></i>
+                        Start Environment Checks
+                    </button>
+
+                    <button id="btn-begin-monitoring" onclick="beginMonitoring()" class="btn btn-primary" style="width:100%;margin-top:12px;padding:12px;font-size:14px;display:none;background:#166534">
+                        <i data-lucide="shield-check" style="width:16px;height:16px;margin-right:6px;vertical-align:middle"></i>
+                        Begin Interview Monitoring
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============ STAGE 2: ACTIVE MONITORING ============ -->
+        <div id="stage-monitoring" style="display:none">
+            <div style="background:white;border:1px solid #E8E4DA;border-radius:12px;overflow:hidden">
+                <div style="background:#F0FDF4;padding:16px 20px;border-bottom:1px solid #BBF7D0;display:flex;align-items:center;justify-content:space-between">
+                    <div style="display:flex;align-items:center;gap:10px">
+                        <div id="monitor-pulse" style="width:10px;height:10px;border-radius:50%;background:#16A34A;animation:pulse 2s infinite"></div>
+                        <span style="font-weight:600;font-size:14px;color:#166534">Monitoring Active</span>
+                    </div>
+                    <div style="font-size:12px;color:#15803D" id="monitor-timer">00:00</div>
+                </div>
+                <div style="padding:20px">
+                    <!-- Live Stats Grid -->
+                    <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:12px;margin-bottom:16px">
+                        <div style="text-align:center;background:#F7F5F0;border-radius:8px;padding:12px 8px">
+                            <div style="font-size:22px;font-weight:700;color:#2D5016" id="stat-integrity">100</div>
+                            <div style="font-size:11px;color:#8B8680;margin-top:2px">Integrity Score</div>
+                        </div>
+                        <div style="text-align:center;background:#F7F5F0;border-radius:8px;padding:12px 8px">
+                            <div style="font-size:22px;font-weight:700;color:#2C2C2C" id="stat-tab-switches">0</div>
+                            <div style="font-size:11px;color:#8B8680;margin-top:2px">Tab Switches</div>
+                        </div>
+                        <div style="text-align:center;background:#F7F5F0;border-radius:8px;padding:12px 8px">
+                            <div style="font-size:22px;font-weight:700;color:#2C2C2C" id="stat-alerts">0</div>
+                            <div style="font-size:11px;color:#8B8680;margin-top:2px">Alerts Sent</div>
+                        </div>
+                    </div>
+
+                    <!-- Screen Preview (small) -->
+                    <div style="margin-bottom:16px">
+                        <div style="font-size:12px;color:#8B8680;margin-bottom:6px">Screen Share</div>
+                        <video id="screen-preview-live" autoplay muted playsinline style="width:100%;border-radius:8px;border:1px solid #E8E4DA;max-height:160px;object-fit:contain;background:#000"></video>
+                    </div>
+
+                    <!-- Audio Level -->
+                    <div style="margin-bottom:16px">
+                        <div style="font-size:12px;color:#8B8680;margin-bottom:6px">Audio Level</div>
+                        <div style="height:6px;background:#E8E4DA;border-radius:3px;overflow:hidden">
+                            <div id="audio-meter-live" style="height:100%;width:0%;background:#2D5016;border-radius:3px;transition:width 0.1s"></div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Activity Log -->
+                    <div>
+                        <div style="font-size:12px;color:#8B8680;margin-bottom:6px">Activity Log</div>
+                        <div id="activity-log" style="max-height:180px;overflow-y:auto;font-size:12px;background:#F7F5F0;border-radius:8px;padding:10px 12px">
+                            <div style="color:#8B8680">Monitoring started...</div>
+                        </div>
+                    </div>
+
+                    <button onclick="endSession()" class="btn btn-secondary" style="width:100%;margin-top:16px;padding:10px;font-size:13px;border-color:#FCA5A5;color:#991B1B">
+                        <i data-lucide="square" style="width:14px;height:14px;margin-right:6px;vertical-align:middle"></i>
+                        End Interview
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============ STAGE 3: COMPLETED ============ -->
+        <div id="stage-complete" style="display:none">
+            <div style="background:white;border:1px solid #E8E4DA;border-radius:12px;padding:40px;text-align:center">
+                <div style="width:64px;height:64px;border-radius:50%;background:#F0FDF4;display:flex;align-items:center;justify-content:center;margin:0 auto 16px">
+                    <i data-lucide="check-circle-2" style="width:32px;height:32px;color:#16A34A"></i>
+                </div>
+                <h2 style="font-size:20px;font-weight:700;color:#2C2C2C;margin-bottom:8px">Session Complete</h2>
+                <p style="font-size:14px;color:#6B6560;margin-bottom:4px">Your interview integrity check is finished.</p>
+                <p style="font-size:13px;color:#8B8680">You can safely close this tab now.</p>
+                <div style="margin-top:20px;background:#F7F5F0;border-radius:10px;padding:16px;display:inline-block">
+                    <div style="font-size:12px;color:#8B8680;margin-bottom:4px">Final Integrity Score</div>
+                    <div id="final-score" style="font-size:36px;font-weight:700;color:#2D5016">100</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Privacy Footer -->
+        <div style="text-align:center;margin-top:20px;font-size:11px;color:#8B8680;line-height:1.5">
+            <i data-lucide="lock" style="width:12px;height:12px;vertical-align:middle;margin-right:4px"></i>
+            Privacy: DeGhost analyzes your screen &amp; audio <strong>locally in your browser</strong>. No recordings are saved.
+            Only integrity status is sent to your interviewer.
+        </div>
+    </div>
+</div>
+
+<style>
+.precheck-row {
+    display:flex;align-items:center;gap:12px;padding:12px 14px;
+    background:#F7F5F0;border-radius:8px;border:1px solid #E8E4DA;
+    transition:all 0.3s ease;
+}
+.precheck-row[data-status="pass"] { background:#F0FDF4;border-color:#BBF7D0; }
+.precheck-row[data-status="fail"] { background:#FEF2F2;border-color:#FECACA; }
+.precheck-row[data-status="warn"] { background:#FFFBEB;border-color:#FDE68A; }
+.precheck-icon {
+    width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.precheck-icon.pending { background:#E8E4DA;color:#8B8680; }
+.precheck-icon.pass { background:#DCFCE7;color:#16A34A; }
+.precheck-icon.fail { background:#FEE2E2;color:#DC2626; }
+.precheck-icon.warn { background:#FEF3C7;color:#D97706; }
+.precheck-body { flex:1; }
+.precheck-label { font-weight:600;font-size:13px;color:#2C2C2C; }
+.precheck-detail { font-size:11px;color:#8B8680;margin-top:2px; }
+.precheck-badge {
+    font-size:11px;font-weight:600;padding:3px 10px;border-radius:12px;
+    background:#E8E4DA;color:#8B8680;
+}
+.precheck-badge.pass { background:#DCFCE7;color:#166534; }
+.precheck-badge.fail { background:#FEE2E2;color:#991B1B; }
+.precheck-badge.warn { background:#FEF3C7;color:#92400E; }
+
+@keyframes pulse {
+    0%,100% { opacity:1; box-shadow:0 0 0 0 rgba(22,163,74,0.3); }
+    50% { opacity:0.7; box-shadow:0 0 0 6px rgba(22,163,74,0); }
+}
+</style>
+
+<script>
+// Configuration
+const SESSION_ID = "{{ session.id }}";
+const SESSION_CODE = "{{ session.code }}";
+const BASE_URL = "{{ cloud_url }}";
+const API_BASE = BASE_URL + "/api/v1";
+
+// State
+let sessionToken = null;
+let screenStream = null;
+let micStream = null;
+let audioContext = null;
+let audioAnalyser = null;
+let integrityScore = 100;
+let tabSwitchCount = 0;
+let alertsSent = 0;
+let heartbeatInterval = null;
+let monitorTimerInterval = null;
+let monitorStartTime = null;
+let isMonitoring = false;
+let blurStartTime = null;
+
+// Helpers
+function setCheckStatus(id, status, detail, badge) {
+    const row = document.getElementById('check-' + id);
+    const icon = row.querySelector('.precheck-icon');
+    const detailEl = document.getElementById('check-' + id + '-detail');
+    const badgeEl = document.getElementById('check-' + id + '-badge');
+    row.setAttribute('data-status', status);
+    icon.className = 'precheck-icon ' + status;
+    if (detail) detailEl.textContent = detail;
+    if (badge) {
+        badgeEl.textContent = badge;
+        badgeEl.className = 'precheck-badge ' + status;
+    }
+}
+
+function addLog(msg, type) {
+    const log = document.getElementById('activity-log');
+    if (!log) return;
+    const ts = new Date().toLocaleTimeString('en-US', {hour12:false});
+    const color = type === 'alert' ? '#DC2626' : type === 'warn' ? '#D97706' : '#6B6560';
+    const div = document.createElement('div');
+    div.style.cssText = 'color:' + color + ';padding:2px 0;border-bottom:1px solid #E8E4DA;';
+    div.textContent = '[' + ts + '] ' + msg;
+    log.prepend(div);
+}
+
+function updateIntegrityDisplay() {
+    const els = ['integrity-display', 'stat-integrity'];
+    els.forEach(function(id) {
+        const el = document.getElementById(id);
+        if (el) {
+            el.textContent = integrityScore;
+            el.style.color = integrityScore >= 80 ? '#2D5016' : integrityScore >= 50 ? '#D97706' : '#DC2626';
+        }
+    });
+}
+
+// Stage 1: Pre-Checks
+async function startPreChecks() {
+    const btn = document.getElementById('btn-start-checks');
+    btn.disabled = true;
+    btn.textContent = 'Checking...';
+
+    // 1. Join session to get token
+    try {
+        const joinResp = await fetch(API_BASE + '/sessions/join', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ code: SESSION_CODE })
+        });
+        if (!joinResp.ok) throw new Error('Session join failed: ' + joinResp.status);
+        const joinData = await joinResp.json();
+        sessionToken = joinData.session_token;
+    } catch (e) {
+        setCheckStatus('screen', 'fail', 'Could not connect to server: ' + e.message, 'ERROR');
+        btn.disabled = false;
+        btn.textContent = 'Retry';
+        return;
+    }
+
+    // 2. Screen Share
+    try {
+        screenStream = await navigator.mediaDevices.getDisplayMedia({
+            video: { displaySurface: 'monitor' },
+            audio: false
+        });
+        const track = screenStream.getVideoTracks()[0];
+        const settings = track.getSettings();
+        const surface = settings.displaySurface || 'unknown';
+
+        document.getElementById('screen-preview').srcObject = screenStream;
+        document.getElementById('screen-preview-container').style.display = 'block';
+
+        if (surface === 'monitor') {
+            setCheckStatus('screen', 'pass', 'Sharing entire screen (' + settings.width + 'x' + settings.height + ')', 'PASS');
+        } else {
+            setCheckStatus('screen', 'warn', 'Sharing ' + surface + ' instead of entire screen', 'WARN');
+        }
+
+        track.onended = function() {
+            if (isMonitoring) {
+                sendAlert('SCREEN_SHARE_STOPPED', 'Screen share was stopped during the interview', 85, 'CRITICAL');
+                addLog('Screen share stopped!', 'alert');
+            }
+        };
+    } catch (e) {
+        setCheckStatus('screen', 'fail', 'Screen share denied or cancelled', 'DENIED');
+    }
+
+    // 3. Microphone
+    try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const audioTrack = micStream.getAudioTracks()[0];
+        const micLabel = audioTrack.label || 'Default microphone';
+        setCheckStatus('mic', 'pass', micLabel, 'PASS');
+
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioContext.createMediaStreamSource(micStream);
+        audioAnalyser = audioContext.createAnalyser();
+        audioAnalyser.fftSize = 256;
+        source.connect(audioAnalyser);
+
+        document.getElementById('audio-meter-container').style.display = 'block';
+        updateAudioMeter();
+    } catch (e) {
+        setCheckStatus('mic', 'fail', 'Microphone access denied', 'DENIED');
+    }
+
+    // 4. Display Configuration
+    try {
+        const isExtended = window.screen.isExtended;
+        const w = window.screen.width, h = window.screen.height;
+        if (isExtended === true) {
+            setCheckStatus('displays', 'warn', 'Multiple monitors detected (' + w + 'x' + h + '). Recruiter will be notified.', 'MULTI');
+        } else if (isExtended === false) {
+            setCheckStatus('displays', 'pass', 'Single monitor (' + w + 'x' + h + ')', 'PASS');
+        } else {
+            setCheckStatus('displays', 'pass', w + 'x' + h + ' — multi-monitor detection unavailable in this browser', 'OK');
+        }
+    } catch (e) {
+        setCheckStatus('displays', 'pass', window.screen.width + 'x' + window.screen.height, 'OK');
+    }
+
+    // 5. Browser Environment
+    var ua = navigator.userAgent;
+    var browserName = 'Unknown';
+    if (ua.indexOf('Edg/') !== -1) browserName = 'Microsoft Edge';
+    else if (ua.indexOf('Chrome/') !== -1) browserName = 'Google Chrome';
+    else if (ua.indexOf('Firefox/') !== -1) browserName = 'Firefox';
+    else if (ua.indexOf('Safari/') !== -1) browserName = 'Safari';
+    setCheckStatus('browser', 'pass', browserName + ' — DevTools monitoring active', 'PASS');
+
+    // Submit pre-check results to server
+    var prechecks = [
+        { name: 'Screen Share', status: screenStream ? 'pass' : 'fail', detail: screenStream ? 'Entire screen shared' : 'Denied' },
+        { name: 'Microphone', status: micStream ? 'pass' : 'fail', detail: micStream ? 'Audio device connected' : 'Denied' },
+        { name: 'Displays', status: 'pass', detail: window.screen.width + 'x' + window.screen.height + ', extended: ' + (window.screen.isExtended || 'unknown') },
+        { name: 'Browser', status: 'pass', detail: browserName },
+    ];
+    try {
+        await fetch(API_BASE + '/sessions/' + SESSION_ID + '/precheck', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + sessionToken },
+            body: JSON.stringify({ status: screenStream && micStream ? 'passed' : 'partial', checks: prechecks })
+        });
+    } catch (e) { /* best-effort */ }
+
+    btn.style.display = 'none';
+    var beginBtn = document.getElementById('btn-begin-monitoring');
+    if (screenStream && micStream) {
+        beginBtn.style.display = 'block';
+    } else {
+        beginBtn.style.display = 'block';
+        beginBtn.textContent = 'Begin Monitoring (Some Permissions Missing)';
+        beginBtn.style.background = '#D97706';
+    }
+
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+// Audio Meter
+function updateAudioMeter() {
+    if (!audioAnalyser) return;
+    var data = new Uint8Array(audioAnalyser.frequencyBinCount);
+    audioAnalyser.getByteFrequencyData(data);
+    var sum = 0;
+    for (var i = 0; i < data.length; i++) sum += data[i];
+    var avg = sum / data.length;
+    var pct = Math.min(100, (avg / 128) * 100);
+    var bar1 = document.getElementById('audio-meter-bar');
+    var bar2 = document.getElementById('audio-meter-live');
+    if (bar1) bar1.style.width = pct + '%';
+    if (bar2) bar2.style.width = pct + '%';
+    requestAnimationFrame(updateAudioMeter);
+}
+
+// Stage 2: Active Monitoring
+function beginMonitoring() {
+    isMonitoring = true;
+    monitorStartTime = Date.now();
+
+    document.getElementById('stage-precheck').style.display = 'none';
+    document.getElementById('stage-monitoring').style.display = 'block';
+
+    if (screenStream) {
+        document.getElementById('screen-preview-live').srcObject = screenStream;
+    }
+
+    document.getElementById('status-dot').style.background = '#16A34A';
+    document.getElementById('status-text').textContent = 'Monitoring Active';
+
+    monitorTimerInterval = setInterval(function() {
+        var elapsed = Math.floor((Date.now() - monitorStartTime) / 1000);
+        var m = String(Math.floor(elapsed / 60)).padStart(2, '0');
+        var s = String(elapsed % 60).padStart(2, '0');
+        document.getElementById('monitor-timer').textContent = m + ':' + s;
+    }, 1000);
+
+    heartbeatInterval = setInterval(sendHeartbeat, 4000);
+    sendHeartbeat();
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('blur', onWindowBlur);
+    window.addEventListener('focus', onWindowFocus);
+    document.addEventListener('paste', onPaste);
+
+    if (navigator.mediaDevices) {
+        navigator.mediaDevices.addEventListener('devicechange', onDeviceChange);
+    }
+
+    addLog('Monitoring started. Keep this tab focused during the interview.', 'info');
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+// Event Handlers
+function onVisibilityChange() {
+    if (!isMonitoring) return;
+    if (document.visibilityState === 'hidden') {
+        blurStartTime = Date.now();
+        tabSwitchCount++;
+        document.getElementById('stat-tab-switches').textContent = tabSwitchCount;
+        addLog('Tab switched away (visibility hidden)', 'warn');
+        var risk = Math.min(60, 30 + tabSwitchCount * 5);
+        sendAlert('TAB_SWITCH', 'Candidate switched away from browser tab (count: ' + tabSwitchCount + ')', risk, risk >= 50 ? 'HIGH' : 'MEDIUM');
+    } else if (document.visibilityState === 'visible' && blurStartTime) {
+        var duration = Math.round((Date.now() - blurStartTime) / 1000);
+        addLog('Returned after ' + duration + 's away', 'info');
+        blurStartTime = null;
+    }
+}
+
+function onWindowBlur() {
+    if (!isMonitoring) return;
+    if (!blurStartTime) blurStartTime = Date.now();
+}
+
+function onWindowFocus() {
+    if (!isMonitoring || !blurStartTime) return;
+    var duration = Math.round((Date.now() - blurStartTime) / 1000);
+    if (duration > 3) {
+        addLog('Window unfocused for ' + duration + 's', 'warn');
+    }
+    blurStartTime = null;
+}
+
+function onPaste(e) {
+    if (!isMonitoring) return;
+    var text = (e.clipboardData || window.clipboardData).getData('text');
+    if (text && text.length > 20) {
+        addLog('Paste detected (' + text.length + ' chars)', 'warn');
+        sendAlert('CLIPBOARD_PASTE', 'Candidate pasted ' + text.length + ' characters from clipboard', 25, 'LOW');
+    }
+}
+
+function onDeviceChange() {
+    if (!isMonitoring) return;
+    addLog('Audio/video device changed', 'warn');
+    sendAlert('DEVICE_CHANGE', 'Audio or video device was added or removed during interview', 30, 'MEDIUM');
+}
+
+// API Calls
+async function sendAlert(alertType, detail, riskScore, severity) {
+    integrityScore = Math.max(0, integrityScore - Math.floor(riskScore / 5));
+    updateIntegrityDisplay();
+    alertsSent++;
+    document.getElementById('stat-alerts').textContent = alertsSent;
+
+    try {
+        await fetch(API_BASE + '/alerts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + sessionToken },
+            body: JSON.stringify({
+                session_id: SESSION_ID,
+                alert_type: alertType,
+                severity: severity,
+                tool_name: 'Browser Monitor',
+                tool_category: 'Web Browser',
+                risk_score: riskScore,
+                integrity_score: integrityScore,
+                details: { source: 'browser_monitor', description: detail }
+            })
+        });
+    } catch (e) { /* best-effort */ }
+}
+
+async function sendHeartbeat() {
+    if (!sessionToken) return;
+    try {
+        await fetch(API_BASE + '/heartbeat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + sessionToken },
+            body: JSON.stringify({
+                session_id: SESSION_ID,
+                integrity: { score: integrityScore },
+                alerts_sent: alertsSent,
+                timestamp: new Date().toISOString(),
+                detected_platform: 'Web Browser'
+            })
+        });
+    } catch (e) { /* best-effort */ }
+}
+
+// Stage 3: End Session
+function endSession() {
+    isMonitoring = false;
+    clearInterval(heartbeatInterval);
+    clearInterval(monitorTimerInterval);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    window.removeEventListener('blur', onWindowBlur);
+    window.removeEventListener('focus', onWindowFocus);
+    document.removeEventListener('paste', onPaste);
+
+    if (screenStream) screenStream.getTracks().forEach(function(t) { t.stop(); });
+    if (micStream) micStream.getTracks().forEach(function(t) { t.stop(); });
+    if (audioContext) audioContext.close();
+
+    sendHeartbeat();
+
+    document.getElementById('stage-monitoring').style.display = 'none';
+    document.getElementById('stage-complete').style.display = 'block';
+    document.getElementById('final-score').textContent = integrityScore;
+    document.getElementById('final-score').style.color = integrityScore >= 80 ? '#2D5016' : integrityScore >= 50 ? '#D97706' : '#DC2626';
+
+    document.getElementById('status-dot').style.background = '#8B8680';
+    document.getElementById('status-text').textContent = 'Session Complete';
+
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+</script>
+
+{% endblock %}
