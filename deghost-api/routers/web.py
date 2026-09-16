@@ -747,18 +747,36 @@ async def export_reports(request: Request, date_range: str = "today"):
         result = await db.execute(query)
         sessions = result.scalars().all()
 
+        # Get alert counts per session
+        alert_counts = {}
+        if sessions:
+            session_ids = [s.id for s in sessions]
+            for sid in session_ids:
+                count_result = await db.execute(select(func.count(Alert.id)).where(Alert.session_id == sid))
+                alert_counts[sid] = count_result.scalar() or 0
+
         # Build CSV
         output = io.StringIO()
         writer = csv.writer(output)
-        writer.writerow(["Session Code", "Candidate", "Position", "Status", "Integrity Score", "Started At"])
+        writer.writerow(["Session Code", "Candidate", "Email", "Position", "Platform", "Status",
+                         "Integrity Score", "Alerts", "Started At", "Ended At", "Duration (min)"])
         for s in sessions:
+            duration = ""
+            if s.started_at and s.ended_at:
+                mins = round((s.ended_at - s.started_at).total_seconds() / 60, 1)
+                duration = str(mins)
             writer.writerow([
                 s.code,
                 s.candidate_name or "N/A",
+                s.candidate_email or "N/A",
                 s.position or "N/A",
+                s.platform or "N/A",
                 s.status or "unknown",
                 s.integrity_score if s.integrity_score is not None else "N/A",
+                alert_counts.get(s.id, 0),
                 s.started_at.strftime("%Y-%m-%d %H:%M:%S") if s.started_at else "N/A",
+                s.ended_at.strftime("%Y-%m-%d %H:%M:%S") if s.ended_at else "",
+                duration,
             ])
 
     csv_content = output.getvalue()

@@ -12,10 +12,28 @@
                     <i data-lucide="search"></i>
                     <input type="text" placeholder="Search sessions…" id="session-search" oninput="filterOverviewTable()">
                 </div>
-                <a href="/web/reports/export?date_range=today" class="btn btn-secondary">
-                    <i data-lucide="download" style="width:16px;height:16px"></i>
-                    Export day
-                </a>
+                <div x-data="{ open: false }" style="position:relative">
+                    <button @click="open = !open" class="btn btn-secondary" style="display:inline-flex;align-items:center;gap:6px">
+                        <i data-lucide="download" style="width:16px;height:16px"></i>
+                        Export
+                        <i data-lucide="chevron-down" style="width:14px;height:14px;opacity:0.6"></i>
+                    </button>
+                    <div x-show="open" @click.away="open = false" x-transition
+                         style="position:absolute;right:0;top:100%;margin-top:4px;background:white;border:1px solid var(--border-light);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.1);min-width:180px;z-index:50;overflow:hidden">
+                        <a href="/web/reports/export?date_range=today" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;border-bottom:1px solid var(--border-light)" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background='white'">
+                            <i data-lucide="clock" style="width:14px;height:14px;color:var(--text-muted)"></i> Today (24h)
+                        </a>
+                        <a href="/web/reports/export?date_range=yesterday" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;border-bottom:1px solid var(--border-light)" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background='white'">
+                            <i data-lucide="calendar-minus" style="width:14px;height:14px;color:var(--text-muted)"></i> Yesterday
+                        </a>
+                        <a href="/web/reports/export?date_range=week" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;border-bottom:1px solid var(--border-light)" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background='white'">
+                            <i data-lucide="calendar-range" style="width:14px;height:14px;color:var(--text-muted)"></i> This Week
+                        </a>
+                        <a href="/web/reports/export?date_range=all" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;font-weight:600" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background='white'">
+                            <i data-lucide="database" style="width:14px;height:14px;color:var(--accent-green)"></i> All Sessions
+                        </a>
+                    </div>
+                </div>
             </div>
         </div>
         <div class="page-content" id="main-content">
