@@ -135,6 +135,9 @@ async def _auto_migrate(conn):
             "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS scheduled_end TIMESTAMP;",
             "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS meeting_url VARCHAR;",
             "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS last_heartbeat_at TIMESTAMP;",
+            "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS flagged INTEGER DEFAULT 0;",
+            "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS flag_reason VARCHAR;",
+            "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS flagged_at TIMESTAMP;",
             # Defaults backfill
             "UPDATE users SET role = 'admin' WHERE role IS NULL;",
             "UPDATE orgs SET plan = 'starter' WHERE plan IS NULL;",
@@ -167,6 +170,9 @@ async def _auto_migrate(conn):
             ("sessions", "scheduled_end", "TIMESTAMP"),
             ("sessions", "meeting_url", "VARCHAR"),
             ("sessions", "last_heartbeat_at", "TIMESTAMP"),
+            ("sessions", "flagged", "INTEGER DEFAULT 0"),
+            ("sessions", "flag_reason", "VARCHAR"),
+            ("sessions", "flagged_at", "TIMESTAMP"),
         ]
         for tbl, col, col_def in sqlite_cols:
             try:
