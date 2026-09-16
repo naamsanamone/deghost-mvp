@@ -36,17 +36,6 @@
                     </button>
                 </form>
                 {% endif %}
-                <form action="/web/sessions/{{ session.id }}/flag" method="POST" style="margin:0">
-                    {% if session.flagged %}
-                    <button type="submit" class="btn btn-secondary" style="min-height:36px;padding:var(--space-2) var(--space-4);background:#FEE2E2;border-color:#FECACA;color:#B8352E">
-                        <i data-lucide="flag-off" style="width:14px;height:14px"></i> Unflag
-                    </button>
-                    {% else %}
-                    <button type="submit" class="btn btn-secondary" style="min-height:36px;padding:var(--space-2) var(--space-4)">
-                        <i data-lucide="flag" style="width:14px;height:14px"></i> Flag Candidate
-                    </button>
-                    {% endif %}
-                </form>
             </div>
         </div>
 
@@ -70,7 +59,18 @@
                         </button>
                         <a href="/join/{{ session.code }}" target="_blank" class="btn btn-secondary btn-sm" style="padding:2px 8px;font-size:11px;margin-left:4px;vertical-align:middle;text-decoration:none">
                             <i data-lucide="external-link" style="width:12px;height:12px"></i> Candidate View
-                        </a> ·
+                        </a>
+                        <form action="/web/sessions/{{ session.id }}/flag" method="POST" style="display:inline;margin:0">
+                            {% if session.flagged %}
+                            <button type="submit" class="btn btn-sm" style="padding:2px 10px;font-size:11px;margin-left:4px;vertical-align:middle;background:#FEE2E2;border:1px solid #FECACA;color:#B8352E;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:4px">
+                                <i data-lucide="flag-off" style="width:12px;height:12px"></i> Unflag
+                            </button>
+                            {% else %}
+                            <button type="submit" class="btn btn-secondary btn-sm" style="padding:2px 10px;font-size:11px;margin-left:4px;vertical-align:middle;display:inline-flex;align-items:center;gap:4px">
+                                <i data-lucide="flag" style="width:12px;height:12px"></i> Flag
+                            </button>
+                            {% endif %}
+                        </form> ·
                         <span id="session-status-badge">
                             {% if session.status == 'active' %}
                                 <span class="status-dot live">Live</span>
@@ -86,20 +86,6 @@
                             · <span class="badge-red">✗ Pre-check Failed</span>
                         {% elif session.precheck_passed %}
                             · <span class="badge-yellow">⚠ Pre-check: {{ session.precheck_passed }}</span>
-                        {% endif %}
-                        {% if session.detected_platform %}
-                            · <span class="badge badge-blue" style="display:inline-flex;align-items:center;gap:4px">
-                                {% if 'Zoom' in session.detected_platform %}
-                                    <i data-lucide="video" style="width:12px;height:12px"></i>
-                                {% elif 'Teams' in session.detected_platform %}
-                                    <i data-lucide="users" style="width:12px;height:12px"></i>
-                                {% elif 'Meet' in session.detected_platform %}
-                                    <i data-lucide="monitor" style="width:12px;height:12px"></i>
-                                {% else %}
-                                    <i data-lucide="phone" style="width:12px;height:12px"></i>
-                                {% endif %}
-                                {{ session.detected_platform }}
-                            </span>
                         {% endif %}
                     </div>
                 </div>
