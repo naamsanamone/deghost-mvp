@@ -62,10 +62,14 @@
                             <td>
                                 {% if c.status == 'Clean' %}
                                     <span class="badge badge-green">Clean</span>
-                                {% elif c.status == 'Warning' %}
+                                {% elif c.status == 'Active' %}
+                                    <span class="badge badge-blue">Active</span>
+                                {% elif c.status == 'Review' %}
                                     <span class="badge badge-yellow">Review</span>
                                 {% elif c.status == 'Flagged' %}
-                                    <span class="badge badge-red">Flagged</span>
+                                    <span style="display:inline-flex;align-items:center;gap:4px;background:#FEE2E2;color:#B8352E;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600">
+                                        <i data-lucide="flag" style="width:12px;height:12px"></i> Flagged
+                                    </span>
                                 {% else %}
                                     <span class="badge badge-neutral">{{ c.status|default('—') }}</span>
                                 {% endif %}

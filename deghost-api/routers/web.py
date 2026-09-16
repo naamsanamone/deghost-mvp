@@ -552,6 +552,8 @@ async def candidates_page(request: Request):
                     "session_count": 0,
                     "scores": [],
                     "last_session_date": None,
+                    "any_flagged": False,
+                    "any_active": False,
                 }
             candidate_map[name]["session_count"] += 1
             if s.integrity_score is not None:
@@ -559,11 +561,24 @@ async def candidates_page(request: Request):
             if s.started_at:
                 if not candidate_map[name]["last_session_date"] or s.started_at > candidate_map[name]["last_session_date"]:
                     candidate_map[name]["last_session_date"] = s.started_at
+            if getattr(s, 'flagged', 0):
+                candidate_map[name]["any_flagged"] = True
+            if s.status == 'active':
+                candidate_map[name]["any_active"] = True
 
         candidates = []
         for c in candidate_map.values():
             avg = int(sum(c["scores"]) / len(c["scores"])) if c["scores"] else 100
-            status = "Clean" if avg >= 80 else ("Warning" if avg >= 60 else "Flagged")
+            if c["any_flagged"]:
+                status = "Flagged"
+            elif c["any_active"]:
+                status = "Active"
+            elif avg >= 80:
+                status = "Clean"
+            elif avg >= 60:
+                status = "Review"
+            else:
+                status = "Flagged"
             candidates.append({
                 "name": c["name"], "email": c["email"],
                 "session_count": c["session_count"], "avg_score": avg,
