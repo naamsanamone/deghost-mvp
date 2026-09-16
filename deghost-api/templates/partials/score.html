@@ -69,19 +69,3 @@
         </div>
     </div>
 </div>
-
-<!-- Out-of-band updates to synchronize page header when polling score -->
-<span id="session-status-badge" hx-swap-oob="true">
-    {% if session.status == 'active' %}
-        <span class="status-dot live">Live</span>
-    {% elif session.status == 'completed' %}
-        <span class="status-dot completed">Completed</span>
-    {% else %}
-        <span class="status-dot pending">{{ session.status|title }}</span>
-    {% endif %}
-</span>
-<span id="session-pulse-dot" hx-swap-oob="true">
-    {% if session.status == 'active' %}
-    <span style="display:inline-block;width:10px;height:10px;background:#22C55E;border-radius:50%;margin-right:var(--space-2);animation:pulse 2s infinite"></span>
-    {% endif %}
-</span>
