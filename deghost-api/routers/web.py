@@ -2,7 +2,7 @@
 import json as json_mod
 import logging
 import traceback
-from datetime import datetime
+from datetime import datetime, timedelta
 from fastapi import APIRouter, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse, FileResponse, Response
 from fastapi.templating import Jinja2Templates
@@ -732,8 +732,17 @@ async def export_reports(request: Request, date_range: str = "today"):
         query = select(Session).where(Session.org_id == user.org_id).order_by(Session.started_at.desc())
 
         if date_range == "today":
-            today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-            query = query.where(Session.started_at >= today)
+            # Use last 24 hours to avoid UTC/local timezone mismatch
+            cutoff = datetime.utcnow() - timedelta(hours=24)
+            query = query.where(Session.started_at >= cutoff)
+        elif date_range == "yesterday":
+            cutoff = datetime.utcnow() - timedelta(hours=48)
+            cutoff_end = datetime.utcnow() - timedelta(hours=24)
+            query = query.where(Session.started_at >= cutoff, Session.started_at < cutoff_end)
+        elif date_range == "week":
+            cutoff = datetime.utcnow() - timedelta(days=7)
+            query = query.where(Session.started_at >= cutoff)
+        # "all" — no filter applied
 
         result = await db.execute(query)
         sessions = result.scalars().all()
