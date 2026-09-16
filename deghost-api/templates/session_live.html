@@ -70,16 +70,7 @@
                                 <i data-lucide="flag" style="width:12px;height:12px"></i> Flag
                             </button>
                             {% endif %}
-                        </form> ·
-                        <span id="session-status-badge">
-                            {% if session.status == 'active' %}
-                                <span class="status-dot live">Live</span>
-                            {% elif session.status == 'completed' %}
-                                <span class="status-dot completed">Completed</span>
-                            {% else %}
-                                <span class="status-dot pending">{{ session.status|title }}</span>
-                            {% endif %}
-                        </span>
+                        </form>
                     </div>
                 </div>
             </div>
