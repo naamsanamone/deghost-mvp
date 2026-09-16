@@ -51,6 +51,9 @@ class Session(Base):
     scheduled_end = Column(DateTime, nullable=True)     # Calendar scheduled end
     meeting_url = Column(String, nullable=True)         # Zoom/Meet/Teams link from calendar
     last_heartbeat_at = Column(DateTime, nullable=True)  # Updated by scanner heartbeats
+    flagged = Column(Integer, default=0)                   # 1 = flagged, 0 = not flagged
+    flag_reason = Column(String, nullable=True)            # Auto or manual flag reason
+    flagged_at = Column(DateTime, nullable=True)           # When flagged
 
 class Alert(Base):
     __tablename__ = "alerts"

@@ -242,6 +242,28 @@ class DeGhostReport(FPDF):
         self.kv_row("Started:", s.started_at.strftime("%Y-%m-%d %H:%M:%S UTC") if s.started_at else "N/A")
         self.kv_row("Ended:", s.ended_at.strftime("%Y-%m-%d %H:%M:%S UTC") if s.ended_at else "In progress")
         self.kv_row("Duration:", duration_str)
+
+        # Flag status
+        if getattr(s, 'flagged', 0):
+            self.ln(3)
+            # Red flag banner
+            y_flag = self.get_y()
+            self.set_fill_color(*FAIL_BG)
+            self.set_draw_color(*RED)
+            self.rect(15, y_flag, 180, 14, "DF")
+            self.set_font("Helvetica", "B", 10)
+            self.set_text_color(*RED)
+            self.set_xy(18, y_flag + 1)
+            self.cell(0, 6, "CANDIDATE FLAGGED", ln=True)
+            self.set_font("Helvetica", "", 8)
+            self.set_text_color(*DARK)
+            self.set_x(18)
+            flag_reason = getattr(s, 'flag_reason', '') or 'No reason specified'
+            self.cell(0, 5, f"Reason: {flag_reason}", ln=True)
+            self.ln(2)
+        else:
+            self.kv_row("Flagged:", "No")
+
         self.ln(4)
 
         # ═══════════════════════════════════════════════════════════════

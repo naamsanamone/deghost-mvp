@@ -419,6 +419,35 @@ async def end_session(request: Request, session_id: str):
     return RedirectResponse(f"/web/sessions/{session_id}", status_code=302)
 
 
+# ── Flag / Unflag Candidate ──
+
+@router.post("/web/sessions/{session_id}/flag")
+async def toggle_flag_candidate(request: Request, session_id: str):
+    """Toggle flag status on a session. Flagged candidates are marked for review."""
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    async with async_session_maker() as db:
+        result = await db.execute(select(Session).where(
+            Session.id == session_id, Session.org_id == user.org_id
+        ))
+        session = result.scalar_one_or_none()
+        if session:
+            if session.flagged:
+                # Unflag
+                session.flagged = 0
+                session.flag_reason = None
+                session.flagged_at = None
+            else:
+                # Flag manually
+                session.flagged = 1
+                session.flag_reason = f"Manually flagged by {user.name}"
+                session.flagged_at = datetime.utcnow()
+            await db.commit()
+
+    return RedirectResponse(f"/web/sessions/{session_id}", status_code=302)
+
 # ── PDF Report Download ──
 
 @router.get("/web/sessions/{session_id}/report/pdf")
@@ -759,7 +788,7 @@ async def export_reports(request: Request, date_range: str = "today"):
         output = io.StringIO()
         writer = csv.writer(output)
         writer.writerow(["Session Code", "Candidate", "Email", "Position", "Platform", "Status",
-                         "Integrity Score", "Alerts", "Started At", "Ended At", "Duration (min)"])
+                         "Integrity Score", "Alerts", "Flagged", "Flag Reason", "Started At", "Ended At", "Duration (min)"])
         for s in sessions:
             duration = ""
             if s.started_at and s.ended_at:
@@ -774,6 +803,8 @@ async def export_reports(request: Request, date_range: str = "today"):
                 s.status or "unknown",
                 s.integrity_score if s.integrity_score is not None else "N/A",
                 alert_counts.get(s.id, 0),
+                "Yes" if s.flagged else "No",
+                s.flag_reason or "",
                 s.started_at.strftime("%Y-%m-%d %H:%M:%S") if s.started_at else "N/A",
                 s.ended_at.strftime("%Y-%m-%d %H:%M:%S") if s.ended_at else "",
                 duration,

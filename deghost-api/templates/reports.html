@@ -59,6 +59,7 @@
                             <th>DATE</th>
                             <th>SCORE</th>
                             <th>STATUS</th>
+                            <th>FLAG</th>
                             <th>ACTIONS</th>
                         </tr>
                     </thead>
@@ -97,10 +98,17 @@
                                 <span class="badge badge-green">Completed</span>
                                 {% elif s.status == 'reviewed' %}
                                 <span class="badge badge-blue">Reviewed</span>
-                                {% elif s.status == 'flagged' %}
-                                <span class="badge badge-red">Flagged</span>
                                 {% else %}
                                 <span class="badge badge-neutral">{{ s.status | default('Unknown') | capitalize }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if s.flagged %}
+                                    <span style="display:inline-flex;align-items:center;gap:4px;background:#FEE2E2;color:#B8352E;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600" title="{{ s.flag_reason or '' }}">
+                                        <i data-lucide="flag" style="width:12px;height:12px"></i> Flagged
+                                    </span>
+                                {% else %}
+                                    <span style="color:var(--text-muted);font-size:12px">—</span>
                                 {% endif %}
                             </td>
                             <td>

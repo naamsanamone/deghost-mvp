@@ -36,6 +36,17 @@
                     </button>
                 </form>
                 {% endif %}
+                <form action="/web/sessions/{{ session.id }}/flag" method="POST" style="margin:0">
+                    {% if session.flagged %}
+                    <button type="submit" class="btn btn-secondary" style="min-height:36px;padding:var(--space-2) var(--space-4);background:#FEE2E2;border-color:#FECACA;color:#B8352E">
+                        <i data-lucide="flag-off" style="width:14px;height:14px"></i> Unflag
+                    </button>
+                    {% else %}
+                    <button type="submit" class="btn btn-secondary" style="min-height:36px;padding:var(--space-2) var(--space-4)">
+                        <i data-lucide="flag" style="width:14px;height:14px"></i> Flag Candidate
+                    </button>
+                    {% endif %}
+                </form>
             </div>
         </div>
 

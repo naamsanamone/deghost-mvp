@@ -201,6 +201,21 @@ async def ingest_alert(alert_data: AlertPayload, authorization: Optional[str] = 
     if alert_integrity is not None:
         session_obj.integrity_score = alert_integrity
 
+    # Auto-flag candidate if integrity drops below 60 or CRITICAL severity
+    if not session_obj.flagged:
+        should_flag = False
+        reason_parts = []
+        if alert_integrity is not None and alert_integrity < 60:
+            should_flag = True
+            reason_parts.append(f"Integrity dropped to {alert_integrity}")
+        if severity == "CRITICAL":
+            should_flag = True
+            reason_parts.append(f"Critical alert: {alert_data.tool_name or alert_data.alert_type}")
+        if should_flag:
+            session_obj.flagged = 1
+            session_obj.flag_reason = " | ".join(reason_parts)
+            session_obj.flagged_at = datetime.utcnow()
+
     await db.commit()
     await db.refresh(new_alert)
 
