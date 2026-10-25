@@ -83,20 +83,20 @@
 <script>
 const chartData = {{ chart_data|safe }};
 
-/* ── Warm ivory / sage theme ── */
+/* ── Midnight Command theme ── */
 const COLORS = {
-    green:  '#2D5016',
-    red:    '#B8352E',
-    yellow: '#C4890D',
-    blue:   '#1E40AF',
-    greenLight:  'rgba(45,80,22,0.15)',
-    redLight:    'rgba(184,53,46,0.15)',
-    yellowLight: 'rgba(196,137,13,0.15)',
-    blueLight:   'rgba(30,64,175,0.15)'
+    green:  '#6366F1',
+    red:    '#EF4444',
+    yellow: '#F59E0B',
+    blue:   '#3B82F6',
+    greenLight:  'rgba(99,102,241,0.15)',
+    redLight:    'rgba(239,68,68,0.15)',
+    yellowLight: 'rgba(245,158,11,0.15)',
+    blueLight:   'rgba(59,130,246,0.15)'
 };
 
-Chart.defaults.color = '#6B7064';
-Chart.defaults.borderColor = 'rgba(45,80,22,0.08)';
+Chart.defaults.color = '#8BA3D4';
+Chart.defaults.borderColor = 'rgba(99,102,241,0.08)';
 Chart.defaults.font.family = "'Inter', sans-serif";
 
 /* ── 1. Sessions Over Time — Line ── */
@@ -122,8 +122,8 @@ new Chart(document.getElementById('sessionsChart'), {
         maintainAspectRatio: true,
         plugins: { legend: { display: false } },
         scales: {
-            x: { grid: { color: 'rgba(45,80,22,0.06)' }, ticks: { maxRotation: 0 } },
-            y: { grid: { color: 'rgba(45,80,22,0.06)' }, beginAtZero: true, ticks: { stepSize: 1 } }
+            x: { grid: { color: 'rgba(99,102,241,0.06)' }, ticks: { maxRotation: 0 } },
+            y: { grid: { color: 'rgba(99,102,241,0.06)' }, beginAtZero: true, ticks: { stepSize: 1 } }
         }
     }
 });
@@ -151,7 +151,7 @@ new Chart(document.getElementById('scoresChart'), {
         plugins: { legend: { display: false } },
         scales: {
             x: { grid: { display: false } },
-            y: { grid: { color: 'rgba(45,80,22,0.06)' }, beginAtZero: true, ticks: { stepSize: 1 } }
+            y: { grid: { color: 'rgba(99,102,241,0.06)' }, beginAtZero: true, ticks: { stepSize: 1 } }
         }
     }
 });
@@ -175,7 +175,7 @@ new Chart(document.getElementById('toolsChart'), {
         maintainAspectRatio: true,
         plugins: { legend: { display: false } },
         scales: {
-            x: { grid: { color: 'rgba(45,80,22,0.06)' }, beginAtZero: true, ticks: { stepSize: 1 } },
+            x: { grid: { color: 'rgba(99,102,241,0.06)' }, beginAtZero: true, ticks: { stepSize: 1 } },
             y: { grid: { display: false } }
         }
     }
@@ -190,7 +190,7 @@ new Chart(document.getElementById('severityChart'), {
             data: chartData.severity_data,
             backgroundColor: [COLORS.red, COLORS.yellow, COLORS.blue, COLORS.green],
             borderWidth: 2,
-            borderColor: '#FDFCFA',
+            borderColor: '#111D38',
             hoverOffset: 6
         }]
     },
@@ -202,7 +202,7 @@ new Chart(document.getElementById('severityChart'), {
             legend: {
                 position: 'bottom',
                 labels: {
-                    color: '#6B7064',
+                    color: '#8BA3D4',
                     padding: 16,
                     usePointStyle: true,
                     pointStyleWidth: 10,

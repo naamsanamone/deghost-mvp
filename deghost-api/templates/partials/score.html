@@ -2,15 +2,15 @@
     <div style="text-align:center;padding:var(--space-6)">
         {% set score = session.integrity_score if session.integrity_score is not none else 100 %}
         {% if score >= 80 %}
-            {% set stroke_color = '#2D5016' %}
+            {% set stroke_color = '#6366F1' %}
             {% set score_label = 'Clean' %}
             {% set badge_class = 'badge-green' %}
         {% elif score >= 50 %}
-            {% set stroke_color = '#C4890D' %}
+            {% set stroke_color = '#F59E0B' %}
             {% set score_label = 'Warning' %}
             {% set badge_class = 'badge-yellow' %}
         {% else %}
-            {% set stroke_color = '#B8352E' %}
+            {% set stroke_color = '#EF4444' %}
             {% set score_label = 'Critical' %}
             {% set badge_class = 'badge-red' %}
         {% endif %}
@@ -20,7 +20,7 @@
         <!-- Score Ring -->
         <div class="score-ring" style="margin:0 auto var(--space-4)">
             <svg width="160" height="160" viewBox="0 0 160 160">
-                <circle cx="80" cy="80" r="65" fill="none" stroke="var(--border-light)" stroke-width="8"/>
+                <circle cx="80" cy="80" r="65" fill="none" stroke="rgba(99,102,241,0.15)" stroke-width="8"/>
                 <circle cx="80" cy="80" r="65" fill="none"
                         stroke="{{ stroke_color }}"
                         stroke-width="8"

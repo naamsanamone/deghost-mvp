@@ -7,23 +7,23 @@
         <!-- Logo Header -->
         <div class="auth-logo" style="margin-bottom:32px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px">
             <svg viewBox="0 0 32 34" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:48px;height:48px;overflow:visible">
-                <path d="M16 2L4 8v8c0 7.7 5.1 14.9 12 16.8C22.9 30.9 28 23.7 28 16V8L16 2z" fill="#2D5016" opacity="0.15"/>
-                <path d="M16 2L4 8v8c0 7.7 5.1 14.9 12 16.8C22.9 30.9 28 23.7 28 16V8L16 2z" stroke="#2D5016" stroke-width="1.5" fill="none"/>
-                <path d="M12 16l3 3 5-6" stroke="#2D5016" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M16 2L4 8v8c0 7.7 5.1 14.9 12 16.8C22.9 30.9 28 23.7 28 16V8L16 2z" fill="#6366F1" opacity="0.2"/>
+                <path d="M16 2L4 8v8c0 7.7 5.1 14.9 12 16.8C22.9 30.9 28 23.7 28 16V8L16 2z" stroke="#6366F1" stroke-width="1.5" fill="none"/>
+                <path d="M12 16l3 3 5-6" stroke="#6366F1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
             <div>
                 <span class="logo-text" style="font-size:28px">DeGhost</span>
-                <span class="logo-subtitle" style="display:block;font-size:13px;color:#8B8680">Interview Integrity Platform</span>
+                <span class="logo-subtitle" style="display:block;font-size:13px;color:#4A6294">Interview Integrity Platform</span>
             </div>
         </div>
 
         {% if error %}
         <!-- Error State -->
         <div class="auth-card" style="text-align:center;padding:48px 32px">
-            <div style="width:64px;height:64px;border-radius:50%;background:#FEF2F2;display:flex;align-items:center;justify-content:center;margin:0 auto 20px">
-                <i data-lucide="alert-circle" style="width:32px;height:32px;color:#B8352E"></i>
+            <div style="width:64px;height:64px;border-radius:50%;background:rgba(239,68,68,0.1);display:flex;align-items:center;justify-content:center;margin:0 auto 20px">
+                <i data-lucide="alert-circle" style="width:32px;height:32px;color:#EF4444"></i>
             </div>
-            <h1 class="auth-title" style="color:#B8352E">Session Not Found</h1>
+            <h1 class="auth-title" style="color:#EF4444">Session Not Found</h1>
             <p class="auth-subtitle">{{ error }}</p>
             <div style="margin-top:24px">
                 <a href="/join" class="btn btn-secondary">Try Another Code</a>
@@ -34,8 +34,8 @@
         <!-- Session Found — Candidate Join Flow -->
         <div class="auth-card" style="padding:0;overflow:hidden">
 
-            <!-- Green Header -->
-            <div style="background:#2D5016;color:white;padding:24px 32px">
+            <!-- Header -->
+            <div style="background:#6366F1;color:white;padding:24px 32px">
                 <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
                     <div style="width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center">
                         <i data-lucide="shield-check" style="width:22px;height:22px"></i>
@@ -52,29 +52,29 @@
             </div>
 
             <!-- Session Details -->
-            <div style="padding:24px 32px;border-bottom:1px solid #E8E4DA">
+            <div style="padding:24px 32px;border-bottom:1px solid #162448">
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
                     <div>
-                        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#8B8680;margin-bottom:4px">Candidate</div>
+                        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#4A6294;margin-bottom:4px">Candidate</div>
                         <div style="font-weight:600;font-size:15px">{{ session.candidate_name or 'Not specified' }}</div>
                     </div>
                     <div>
-                        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#8B8680;margin-bottom:4px">Position</div>
+                        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#4A6294;margin-bottom:4px">Position</div>
                         <div style="font-weight:600;font-size:15px">{{ session.position or 'Not specified' }}</div>
                     </div>
                     <div>
-                        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#8B8680;margin-bottom:4px">Platform</div>
+                        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#4A6294;margin-bottom:4px">Platform</div>
                         <div style="font-weight:600;font-size:15px">{{ session.platform or session.detected_platform or 'Video Call' }}</div>
                     </div>
                     <div>
-                        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#8B8680;margin-bottom:4px">Status</div>
+                        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#4A6294;margin-bottom:4px">Status</div>
                         <div style="font-weight:600;font-size:15px">
                             {% if session.status == 'active' %}
-                            <span style="color:#2D5016">&#9679; Active</span>
+                            <span style="color:#6366F1">&#9679; Active</span>
                             {% elif session.status == 'waiting' %}
-                            <span style="color:#92400E">&#9679; Waiting</span>
+                            <span style="color:#F59E0B">&#9679; Waiting</span>
                             {% else %}
-                            <span style="color:#8B8680">&#9679; {{ session.status|title }}</span>
+                            <span style="color:#4A6294">&#9679; {{ session.status|title }}</span>
                             {% endif %}
                         </div>
                     </div>
@@ -82,31 +82,31 @@
             </div>
 
             <!-- How It Works -->
-            <div style="padding:24px 32px;border-bottom:1px solid #E8E4DA">
+            <div style="padding:24px 32px;border-bottom:1px solid #162448">
                 <h3 style="font-size:14px;font-weight:600;margin:0 0 16px 0;display:flex;align-items:center;gap:8px">
-                    <i data-lucide="info" style="width:16px;height:16px;color:#2D5016"></i>
+                    <i data-lucide="info" style="width:16px;height:16px;color:#6366F1"></i>
                     How It Works
                 </h3>
                 <div style="display:flex;flex-direction:column;gap:12px">
                     <div style="display:flex;gap:12px;align-items:flex-start">
-                        <div style="width:28px;height:28px;border-radius:50%;background:#F0F7EC;color:#2D5016;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">1</div>
+                        <div style="width:28px;height:28px;border-radius:50%;background:rgba(99,102,241,0.15);color:#6366F1;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">1</div>
                         <div>
                             <div style="font-weight:600;font-size:13px">Download the scanner</div>
-                            <div style="font-size:12px;color:#8B8680;margin-top:2px">A small portable file (8 MB). No installation needed — runs directly.</div>
+                            <div style="font-size:12px;color:#4A6294;margin-top:2px">A small portable file (8 MB). No installation needed — runs directly.</div>
                         </div>
                     </div>
                     <div style="display:flex;gap:12px;align-items:flex-start">
-                        <div style="width:28px;height:28px;border-radius:50%;background:#F0F7EC;color:#2D5016;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">2</div>
+                        <div style="width:28px;height:28px;border-radius:50%;background:rgba(99,102,241,0.15);color:#6366F1;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">2</div>
                         <div>
                             <div style="font-weight:600;font-size:13px">Run the environment check</div>
-                            <div style="font-size:12px;color:#8B8680;margin-top:2px">Double-click the downloaded file. It checks for hidden AI overlays and shows results.</div>
+                            <div style="font-size:12px;color:#4A6294;margin-top:2px">Double-click the downloaded file. It checks for hidden AI overlays and shows results.</div>
                         </div>
                     </div>
                     <div style="display:flex;gap:12px;align-items:flex-start">
-                        <div style="width:28px;height:28px;border-radius:50%;background:#F0F7EC;color:#2D5016;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">3</div>
+                        <div style="width:28px;height:28px;border-radius:50%;background:rgba(99,102,241,0.15);color:#6366F1;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">3</div>
                         <div>
                             <div style="font-weight:600;font-size:13px">Join your interview</div>
-                            <div style="font-size:12px;color:#8B8680;margin-top:2px">Leave the scanner running in the background during the call. It auto-stops when the session ends.</div>
+                            <div style="font-size:12px;color:#4A6294;margin-top:2px">Leave the scanner running in the background during the call. It auto-stops when the session ends.</div>
                         </div>
                     </div>
                 </div>
@@ -115,28 +115,28 @@
             <!-- Download Section -->
             <div style="padding:24px 32px;text-align:center">
                 <!-- Method 1: Instant PowerShell Runner (100% Works with Smart App Control) -->
-                <div style="text-align:left;background:#F0FDF4;border:1.5px solid #86EFAC;border-radius:10px;padding:18px 20px;margin-bottom:20px">
+                <div style="text-align:left;background:rgba(16,185,129,0.1);border:1.5px solid rgba(16,185,129,0.2);border-radius:10px;padding:18px 20px;margin-bottom:20px">
                     <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-                        <span style="background:#2D5016;color:#FFF;font-size:10px;font-weight:700;padding:2px 8px;border-radius:12px;letter-spacing:0.04em">RECOMMENDED</span>
-                        <span style="font-size:13px;font-weight:600;color:#166534">1-Click Terminal Launch (Works on all Windows 10/11)</span>
+                        <span style="background:#6366F1;color:#FFF;font-size:10px;font-weight:700;padding:2px 8px;border-radius:12px;letter-spacing:0.04em">RECOMMENDED</span>
+                        <span style="font-size:13px;font-weight:600;color:#6366F1">1-Click Terminal Launch (Works on all Windows 10/11)</span>
                     </div>
-                    <div style="font-size:12px;color:#374151;margin-bottom:10px;line-height:1.4">
-                        Press <kbd style="background:#FFF;border:1px solid #D1D5DB;border-radius:4px;padding:1px 5px;font-family:monospace;font-size:11px">Win</kbd> + <kbd style="background:#FFF;border:1px solid #D1D5DB;border-radius:4px;padding:1px 5px;font-family:monospace;font-size:11px">R</kbd>, type <code>powershell</code>, press Enter, then paste and run:
+                    <div style="font-size:12px;color:#8BA3D4;margin-bottom:10px;line-height:1.4">
+                        Press <kbd style="background:#111D38;border:1px solid rgba(99,102,241,0.12);color:#F0F4FF;border-radius:4px;padding:1px 5px;font-family:monospace;font-size:11px">Win</kbd> + <kbd style="background:#111D38;border:1px solid rgba(99,102,241,0.12);color:#F0F4FF;border-radius:4px;padding:1px 5px;font-family:monospace;font-size:11px">R</kbd>, type <code>powershell</code>, press Enter, then paste and run:
                     </div>
                     <div style="display:flex;align-items:center;justify-content:space-between;background:#18181B;color:#4ADE80;padding:10px 14px;border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:11.5px;overflow-x:auto;gap:12px">
                         <code id="ps-irm-cmd" style="white-space:nowrap">irm {{ cloud_url }}/run/{{ session.code }} | iex</code>
                         <button onclick="navigator.clipboard.writeText(document.getElementById('ps-irm-cmd').innerText); this.innerText='✓ Copied'; setTimeout(() => this.innerText='Copy', 1500)" style="background:#27272A;color:#FFF;border:1px solid #3F3F46;border-radius:6px;padding:6px 12px;font-size:12px;font-weight:500;cursor:pointer;flex-shrink:0;transition:all 0.2s">Copy Command</button>
                     </div>
-                    <div style="font-size:11px;color:#15803D;margin-top:8px">
+                    <div style="font-size:11px;color:#10B981;margin-top:8px">
                         ✓ No install required &middot; Bypasses browser download restrictions &middot; Auto-connects to session {{ session.code }}
                     </div>
                 </div>
 
                 <!-- Method 2: Download Options -->
-                <div style="display:flex;align-items:center;gap:12px;margin:16px 0;color:#8B8680;font-size:12px">
-                    <div style="flex:1;height:1px;background:#E5E1D8"></div>
+                <div style="display:flex;align-items:center;gap:12px;margin:16px 0;color:#4A6294;font-size:12px">
+                    <div style="flex:1;height:1px;background:rgba(99,102,241,0.12)"></div>
                     <span>OR DOWNLOAD DIRECTLY</span>
-                    <div style="flex:1;height:1px;background:#E5E1D8"></div>
+                    <div style="flex:1;height:1px;background:rgba(99,102,241,0.12)"></div>
                 </div>
 
                 <div style="display:flex;flex-direction:row;gap:12px;justify-content:center;flex-wrap:wrap">
@@ -151,12 +151,12 @@
                 </div>
 
                 <!-- Windows Smart App Control Instructions Accordion -->
-                <div style="margin-top:16px;text-align:left;background:#FAF8F5;border:1px solid #E8E4DA;border-radius:8px;padding:12px 16px;font-size:12px">
-                    <div style="font-weight:600;color:#2C2C2C;margin-bottom:4px;display:flex;align-items:center;gap:6px">
-                        <i data-lucide="shield-alert" style="width:14px;height:14px;color:#D97706"></i>
+                <div style="margin-top:16px;text-align:left;background:#0F1830;border:1px solid #162448;border-radius:8px;padding:12px 16px;font-size:12px">
+                    <div style="font-weight:600;color:#F0F4FF;margin-bottom:4px;display:flex;align-items:center;gap:6px">
+                        <i data-lucide="shield-alert" style="width:14px;height:14px;color:#F59E0B"></i>
                         If Windows Smart App Control blocks a downloaded file:
                     </div>
-                    <ol style="margin:4px 0 0 18px;padding:0;color:#555;line-height:1.5">
+                    <ol style="margin:4px 0 0 18px;padding:0;color:#8BA3D4;line-height:1.5">
                         <li>Right-click the downloaded file (or .bat inside the ZIP) and select <strong>Properties</strong>.</li>
                         <li>At the bottom under <em>Security</em>, check the <strong>Unblock</strong> box.</li>
                         <li>Click <strong>Apply</strong>, then <strong>OK</strong>, and launch normally.</li>
@@ -164,17 +164,17 @@
                 </div>
 
                 <!-- Session Code Box -->
-                <div style="margin-top:14px;background:#F0EDE6;border:1px solid #E0DBD0;border-radius:8px;padding:8px 14px;display:inline-flex;align-items:center;gap:10px;font-family:'JetBrains Mono',monospace;font-size:12px;color:#2C2C2C">
+                <div style="margin-top:14px;background:#162448;border:1px solid rgba(99,102,241,0.12);border-radius:8px;padding:8px 14px;display:inline-flex;align-items:center;gap:10px;font-family:'JetBrains Mono',monospace;font-size:12px;color:#F0F4FF">
                     <span>Session Code: <strong>{{ session.code }}</strong></span>
-                    <button onclick="navigator.clipboard.writeText('{{ session.code }}'); this.innerText='Copied!'; setTimeout(() => this.innerText='Copy', 1500)" style="background:none;border:1px solid #D4CFC4;border-radius:4px;padding:2px 8px;font-size:11px;cursor:pointer;color:#2D5016;font-family:inherit">Copy</button>
+                    <button onclick="navigator.clipboard.writeText('{{ session.code }}'); this.innerText='Copied!'; setTimeout(() => this.innerText='Copy', 1500)" style="background:none;border:1px solid rgba(99,102,241,0.12);border-radius:4px;padding:2px 8px;font-size:11px;cursor:pointer;color:#6366F1;font-family:inherit">Copy</button>
                 </div>
             </div>
 
             <!-- Privacy Note -->
-            <div style="padding:16px 32px;background:#F7F5F0;border-top:1px solid #E8E4DA">
+            <div style="padding:16px 32px;background:#0F1830;border-top:1px solid #162448">
                 <div style="display:flex;gap:10px;align-items:flex-start">
-                    <i data-lucide="lock" style="width:16px;height:16px;color:#2D5016;flex-shrink:0;margin-top:1px"></i>
-                    <div style="font-size:12px;color:#6B6560;line-height:1.5">
+                    <i data-lucide="lock" style="width:16px;height:16px;color:#6366F1;flex-shrink:0;margin-top:1px"></i>
+                    <div style="font-size:12px;color:#8BA3D4;line-height:1.5">
                         <strong>Your privacy is protected.</strong> DeGhost only checks for hidden AI overlay tools and cheating software.
                         It does <em>not</em> access your files, camera, microphone, browser history, or personal data.
                         The scanner runs entirely locally and only sends integrity status to your interviewer.
@@ -207,7 +207,7 @@
         {% endif %}
 
         <!-- Footer -->
-        <div style="text-align:center;margin-top:24px;font-size:12px;color:#8B8680">
+        <div style="text-align:center;margin-top:24px;font-size:12px;color:#4A6294">
             Powered by <strong>DeGhost</strong> &mdash; Interview Integrity Platform
         </div>
     </div>

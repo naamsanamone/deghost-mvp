@@ -71,7 +71,7 @@
                             </td>
                             <td>
                                 <div style="display:flex;align-items:center;gap:8px">
-                                    <div style="width:28px;height:28px;border-radius:50%;background:var(--sage-100);color:var(--sage-700);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600">
+                                    <div style="width:28px;height:28px;border-radius:50%;background:rgba(99,102,241,0.15);color:var(--accent-light);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600">
                                         {{ s.candidate_name[0] | upper if s.candidate_name else '?' }}
                                     </div>
                                     <span>{{ s.candidate_name | default('Unknown') }}</span>
@@ -83,11 +83,11 @@
                             <td>
                                 {% if s.integrity_score is not none %}
                                     {% if s.integrity_score >= 80 %}
-                                    <span style="color:#2D5016;font-weight:600">{{ s.integrity_score }}%</span>
+                                    <span style="color:#6366F1;font-weight:600">{{ s.integrity_score }}%</span>
                                     {% elif s.integrity_score >= 50 %}
-                                    <span style="color:#C4890D;font-weight:600">{{ s.integrity_score }}%</span>
+                                    <span style="color:#F59E0B;font-weight:600">{{ s.integrity_score }}%</span>
                                     {% else %}
-                                    <span style="color:#B8352E;font-weight:600">{{ s.integrity_score }}%</span>
+                                    <span style="color:#EF4444;font-weight:600">{{ s.integrity_score }}%</span>
                                     {% endif %}
                                 {% else %}
                                 <span style="color:var(--text-muted)">—</span>
@@ -104,7 +104,7 @@
                             </td>
                             <td>
                                 {% if s.flagged %}
-                                    <span style="display:inline-flex;align-items:center;gap:4px;background:#FEE2E2;color:#B8352E;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600" title="{{ s.flag_reason or '' }}">
+                                    <span style="display:inline-flex;align-items:center;gap:4px;background:rgba(239,68,68,0.1);color:#EF4444;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600" title="{{ s.flag_reason or '' }}">
                                         <i data-lucide="flag" style="width:12px;height:12px"></i> Flagged
                                     </span>
                                 {% else %}

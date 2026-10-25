@@ -33,7 +33,7 @@
                 </div>
                 <div class="stat-card">
                     <div class="stat-label">BADGE ENDPOINT</div>
-                    <div class="stat-value" style="color:#2D5016">Live</div>
+                    <div class="stat-value" style="color:#6366F1">Live</div>
                     <div class="stat-sub" style="color:var(--text-muted);font-size:13px">No auth required · auto-refreshes</div>
                 </div>
             </div>
@@ -96,7 +96,7 @@
                                 </div>
                             </div>
                             <form method="POST" action="/web/integrations/api-key" style="margin:0" onsubmit="return confirm('Regenerating will revoke the current API key immediately. Any tools using it will stop working until updated. Are you sure?');">
-                                <button type="submit" class="btn btn-secondary" style="display:inline-flex;align-items:center;gap:6px;color:var(--accent-red,#B8352E);border-color:var(--accent-red-border,#FCA5A5)">
+                                <button type="submit" class="btn btn-secondary" style="display:inline-flex;align-items:center;gap:6px;color:var(--accent-red,#EF4444);border-color:var(--accent-red-border,rgba(239,68,68,0.2))">
                                     <i data-lucide="refresh-cw" style="width:14px;height:14px"></i> Regenerate Key
                                 </button>
                             </form>
@@ -187,7 +187,7 @@
                                     </td>
                                     <td>
                                         <form method="POST" action="/web/integrations/webhook/{{ wh.id }}/delete" style="margin:0">
-                                            <button type="submit" class="btn btn-ghost" style="color:var(--accent-red,#B8352E);font-size:13px">
+                                            <button type="submit" class="btn btn-ghost" style="color:var(--accent-red,#EF4444);font-size:13px">
                                                 <i data-lucide="trash-2" style="width:14px;height:14px"></i> Delete
                                             </button>
                                         </form>
@@ -284,7 +284,7 @@
                             <h3 style="margin:0;font-size:15px;font-weight:600">API Reference</h3>
                         </div>
                         <p style="color:var(--text-muted);margin:0 0 24px;font-size:14px">
-                            Full interactive docs at <a href="/docs" style="color:#1E40AF;text-decoration:underline">/docs</a>. Quick reference below.
+                            Full interactive docs at <a href="/docs" style="color:#3B82F6;text-decoration:underline">/docs</a>. Quick reference below.
                         </p>
 
                         <!-- Create Session -->
@@ -347,7 +347,7 @@
 
                         {% if calendar_connected %}
                         <!-- Connected State -->
-                        <div style="background:var(--sage-50, #f0f4e8);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:20px">
+                        <div style="background:rgba(99,102,241,0.06);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:20px">
                             <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
                                 <i data-lucide="check-circle" style="width:16px;height:16px;color:var(--accent-green)"></i>
                                 <strong style="font-size:var(--text-sm)">Calendar connected</strong>

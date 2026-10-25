@@ -19,17 +19,17 @@
                         <i data-lucide="chevron-down" style="width:14px;height:14px;opacity:0.6"></i>
                     </button>
                     <div x-show="open" @click.away="open = false" x-transition
-                         style="position:absolute;right:0;top:100%;margin-top:4px;background:white;border:1px solid var(--border-light);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.1);min-width:180px;z-index:50;overflow:hidden">
-                        <a href="/web/reports/export?date_range=today" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;border-bottom:1px solid var(--border-light)" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background='white'">
+                         style="position:absolute;right:0;top:100%;margin-top:4px;background:#111D38;border:1px solid var(--border-light);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.1);min-width:180px;z-index:50;overflow:hidden">
+                        <a href="/web/reports/export?date_range=today" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;border-bottom:1px solid var(--border-light)" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background='#111D38'">
                             <i data-lucide="clock" style="width:14px;height:14px;color:var(--text-muted)"></i> Today (24h)
                         </a>
-                        <a href="/web/reports/export?date_range=yesterday" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;border-bottom:1px solid var(--border-light)" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background='white'">
+                        <a href="/web/reports/export?date_range=yesterday" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;border-bottom:1px solid var(--border-light)" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background='#111D38'">
                             <i data-lucide="calendar-minus" style="width:14px;height:14px;color:var(--text-muted)"></i> Yesterday
                         </a>
-                        <a href="/web/reports/export?date_range=week" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;border-bottom:1px solid var(--border-light)" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background='white'">
+                        <a href="/web/reports/export?date_range=week" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;border-bottom:1px solid var(--border-light)" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background='#111D38'">
                             <i data-lucide="calendar-range" style="width:14px;height:14px;color:var(--text-muted)"></i> This Week
                         </a>
-                        <a href="/web/reports/export?date_range=all" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;font-weight:600" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background='white'">
+                        <a href="/web/reports/export?date_range=all" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;font-weight:600" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background='#111D38'">
                             <i data-lucide="database" style="width:14px;height:14px;color:var(--accent-green)"></i> All Sessions
                         </a>
                     </div>
@@ -161,7 +161,7 @@
                                 </td>
                                 <td>
                                     {% if session.flagged %}
-                                        <span style="display:inline-flex;align-items:center;gap:4px;background:#FEE2E2;color:#B8352E;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600">
+                                        <span style="display:inline-flex;align-items:center;gap:4px;background:rgba(239,68,68,0.1);color:#EF4444;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600">
                                             <i data-lucide="flag" style="width:12px;height:12px"></i> Flagged
                                         </span>
                                     {% else %}
