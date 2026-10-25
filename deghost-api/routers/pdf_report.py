@@ -15,19 +15,19 @@ import json
 from datetime import datetime
 from fpdf import FPDF
 
-# ── Colour Palette (matches DeGhost web theme) ───────────────────────
-GREEN       = (45, 80, 22)    # #2D5016 — brand green / clean
-YELLOW      = (196, 137, 13)  # #C4890D — warning
-RED         = (184, 53, 46)   # #B8352E — critical
-DARK        = (44, 44, 44)    # #2C2C2C — body text
-MUTED       = (139, 134, 128) # #8B8680 — secondary text
-BG_LIGHT    = (250, 248, 244) # #FAF8F4 — page background
-CARD_BG     = (255, 255, 255) # white
-BORDER      = (232, 228, 218) # #E8E4DA — borders
-TABLE_HEAD  = (240, 237, 230) # #F0EDE6 — table header bg
-PASS_BG     = (240, 247, 236) # #F0F7EC — pass background
-FAIL_BG     = (254, 242, 242) # #FEF2F2 — fail background
-WARN_BG     = (255, 251, 235) # #FFFBEB — warning background
+# ── Colour Palette (matches DeGhost Midnight Command theme) ──────────
+GREEN       = (99, 102, 241)   # #6366F1 — brand indigo / clean
+YELLOW      = (245, 158, 11)   # #F59E0B — warning
+RED         = (239, 68, 68)    # #EF4444 — critical
+DARK        = (11, 18, 36)     # #0B1224 — deep navy
+MUTED       = (100, 115, 150)  # #647396 — secondary text (darkened for print)
+BG_LIGHT    = (240, 244, 255)  # #F0F4FF — light bg for PDF readability
+CARD_BG     = (255, 255, 255)  # white — PDF body stays white for print
+BORDER      = (200, 210, 230)  # #C8D2E6 — soft indigo-tinted borders
+TABLE_HEAD  = (17, 29, 56)     # #111D38 — dark card bg for table headers
+PASS_BG     = (236, 242, 255)  # #ECF2FF — indigo-tinted pass background
+FAIL_BG     = (254, 242, 242)  # #FEF2F2 — fail background
+WARN_BG     = (255, 251, 235)  # #FFFBEB — warning background
 
 
 class DeGhostReport(FPDF):
@@ -87,8 +87,8 @@ class DeGhostReport(FPDF):
             (cx - sw, cy),           # mid left
             (cx - sw, cy - sh + 3),  # top left
         ]
-        # Light fill inside shield (semi-white on green = lighter green)
-        self.set_fill_color(70, 120, 55)  # slightly lighter than header green
+        # Light fill inside shield (semi-white on indigo = lighter indigo)
+        self.set_fill_color(120, 122, 245)  # slightly lighter than header indigo
         self.polygon(shield_pts, "DF")
 
         # Checkmark inside shield (white, thick)
@@ -136,7 +136,7 @@ class DeGhostReport(FPDF):
     # ── Utility: Section title ───────────────────────────────────────
     def section_title(self, title, icon_char=""):
         self.set_font("Helvetica", "B", 12)
-        self.set_text_color(*DARK)
+        self.set_text_color(255, 255, 255)  # White text on dark header
         self.set_fill_color(*TABLE_HEAD)
         y = self.get_y()
         self.rect(15, y, 180, 9, "F")

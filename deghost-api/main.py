@@ -108,11 +108,11 @@ async def catch_errors_middleware(request: Request, call_next):
             content=f"""<!DOCTYPE html>
 <html><head><title>Error — DeGhost</title>
 <style>
-body {{ font-family: 'Inter', sans-serif; background: #FAF8F4; color: #2C2C2C; padding: 40px; }}
-.error-box {{ max-width: 800px; margin: 0 auto; background: #FEF2F2; border: 1px solid #FECACA; border-radius: 12px; padding: 32px; }}
-h1 {{ color: #B8352E; font-size: 1.5rem; margin-bottom: 8px; }}
-pre {{ background: #2C2C2C; color: #F5F0E8; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 0.75rem; line-height: 1.6; white-space: pre-wrap; }}
-a {{ color: #2D5016; }}
+body {{ font-family: 'Inter', sans-serif; background: #0B1224; color: #F0F4FF; padding: 40px; }}
+.error-box {{ max-width: 800px; margin: 0 auto; background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); border-radius: 12px; padding: 32px; }}
+h1 {{ color: #EF4444; font-size: 1.5rem; margin-bottom: 8px; }}
+pre {{ background: #111D38; color: #F0F4FF; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 0.75rem; line-height: 1.6; white-space: pre-wrap; }}
+a {{ color: #6366F1; }}
 </style></head>
 <body>
 <div class="error-box">

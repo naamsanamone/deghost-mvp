@@ -53,11 +53,11 @@ def render(request, name, context=None, status_code=200):
         is_debug = os.environ.get("DEBUG", "false").lower() in ("true", "1", "yes")
         detail = tb if is_debug else f"Template error in {name}. Check server logs."
         return HTMLResponse(
-            content=f"<html><body style='font-family:Inter,sans-serif;background:#FAF8F4;padding:40px'>"
-                    f"<div style='max-width:800px;margin:0 auto;background:#FEF2F2;border:1px solid #FECACA;border-radius:12px;padding:32px'>"
-                    f"<h2 style='color:#B8352E'>⚠ Error</h2>"
-                    f"<pre style='background:#2C2C2C;color:#F5F0E8;padding:16px;border-radius:8px;overflow-x:auto;font-size:12px;white-space:pre-wrap'>{detail}</pre>"
-                    f"<a href='/web/overview' style='color:#2D5016'>← Back to Overview</a>"
+            content=f"<html><body style='font-family:Inter,sans-serif;background:#0B1224;padding:40px'>"
+                    f"<div style='max-width:800px;margin:0 auto;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);border-radius:12px;padding:32px'>"
+                    f"<h2 style='color:#EF4444'>⚠ Error</h2>"
+                    f"<pre style='background:#111D38;color:#F0F4FF;padding:16px;border-radius:8px;overflow-x:auto;font-size:12px;white-space:pre-wrap'>{detail}</pre>"
+                    f"<a href='/web/overview' style='color:#6366F1'>← Back to Overview</a>"
                     f"</div></body></html>",
             status_code=500
         )
@@ -1213,18 +1213,18 @@ async def badge_endpoint(org_id: str):
     count = len(sessions)
 
     if avg >= 80:
-        color = "#2D5016"
+        color = "#6366F1"
         label = "Verified"
     elif avg >= 50:
-        color = "#C4890D"
+        color = "#F59E0B"
         label = "Review"
     else:
-        color = "#B8352E"
+        color = "#EF4444"
         label = "Flagged"
 
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="190" height="36" viewBox="0 0 190 36">
-  <rect width="190" height="36" rx="6" fill="#FAF8F4" stroke="#D4CFC4" stroke-width="1"/>
-  <text x="10" y="23" font-family="Inter,sans-serif" font-size="12" font-weight="600" fill="#2C2C2C">🛡️ DeGhost</text>
+  <rect width="190" height="36" rx="6" fill="#0B1224" stroke="rgba(99,102,241,0.25)" stroke-width="1"/>
+  <text x="10" y="23" font-family="Inter,sans-serif" font-size="12" font-weight="600" fill="#F0F4FF">🛡️ DeGhost</text>
   <rect x="90" y="6" width="90" height="24" rx="4" fill="{color}"/>
   <text x="135" y="22" font-family="Inter,sans-serif" font-size="11" font-weight="600" fill="white" text-anchor="middle">{label} · {avg}%</text>
 </svg>"""
