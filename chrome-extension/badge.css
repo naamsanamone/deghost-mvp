@@ -11,7 +11,7 @@
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: 13px;
   line-height: 1.4;
-  color: #2C2C2C;
+  color: #F0F4FF;
   pointer-events: auto;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   user-select: none;
@@ -24,8 +24,8 @@
   align-items: center;
   gap: 8px;
   padding: 8px 14px;
-  background: #FAF8F4;
-  border: 1px solid #D4CFC4;
+  background: #0B1224;
+  border: 1px solid #1E2A50;
   border-radius: 24px;
   box-shadow: 0 4px 16px rgba(0,0,0,0.12), 0 1px 3px rgba(0,0,0,0.08);
   cursor: pointer;
@@ -42,7 +42,7 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #2D5016;
+  background: #6366F1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -61,9 +61,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-#deghost-badge .dg-pill .dg-score.green { color: #2D5016; }
-#deghost-badge .dg-pill .dg-score.yellow { color: #92400E; }
-#deghost-badge .dg-pill .dg-score.red { color: #B8352E; }
+#deghost-badge .dg-pill .dg-score.green { color: #6366F1; }
+#deghost-badge .dg-pill .dg-score.yellow { color: #F59E0B; }
+#deghost-badge .dg-pill .dg-score.red { color: #EF4444; }
 
 #deghost-badge .dg-pill .dg-dot {
   width: 8px;
@@ -73,8 +73,8 @@
   flex-shrink: 0;
 }
 
-#deghost-badge .dg-dot.live { background: #22C55E; }
-#deghost-badge .dg-dot.idle { background: #9CA3AF; animation: none; }
+#deghost-badge .dg-dot.live { background: #10B981; }
+#deghost-badge .dg-dot.idle { background: #4A6294; animation: none; }
 
 @keyframes dg-pulse {
   0%, 100% { opacity: 1; }
@@ -85,8 +85,8 @@
 #deghost-badge .dg-panel {
   display: none;
   width: 300px;
-  background: #FAF8F4;
-  border: 1px solid #D4CFC4;
+  background: #0B1224;
+  border: 1px solid #1E2A50;
   border-radius: 12px;
   box-shadow: 0 8px 32px rgba(0,0,0,0.16), 0 2px 8px rgba(0,0,0,0.08);
   overflow: hidden;
@@ -100,7 +100,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  background: #2D5016;
+  background: #6366F1;
   color: white;
 }
 
@@ -131,7 +131,7 @@
   align-items: center;
   gap: 16px;
   padding: 16px;
-  border-bottom: 1px solid #E8E4DA;
+  border-bottom: 1px solid #162448;
 }
 
 .dg-score-ring {
@@ -149,7 +149,7 @@
 
 .dg-score-ring .track {
   fill: none;
-  stroke: #E8E4DA;
+  stroke: #162448;
   stroke-width: 5;
 }
 
@@ -175,7 +175,7 @@
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #8B8680;
+  color: #4A6294;
   margin-bottom: 2px;
 }
 
@@ -188,7 +188,7 @@
 .dg-alerts {
   max-height: 160px;
   overflow-y: auto;
-  border-bottom: 1px solid #E8E4DA;
+  border-bottom: 1px solid #162448;
 }
 
 .dg-alert-item {
@@ -197,7 +197,7 @@
   gap: 8px;
   padding: 8px 16px;
   font-size: 12px;
-  border-bottom: 1px solid #F0EDE6;
+  border-bottom: 1px solid #162448;
 }
 
 .dg-alert-item:last-child { border-bottom: none; }
@@ -209,20 +209,20 @@
   flex-shrink: 0;
 }
 
-.dg-alert-icon.critical { background: #B8352E; }
-.dg-alert-icon.warning { background: #92400E; }
-.dg-alert-icon.info { background: #1E5FA6; }
+.dg-alert-icon.critical { background: #EF4444; }
+.dg-alert-icon.warning { background: #F59E0B; }
+.dg-alert-icon.info { background: #3B82F6; }
 
 .dg-alert-text {
   flex: 1;
-  color: #4A4A4A;
+  color: #8BA3D4;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .dg-alert-time {
-  color: #8B8680;
+  color: #4A6294;
   font-size: 11px;
   flex-shrink: 0;
 }
@@ -234,11 +234,11 @@
   align-items: center;
   justify-content: space-between;
   font-size: 11px;
-  color: #8B8680;
+  color: #4A6294;
 }
 
 .dg-panel-footer a {
-  color: #2D5016;
+  color: #6366F1;
   text-decoration: none;
   font-weight: 600;
 }
@@ -249,7 +249,7 @@
 .dg-no-session {
   padding: 24px 16px;
   text-align: center;
-  color: #8B8680;
+  color: #4A6294;
   font-size: 13px;
 }
 
@@ -263,19 +263,20 @@
 .dg-no-session input {
   width: 100px;
   padding: 6px 10px;
-  border: 1px solid #D4CFC4;
+  border: 1px solid #1E2A50;
   border-radius: 6px;
   font-family: 'JetBrains Mono', monospace;
   font-size: 14px;
   text-align: center;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  background: white;
+  background: #111D38;
+  color: #F0F4FF;
 }
 
 .dg-no-session button {
   padding: 6px 14px;
-  background: #2D5016;
+  background: #6366F1;
   color: white;
   border: none;
   border-radius: 6px;
@@ -284,7 +285,7 @@
   cursor: pointer;
 }
 
-.dg-no-session button:hover { background: #1e3a0f; }
+.dg-no-session button:hover { background: #4F46E5; }
 
 /* Platform Badge */
 .dg-platform {
@@ -295,6 +296,6 @@
   border-radius: 4px;
   font-size: 11px;
   font-weight: 600;
-  background: rgba(45, 80, 22, 0.1);
-  color: #2D5016;
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
 }

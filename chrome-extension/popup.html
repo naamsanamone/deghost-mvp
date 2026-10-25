@@ -7,14 +7,14 @@
     body {
       width: 320px;
       font-family: 'Inter', -apple-system, sans-serif;
-      background: #FAF8F4;
-      color: #2C2C2C;
+      background: #0B1224;
+      color: #F0F4FF;
       font-size: 13px;
     }
 
     /* Header */
     .header {
-      background: #2D5016;
+      background: #6366F1;
       color: white;
       padding: 14px 16px;
       display: flex;
@@ -35,43 +35,44 @@
     .status-bar {
       display: flex; align-items: center; gap: 8px;
       padding: 10px 16px;
-      background: #F0EDE6;
-      border-bottom: 1px solid #E8E4DA;
+      background: #0F1830;
+      border-bottom: 1px solid rgba(99,102,241,0.12);
       font-size: 12px;
+      color: #8BA3D4;
     }
     .status-dot {
       width: 8px; height: 8px; border-radius: 50%;
     }
-    .status-dot.live { background: #22C55E; }
-    .status-dot.idle { background: #9CA3AF; }
-    .status-dot.error { background: #B8352E; }
+    .status-dot.live { background: #10B981; }
+    .status-dot.idle { background: #4A6294; }
+    .status-dot.error { background: #EF4444; }
 
     /* Session Card */
     .session-card {
       padding: 16px;
-      border-bottom: 1px solid #E8E4DA;
+      border-bottom: 1px solid rgba(99,102,241,0.12);
     }
     .session-card .label {
       font-size: 11px; text-transform: uppercase;
-      letter-spacing: 0.05em; color: #8B8680;
+      letter-spacing: 0.05em; color: #4A6294;
       margin-bottom: 6px;
     }
     .session-card .code {
       font-family: 'JetBrains Mono', monospace;
       font-size: 20px; font-weight: 700;
-      color: #2D5016; letter-spacing: 0.1em;
+      color: #6366F1; letter-spacing: 0.1em;
     }
     .session-card .meta {
-      font-size: 12px; color: #6B6560; margin-top: 4px;
+      font-size: 12px; color: #8BA3D4; margin-top: 4px;
     }
     .score-badge {
       display: inline-flex; align-items: center; gap: 4px;
       padding: 2px 10px; border-radius: 12px;
       font-weight: 700; font-size: 14px;
     }
-    .score-badge.green { background: #dcfce7; color: #166534; }
-    .score-badge.yellow { background: #fef3c7; color: #92400e; }
-    .score-badge.red { background: #fecaca; color: #991b1b; }
+    .score-badge.green { background: rgba(16,185,129,0.15); color: #10B981; }
+    .score-badge.yellow { background: rgba(245,158,11,0.15); color: #F59E0B; }
+    .score-badge.red { background: rgba(239,68,68,0.15); color: #EF4444; }
 
     /* Settings */
     .settings {
@@ -81,48 +82,48 @@
     .field label {
       display: block; font-size: 11px; font-weight: 600;
       text-transform: uppercase; letter-spacing: 0.05em;
-      color: #8B8680; margin-bottom: 4px;
+      color: #4A6294; margin-bottom: 4px;
     }
     .field input {
       width: 100%; padding: 8px 10px;
-      border: 1px solid #D4CFC4; border-radius: 6px;
-      font-size: 13px; background: white;
+      border: 1px solid #1E2A50; border-radius: 6px;
+      font-size: 13px; background: #111D38; color: #F0F4FF;
       font-family: 'JetBrains Mono', monospace;
     }
     .field input:focus {
-      outline: none; border-color: #2D5016;
-      box-shadow: 0 0 0 2px rgba(45,80,22,0.1);
+      outline: none; border-color: #6366F1;
+      box-shadow: 0 0 0 2px rgba(99,102,241,0.2);
     }
 
     .btn {
       width: 100%; padding: 8px;
-      background: #2D5016; color: white;
+      background: #6366F1; color: white;
       border: none; border-radius: 6px;
       font-size: 13px; font-weight: 600;
       cursor: pointer;
     }
-    .btn:hover { background: #1e3a0f; }
+    .btn:hover { background: #4F46E5; }
     .btn-secondary {
-      background: transparent; color: #2D5016;
-      border: 1px solid #D4CFC4;
+      background: transparent; color: #6366F1;
+      border: 1px solid #1E2A50;
     }
-    .btn-secondary:hover { background: #F0EDE6; }
+    .btn-secondary:hover { background: #0F1830; }
 
     .message {
       padding: 8px 16px; font-size: 12px;
       text-align: center;
     }
-    .message.success { color: #166534; background: #dcfce7; }
-    .message.error { color: #991b1b; background: #fecaca; }
+    .message.success { color: #10B981; background: rgba(16,185,129,0.15); }
+    .message.error { color: #EF4444; background: rgba(239,68,68,0.15); }
 
     /* Footer */
     .footer {
       padding: 10px 16px;
       text-align: center;
-      font-size: 11px; color: #8B8680;
-      border-top: 1px solid #E8E4DA;
+      font-size: 11px; color: #4A6294;
+      border-top: 1px solid rgba(99,102,241,0.12);
     }
-    .footer a { color: #2D5016; text-decoration: none; }
+    .footer a { color: #6366F1; text-decoration: none; }
     .footer a:hover { text-decoration: underline; }
   </style>
 </head>

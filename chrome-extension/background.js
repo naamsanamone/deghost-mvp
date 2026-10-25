@@ -27,7 +27,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       console.log(`[DeGhost] Platform: ${message.platform} at ${message.url}`);
       // Update badge icon to indicate active monitoring
       chrome.action.setBadgeText({ text: "●", tabId: sender.tab?.id });
-      chrome.action.setBadgeBackgroundColor({ color: "#2D5016", tabId: sender.tab?.id });
+      chrome.action.setBadgeBackgroundColor({ color: "#6366F1", tabId: sender.tab?.id });
       sendResponse({ status: "ok" });
       break;
 
@@ -90,7 +90,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 
   if (isVideoCall) {
     chrome.action.setBadgeText({ text: "●", tabId });
-    chrome.action.setBadgeBackgroundColor({ color: "#2D5016", tabId });
+    chrome.action.setBadgeBackgroundColor({ color: "#6366F1", tabId });
 
     // Programmatically inject content script as fallback for SPA routing.
     // Wait 2 seconds for the Meet SPA to finish rendering.
