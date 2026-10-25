@@ -71,6 +71,12 @@
             <div class="name">{{ user.name if user else 'User' }}</div>
             <div class="role">Main admin</div>
         </div>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme" data-tippy-content="Toggle dark/light mode">
+            <!-- Moon icon (shown in dark mode) -->
+            <svg class="theme-icon-dark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            <!-- Sun icon (shown in light mode) -->
+            <svg class="theme-icon-light" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </button>
         <a href="/web/logout" class="sidebar-user-logout" aria-label="Sign out">
             <i data-lucide="log-out" style="width:16px;height:16px"></i>
         </a>

@@ -30,6 +30,14 @@
     <link rel="stylesheet" href="https://unpkg.com/tippy.js@6/animations/shift-away.css">
 
     {% block head %}{% endblock %}
+
+    <!-- Theme: apply saved preference BEFORE paint to prevent flash -->
+    <script>
+        (function() {
+            var t = localStorage.getItem('deghost-theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
 </head>
 <body>
     <a href="#main-content" class="skip-nav">Skip to content</a>
@@ -63,8 +71,25 @@
     <!-- Chart.js (loaded on pages that need it) -->
     {% block scripts %}{% endblock %}
 
-    <!-- Initialize Lucide icons -->
+    <!-- Initialize Lucide icons + Theme -->
     <script>
+        // Theme toggle
+        function toggleTheme() {
+            var html = document.documentElement;
+            var current = html.getAttribute('data-theme') || 'dark';
+            var next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('deghost-theme', next);
+            syncThemeIcons(next);
+        }
+
+        function syncThemeIcons(theme) {
+            var darkIcons = document.querySelectorAll('.theme-icon-dark');
+            var lightIcons = document.querySelectorAll('.theme-icon-light');
+            darkIcons.forEach(function(el) { el.style.display = theme === 'dark' ? 'block' : 'none'; });
+            lightIcons.forEach(function(el) { el.style.display = theme === 'light' ? 'block' : 'none'; });
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
             if (typeof lucide !== 'undefined') {
                 lucide.createIcons();
@@ -76,6 +101,8 @@
                     theme: 'deghost'
                 });
             }
+            // Sync theme icons on load
+            syncThemeIcons(document.documentElement.getAttribute('data-theme') || 'dark');
         });
     </script>
 </body>
