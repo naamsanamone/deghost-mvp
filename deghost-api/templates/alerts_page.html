@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}Alerts — DeGhost{% endblock %}
+{% block title %}Detections — DeGhost{% endblock %}
 
 {% block body %}
 <div class="app-container">
@@ -11,7 +11,7 @@
             <div>
                 <a href="/web/overview">← Workspace</a>
                 <span class="separator">/</span>
-                <span class="current">Alerts</span>
+                <span class="current">Detections</span>
             </div>
             <div class="breadcrumb-actions"></div>
         </div>
@@ -19,16 +19,16 @@
         <div class="page-content" id="main-content">
             <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:var(--space-4)">
                 <div>
-                    <h1 class="page-title">Alerts · <em>today</em></h1>
+                    <h1 class="page-title">Overlay Detections · <em>today</em></h1>
                     <p class="page-subtitle">
-                        {{ alerts|length }} alerts in the recent feed.
+                        {{ alerts|length }} detections in the recent feed.
                         {{ critical_count|default(0) }} critical, {{ warning_count|default(0) }} warnings.
                     </p>
                 </div>
                 <div style="display:flex;gap:var(--space-3)">
                     <div class="search-bar" style="min-width:200px">
                         <i data-lucide="search"></i>
-                        <input type="text" placeholder="Search alerts…">
+                        <input type="text" placeholder="Search detections…" id="alert-search" oninput="filterAlerts()">
                     </div>
                 </div>
             </div>
@@ -36,7 +36,7 @@
             <!-- Stat Cards -->
             <div class="stat-cards" style="margin-bottom:var(--space-6)">
                 <div class="stat-card animate__animated animate__fadeInUp">
-                    <div class="stat-label">Critical Alerts</div>
+                    <div class="stat-label">Critical Detections</div>
                     <div class="stat-value" style="color:var(--accent-red)">{{ critical_count|default(0) }}</div>
                     <div class="stat-desc">Require immediate review</div>
                 </div>
@@ -46,7 +46,7 @@
                     <div class="stat-desc">Flagged for review</div>
                 </div>
                 <div class="stat-card animate__animated animate__fadeInUp" style="animation-delay:0.1s">
-                    <div class="stat-label">Total Alerts</div>
+                    <div class="stat-label">Total Detections</div>
                     <div class="stat-value">{{ alerts|length }}</div>
                     <div class="stat-desc">All time detections</div>
                 </div>
@@ -57,7 +57,7 @@
                 <div class="card-header">
                     <h3 class="card-title">
                         <i data-lucide="bell" style="width:18px;height:18px;margin-right:var(--space-2);vertical-align:middle"></i>
-                        Recent Alerts
+                        Recent Detections
                     </h3>
                     <span class="badge badge-blue">{{ alerts|length }}</span>
                 </div>
@@ -90,8 +90,8 @@
                 {% else %}
                     <div class="empty-state">
                         <div class="icon"><i data-lucide="shield-check" style="width:40px;height:40px"></i></div>
-                        <div class="title">No alerts detected</div>
-                        <div class="desc">All sessions are clean. Alerts will appear here when suspicious activity is detected.</div>
+                        <div class="title">No detections found</div>
+                        <div class="desc">All sessions are clean. Detections will appear here when overlay activity is detected.</div>
                         <a href="/web/sessions/new" class="btn btn-primary" style="margin-top:var(--space-4)">
                             <i data-lucide="plus" style="width:15px;height:15px"></i> Start a session
                         </a>
@@ -101,4 +101,16 @@
         </div>
     </div>
 </div>
+
+<script>
+function filterAlerts() {
+    const input = document.getElementById('alert-search');
+    const filter = input ? input.value.toLowerCase() : '';
+    const items = document.querySelectorAll('.alert-item');
+    items.forEach(item => {
+        const text = item.textContent.toLowerCase();
+        item.style.display = text.includes(filter) ? '' : 'none';
+    });
+}
+</script>
 {% endblock %}

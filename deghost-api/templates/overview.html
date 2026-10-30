@@ -45,7 +45,7 @@
             </div>
             <p class="page-subtitle" style="margin-bottom:var(--space-8)">
                 {% if active_count and active_count > 0 %}
-                    {{ active_count }} live session{{ 's' if active_count != 1 else '' }} running right now.
+                    Monitoring {{ active_count }} live interview{{ 's' if active_count != 1 else '' }} for AI overlays
                 {% else %}
                     No live sessions right now. Start one to begin monitoring.
                 {% endif %}
@@ -54,7 +54,7 @@
             <!-- Stat Cards -->
             <div class="stat-cards" style="grid-template-columns:repeat(4,1fr)">
                 <div class="stat-card animate__animated animate__fadeInUp">
-                    <div class="stat-label">ACTIVE SESSIONS</div>
+                    <div class="stat-label">LIVE MONITORING</div>
                     <div class="stat-value {% if active_count and active_count > 0 %}green{% endif %}">{{ active_count|default(0) }}</div>
                     <div class="stat-sub">Currently being monitored</div>
                 </div>
@@ -64,7 +64,7 @@
                     <div class="stat-sub">Candidate integrity score</div>
                 </div>
                 <div class="stat-card animate__animated animate__fadeInUp" style="animation-delay:0.1s">
-                    <div class="stat-label">TOTAL ALERTS</div>
+                    <div class="stat-label">OVERLAYS DETECTED</div>
                     <div class="stat-value {% if alert_count and alert_count > 0 %}red{% endif %}">{{ alert_count|default(0) }}</div>
                     <div class="stat-sub">Suspicious activity flags</div>
                 </div>
@@ -75,8 +75,10 @@
                 </div>
             </div>
 
-            <!-- Sessions Section -->
-            <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.2s" x-data="{ tab: 'all' }">
+            <!-- Main Grid: Sessions & Recent Alerts -->
+            <div class="overview-grid" style="display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);gap:var(--space-6);align-items:start">
+                <!-- Sessions Section -->
+                <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.2s" x-data="{ tab: 'all' }">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--space-5)">
                     <h2 style="font-family:var(--font-display);font-size:var(--text-xl);font-weight:600;margin:0">Sessions</h2>
                     <a href="/web/sessions/new" class="btn btn-primary" style="padding:var(--space-2) var(--space-4);min-height:36px">
@@ -185,6 +187,48 @@
                 </div>
                 {% endif %}
             </div>
+
+                <!-- Recent Overlay Detections Feed -->
+                <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.25s">
+                    <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
+                        <h3 class="card-title">
+                            <i data-lucide="scan" style="width:16px;height:16px;margin-right:6px;vertical-align:middle"></i>
+                            Recent Overlay Detections
+                        </h3>
+                        <a href="/web/alerts" style="font-size:var(--text-xs);color:var(--accent);text-decoration:none">View all →</a>
+                    </div>
+                    <div style="padding:var(--space-4) var(--space-5)">
+                        {% if recent_alerts %}
+                        {% for alert in recent_alerts[:5] %}
+                        <div style="display:flex;align-items:flex-start;gap:var(--space-3);padding:var(--space-3) 0;{% if not loop.last %}border-bottom:1px solid var(--border-light);{% endif %}">
+                            {% set sev = (alert.severity or '')|lower %}
+                            {% set risk = alert.risk_score|default(0) %}
+                            {% if sev in ['critical', 'high'] or risk >= 80 %}
+                            <span style="width:8px;height:8px;border-radius:50%;background:var(--accent-red);box-shadow:0 0 6px rgba(239,68,68,0.5);margin-top:6px;flex-shrink:0"></span>
+                            {% elif sev in ['medium', 'warning'] or risk >= 40 %}
+                            <span style="width:8px;height:8px;border-radius:50%;background:var(--accent-yellow);margin-top:6px;flex-shrink:0"></span>
+                            {% else %}
+                            <span style="width:8px;height:8px;border-radius:50%;background:var(--accent-blue);margin-top:6px;flex-shrink:0"></span>
+                            {% endif %}
+                            <div style="flex:1;min-width:0">
+                                <div style="font-weight:500;font-size:var(--text-sm);color:var(--text-primary)">{{ alert.tool_name or alert.alert_type|default('Detection')|replace('_',' ')|title }}</div>
+                                <div style="font-size:var(--text-xs);color:var(--text-muted);margin-top:2px">
+                                    {{ alert._candidate_name or '' }}
+                                    {% if alert.detected_at %} · {{ alert.detected_at.strftime('%H:%M') }}{% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                        {% else %}
+                        <div style="text-align:center;padding:var(--space-8) var(--space-4)">
+                            <i data-lucide="shield-check" style="width:32px;height:32px;color:var(--text-muted);margin-bottom:var(--space-3)"></i>
+                            <div style="font-size:var(--text-sm);color:var(--text-muted)">No overlay detections yet</div>
+                            <div style="font-size:var(--text-xs);color:var(--text-muted);margin-top:4px">All sessions clean ✅</div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div><!-- /overview-grid -->
 
         </div>
     </div>

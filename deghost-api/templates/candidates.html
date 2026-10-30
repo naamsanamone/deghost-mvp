@@ -24,7 +24,7 @@
                 </div>
                 <div class="search-bar" style="min-width:220px">
                     <i data-lucide="search"></i>
-                    <input type="text" placeholder="Search candidates…" id="cand-search">
+                    <input type="text" placeholder="Search candidates…" id="cand-search" oninput="filterCandidatesTable()">
                 </div>
             </div>
 
@@ -90,4 +90,16 @@
         </div>
     </div>
 </div>
+
+<script>
+function filterCandidatesTable() {
+    const input = document.getElementById('cand-search');
+    const filter = input ? input.value.toLowerCase() : '';
+    const rows = document.querySelectorAll('.data-table tbody tr');
+    rows.forEach(row => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(filter) ? '' : 'none';
+    });
+}
+</script>
 {% endblock %}

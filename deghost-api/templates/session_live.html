@@ -72,10 +72,18 @@
                             {% endif %}
                         </form>
                     </div>
+                    <!-- Consent Badge -->
+                    <div style="margin-top:var(--space-2)">
+                        {% if session.consent_given_at %}
+                        <span class="badge-green" style="font-size:11px;padding:2px 10px">🟢 Consent Recorded</span>
+                        {% else %}
+                        <span class="badge-yellow" style="font-size:11px;padding:2px 10px">⚠️ Consent not recorded</span>
+                        {% endif %}
+                    </div>
                 </div>
             </div>
 
-            <!-- Main Grid: Score + Alerts -->
+            <!-- Main Grid: Score + Overlay Scan Log -->
             <div class="session-grid">
                 <!-- Left: Score Ring (auto-refreshes) -->
                 <div id="score-section"
@@ -87,13 +95,13 @@
                     {% include 'partials/score.html' %}
                 </div>
 
-                <!-- Right: Alert Timeline (auto-refreshes) -->
+                <!-- Right: Overlay Scan Log (auto-refreshes) -->
                 <div>
                     <div class="card" style="max-height:80vh;overflow-y:auto">
                         <div class="card-header">
                             <h3 class="card-title">
-                                <i data-lucide="activity" style="width:18px;height:18px;margin-right:var(--space-2);vertical-align:middle"></i>
-                                Alert Timeline
+                                <i data-lucide="scan" style="width:18px;height:18px;margin-right:var(--space-2);vertical-align:middle"></i>
+                                Overlay Scan Log
                             </h3>
                         </div>
                         <div id="alerts-section"
@@ -107,6 +115,47 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Environment Checks (data already passed by backend as precheck_items) -->
+            {% if precheck_items %}
+            <div class="card animate__animated animate__fadeInUp" style="margin-top:var(--space-5)">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <i data-lucide="cpu" style="width:18px;height:18px;margin-right:var(--space-2);vertical-align:middle"></i>
+                        Environment Checks
+                    </h3>
+                    {% if session.precheck_passed == 'passed' %}
+                    <span class="badge-green" style="font-size:11px">All Passed</span>
+                    {% elif session.precheck_passed == 'failed' %}
+                    <span class="badge-red" style="font-size:11px">Issues Found</span>
+                    {% else %}
+                    <span class="badge-yellow" style="font-size:11px">Partial</span>
+                    {% endif %}
+                </div>
+                <div style="padding:var(--space-4) var(--space-5)">
+                    {% for item in precheck_items %}
+                    <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) 0;{% if not loop.last %}border-bottom:1px solid var(--border-light);{% endif %}">
+                        {% set status = (item.status or item.result or '')|lower %}
+                        {% if status in ['passed', 'done', 'ok', 'clean'] %}
+                        <i data-lucide="check-circle" style="width:18px;height:18px;color:var(--accent-green);flex-shrink:0"></i>
+                        {% elif status in ['limited', 'partial', 'warning'] %}
+                        <i data-lucide="alert-triangle" style="width:18px;height:18px;color:var(--accent-yellow);flex-shrink:0"></i>
+                        {% else %}
+                        <i data-lucide="x-circle" style="width:18px;height:18px;color:var(--accent-red);flex-shrink:0"></i>
+                        {% endif %}
+                        <div style="flex:1">
+                            <div style="font-weight:500;font-size:var(--text-sm);color:var(--text-primary)">{{ item.name or item.check or 'Check' }}</div>
+                            {% if item.details or item.message %}
+                            <div style="font-size:var(--text-xs);color:var(--text-muted);margin-top:2px">{{ item.details or item.message }}</div>
+                            {% endif %}
+                        </div>
+                        <span style="font-size:var(--text-xs);color:var(--text-secondary);text-transform:capitalize">{{ status or 'Unknown' }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
         </div>
     </div>
 </div>

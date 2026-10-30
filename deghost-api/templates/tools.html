@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}Detected Tools — DeGhost{% endblock %}
+{% block title %}Overlay Database — DeGhost{% endblock %}
 
 {% block body %}
 <div class="app-container">
@@ -11,23 +11,35 @@
             <div>
                 <a href="/web/overview">← Workspace</a>
                 <span class="separator">/</span>
-                <span class="current">Detected tools</span>
+                <span class="current">Overlay Database</span>
             </div>
             <div class="breadcrumb-actions"></div>
         </div>
 
         <div class="page-content" id="main-content" x-data="toolsPage()">
 
+            <!-- Pre-calculate unique detections & overlay tool list -->
+            {% set default_overlay_tools = [
+                "Parakeet AI", "Cluely", "Interview Coder", "Final Round AI",
+                "Interview Fox", "Interviews by AI", "InterviewPal", "Sensei AI",
+                "AI Apply", "CoderPad AI", "Interview Genie",
+                "Chegg", "Course Hero", "Glass", "Recall AI",
+                "Smart Overlay", "Screen Assist", "iClicker"
+            ] %}
+            {% set overlay_tools = (categories[0].tools if (categories and categories|length > 0 and categories[0].tools) else default_overlay_tools) %}
+            {% set detected_tool_names = (detections|map(attribute='tool_name')|map('lower')|unique|list) if detections else [] %}
+            {% set unique_tools_count = ((detections|map(attribute='tool_name')|unique|list)|length) if detections else 0 %}
+
             <!-- Page Header -->
             <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;">
                 <div>
-                    <h1 class="page-title">Detected tools · <em>last 30 days</em></h1>
-                    <p class="page-subtitle">Every AI assistant signature flagged across your sessions, ranked by frequency.</p>
+                    <h1 class="page-title">Overlay Database</h1>
+                    <p class="page-subtitle">AI overlay tools and signatures DeGhost actively scans for</p>
                 </div>
                 <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
                     <div class="search-bar" style="min-width:220px;max-width:280px;">
                         <i data-lucide="search"></i>
-                        <input type="text" placeholder="Search tools…" x-model="search">
+                        <input type="text" placeholder="Search overlays…" x-model="search">
                     </div>
                     <div style="display:flex;gap:4px;">
                         <button class="filter-pill" :class="period === '7d' && 'active'" @click="period = '7d'">7d</button>
@@ -41,61 +53,99 @@
             <div class="info-banner animate__animated animate__fadeInUp" style="margin-bottom:var(--space-6)">
                 <div style="display:flex;align-items:center;gap:var(--space-3)">
                     <i data-lucide="info" style="width:18px;height:18px;color:var(--accent-blue)"></i>
-                    <span>Tracking <strong>{{ total_tools|default(0) }}</strong> tool signatures across <strong>{{ total_categories|default(0) }}</strong> categories.</span>
+                    <span>Tracking <strong>{{ total_tools|default(overlay_tools|length) }}</strong> overlay signatures. DeGhost specializes in detecting invisible AI overlays used during interviews.</span>
                 </div>
             </div>
 
-            <!-- Tool Category Cards (server-rendered, no Alpine) -->
-            {% if categories %}
-            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:var(--space-5);margin-bottom:var(--space-8)">
-                {% for cat in categories %}
-                <div class="tool-category-card animate__animated animate__fadeInUp" style="animation-delay:{{ loop.index0 * 0.04 }}s">
-                    <div style="display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-3)">
-                        <div style="width:36px;height:36px;border-radius:var(--radius-md);background:var(--bg-secondary);display:flex;align-items:center;justify-content:center;font-size:18px">
-                            {{ cat.icon|default('🔧') }}
-                        </div>
-                        <div>
-                            <div style="font-weight:600">{{ cat.name }}</div>
-                            <div style="font-size:var(--text-xs);color:var(--text-muted)">{{ cat.tools|length if cat.tools else 0 }} tools</div>
-                        </div>
+            <!-- Stat Cards -->
+            <div class="stat-cards animate__animated animate__fadeInUp" style="margin-bottom:var(--space-6)">
+                <div class="stat-card">
+                    <div class="stat-label">TRACKED OVERLAYS</div>
+                    <div class="stat-value">{{ total_tools|default(overlay_tools|length) }}</div>
+                    <div class="stat-sub">Active detection signatures</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">DETECTED THIS MONTH</div>
+                    <div class="stat-value" {% if detections and detections|length > 0 %}style="color:var(--accent-red)"{% endif %}>{{ detections|length if detections else 0 }}</div>
+                    <div class="stat-sub">Total session detections</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">UNIQUE TOOLS FOUND</div>
+                    <div class="stat-value" {% if unique_tools_count > 0 %}style="color:var(--accent-yellow)"{% endif %}>{{ unique_tools_count }}</div>
+                    <div class="stat-sub">Distinct tools detected</div>
+                </div>
+            </div>
+
+            <!-- Tracked Overlay Tools -->
+            <div class="card animate__animated animate__fadeInUp" style="margin-bottom:var(--space-6)">
+                <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:var(--space-3)">
+                    <div>
+                        <h3 class="card-title">Tracked Overlay Tools</h3>
+                        <p style="font-size:var(--text-xs);color:var(--text-muted);margin-top:2px;">All {{ overlay_tools|length }} known interview assistant overlay tools monitored by DeGhost</p>
                     </div>
-                    <div class="tool-pills">
-                        {% for tool in (cat.tools or []) %}
-                        <span class="tool-pill">{{ tool if tool is string else tool.name }}</span>
+                    <div style="display:flex;align-items:center;gap:var(--space-4);font-size:var(--text-xs);color:var(--text-secondary)">
+                        <span style="display:inline-flex;align-items:center;gap:6px">
+                            <span style="width:8px;height:8px;border-radius:50%;background:var(--accent-red);box-shadow:0 0 6px rgba(239,68,68,0.5);display:inline-block"></span>
+                            Detected in sessions
+                        </span>
+                        <span style="display:inline-flex;align-items:center;gap:6px">
+                            <span style="width:8px;height:8px;border-radius:50%;background:var(--text-muted);display:inline-block"></span>
+                            Never detected
+                        </span>
+                    </div>
+                </div>
+                <div style="padding:var(--space-5) var(--space-6)">
+                    <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(180px, 1fr));gap:var(--space-3)">
+                        {% for tool in overlay_tools %}
+                        {% set t_name = tool if tool is string else tool.name %}
+                        {% set is_detected = t_name|lower in detected_tool_names %}
+                        <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--bg-secondary);border:1px solid {% if is_detected %}rgba(239,68,68,0.35){% else %}var(--border-light){% endif %};border-radius:var(--radius-md)"
+                             x-show="matchesSearch('{{ t_name|replace('\'', '\\\'') }}')"
+                             x-transition>
+                            {% if is_detected %}
+                            <span style="width:8px;height:8px;border-radius:50%;background:var(--accent-red);box-shadow:0 0 6px rgba(239,68,68,0.6);flex-shrink:0" title="Detected in sessions"></span>
+                            {% else %}
+                            <span style="width:8px;height:8px;border-radius:50%;background:var(--text-muted);flex-shrink:0" title="Never detected"></span>
+                            {% endif %}
+                            <span style="font-size:var(--text-sm);font-weight:500;color:var(--text-primary)">{{ t_name }}</span>
+                        </div>
                         {% endfor %}
                     </div>
                 </div>
-                {% endfor %}
             </div>
-            {% endif %}
 
-            <!-- Tool Detections Table -->
+            <!-- Overlay Detections Table -->
             <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.2s">
-                <div class="card-header">
-                    <h3 class="card-title">Tool Detections from Sessions</h3>
+                <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
+                    <h3 class="card-title">Overlay Detections</h3>
+                    <span style="font-size:var(--text-xs);color:var(--text-muted)" x-show="search.trim().length > 0">
+                        Filtering by "<span x-text="search"></span>"
+                    </span>
                 </div>
 
                 {% if detections %}
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Tool</th>
-                            <th>Category</th>
-                            <th>Risk Level</th>
-                            <th>Sessions</th>
-                            <th>Last Seen</th>
+                            <th>TOOL</th>
+                            <th>DETECTION METHOD</th>
+                            <th>RISK LEVEL</th>
+                            <th>SESSIONS FOUND IN</th>
+                            <th>LAST SEEN</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for d in detections %}
-                        <tr>
+                        <tr x-show="matchesSearch('{{ d.tool_name|replace('\'', '\\\'') }}')" x-transition>
                             <td>
                                 <div style="display:flex;align-items:center;gap:var(--space-3)">
                                     <i data-lucide="shield-check" style="width:16px;height:16px;color:var(--text-muted)"></i>
                                     <strong>{{ d.tool_name }}</strong>
                                 </div>
                             </td>
-                            <td style="color:var(--text-secondary)">{{ d.category|default('—') }}</td>
+                            <td>
+                                <span class="badge badge-neutral" style="font-size:var(--text-xs)">Process + Overlay</span>
+                            </td>
                             <td>
                                 {% set rl = (d.risk_level or '')|lower %}
                                 {% if rl in ['critical', 'high'] %}
@@ -112,13 +162,18 @@
                             <td style="color:var(--text-muted);font-size:var(--text-sm)">{{ d.last_detected|default(d.last_seen|default('—')) }}</td>
                         </tr>
                         {% endfor %}
+                        <tr x-show="search.trim().length > 0 && !hasMatchingDetections()" style="display:none">
+                            <td colspan="5" style="text-align:center;padding:var(--space-8);color:var(--text-muted)">
+                                No overlay detections match "<strong x-text="search" style="color:var(--text-secondary)"></strong>"
+                            </td>
+                        </tr>
                     </tbody>
                 </table>
                 {% else %}
                 <div class="empty-state">
                     <div class="icon"><i data-lucide="shield-check" style="width:40px;height:40px"></i></div>
                     <div class="title">No detections yet</div>
-                    <div class="desc">Tool detections will appear here as sessions are completed.</div>
+                    <div class="desc">Overlay detections will appear here as sessions are completed.</div>
                 </div>
                 {% endif %}
             </div>
@@ -134,7 +189,21 @@
 function toolsPage() {
     return {
         search: '',
-        period: '30d'
+        period: '30d',
+        detectionNames: [
+            {% for d in (detections or []) %}
+            '{{ d.tool_name|replace("\'", "\\\'")|lower }}',
+            {% endfor %}
+        ],
+        matchesSearch(name) {
+            if (!this.search || !this.search.trim()) return true;
+            return name.toLowerCase().includes(this.search.toLowerCase().trim());
+        },
+        hasMatchingDetections() {
+            if (!this.search || !this.search.trim()) return true;
+            const term = this.search.toLowerCase().trim();
+            return this.detectionNames.some(name => name.includes(term));
+        }
     }
 }
 </script>

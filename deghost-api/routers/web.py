@@ -280,10 +280,12 @@ async def overview(request: Request):
                 select(Alert).where(Alert.session_id.in_(session_ids)).order_by(Alert.detected_at.desc()).limit(10)
             )
             recent_alerts = recent_result.scalars().all()
-            # Add session code to each alert
-            session_map = {s.id: s.code for s in sessions}
+            # Add session code and candidate name to each alert
+            session_map = {s.id: s for s in sessions}
             for a in recent_alerts:
-                a._session_code = session_map.get(a.session_id, "???")
+                s = session_map.get(a.session_id)
+                a._session_code = s.code if s else "???"
+                a._candidate_name = s.candidate_name if s and s.candidate_name else None
 
         # Unique tools and candidates
         tools_detected = len(set(a.tool_name for a in recent_alerts if a.tool_name)) if recent_alerts else 0
@@ -635,43 +637,14 @@ async def tools_page(request: Request):
     if not user:
         return RedirectResponse("/web/login", status_code=302)
 
-    # Tool database categories (from scanner's KNOWN_TOOLS)
+    # Tool database — DeGhost specializes in AI Overlay Detection
     categories = [
-        {"name": "AI Interview Copilots", "icon": "🤖", "tools": [
-            "Parakeet AI", "Interview Copilot", "Final Round AI", "Interviews by AI",
-            "InterviewPal", "AI Apply", "Sensei AI", "Interview Genie", "CoderPad AI",
-        ]},
-        {"name": "Screen Overlay Tools", "icon": "🖥️", "tools": [
-            "Cluely", "Chegg", "Course Hero", "iClicker", "Glass",
-            "Recall AI", "Smart Overlay", "Screen Assist",
-        ]},
-        {"name": "Remote Access (RAT)", "icon": "🔓", "tools": [
-            "TeamViewer", "AnyDesk", "RustDesk", "UltraVNC", "TightVNC",
-            "RealVNC", "ConnectWise", "Splashtop", "Chrome Remote Desktop",
-        ]},
-        {"name": "AI Assistants", "icon": "💬", "tools": [
-            "ChatGPT", "Claude", "Gemini", "Copilot", "Perplexity",
-            "Phind", "DeepSeek", "Cursor AI", "Windsurf",
-        ]},
-        {"name": "Screen Recording", "icon": "📹", "tools": [
-            "OBS Studio", "Loom", "Camtasia", "Bandicam", "ShareX",
-            "ScreenPal", "Screencastify",
-        ]},
-        {"name": "Virtual Display", "icon": "🖥️", "tools": [
-            "Virtual Display Manager", "spacedesk", "Parsec",
-            "Moonlight", "Sunshine", "Virtual Desktop",
-        ]},
-        {"name": "Browser Extensions", "icon": "🌐", "tools": [
-            "ChatGPT Browser", "Claude Browser", "Bard Tab",
-            "StackOverflow AI", "GitHub Copilot Chat",
-        ]},
-        {"name": "Automation", "icon": "⚡", "tools": [
-            "AutoHotkey", "AutoIt", "Macro Recorder",
-            "TinyTask", "RoboTask",
-        ]},
-        {"name": "Network/VPN", "icon": "🌍", "tools": [
-            "NordVPN", "ExpressVPN", "Surfshark", "ProtonVPN",
-            "Windscribe", "Mullvad", "WireGuard",
+        {"name": "AI Overlay Detection", "icon": "🛡️", "tools": [
+            "Parakeet AI", "Cluely", "Interview Coder", "Final Round AI",
+            "Interview Fox", "Interviews by AI", "InterviewPal", "Sensei AI",
+            "AI Apply", "CoderPad AI", "Interview Genie",
+            "Chegg", "Course Hero", "Glass", "Recall AI",
+            "Smart Overlay", "Screen Assist", "iClicker",
         ]},
     ]
 
