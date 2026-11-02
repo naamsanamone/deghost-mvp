@@ -7,7 +7,7 @@ from fastapi import APIRouter, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse, FileResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select, func, distinct, delete
-from models import User, Org, Session, Alert, Webhook
+from models import User, Org, Session, Alert, Webhook, Whitelist
 from auth import hash_password, verify_password, create_access_token, generate_session_code, generate_api_key
 from database import async_session_maker
 from jose import jwt, JWTError
@@ -420,6 +420,15 @@ async def session_live(request: Request, session_id: str):
         )
         alerts = alerts_result.scalars().all()
 
+        # Get whitelist items for this session
+        wl_result = await db.execute(
+            select(Whitelist).where(Whitelist.session_id == session_id).order_by(Whitelist.approved_at.desc())
+        )
+        whitelist_items = wl_result.scalars().all()
+
+        # Count total alerts for badge
+        total_alert_count = len(alerts)
+
     # Parse precheck results JSON for template
     precheck_items = []
     if session.precheck_results:
@@ -431,6 +440,8 @@ async def session_live(request: Request, session_id: str):
     return render(request, "session_live.html", {
         "user": user, "session": session, "alerts": alerts,
         "precheck_items": precheck_items, "active_page": "sessions",
+        "whitelist_items": whitelist_items,
+        "alert_badge_count": total_alert_count,
     })
 
 
@@ -479,6 +490,151 @@ async def toggle_flag_candidate(request: Request, session_id: str):
             await db.commit()
 
     return RedirectResponse(f"/web/sessions/{session_id}", status_code=302)
+
+
+# ── Observer Notes ──
+
+@router.post("/web/sessions/{session_id}/notes")
+async def save_observer_notes(request: Request, session_id: str):
+    "Auto-save observer notes for a session (HTMX endpoint)."
+    user = await get_web_user(request)
+    if not user:
+        return HTMLResponse("Unauthorized", status_code=401)
+
+    form = await request.form()
+    notes_text = form.get("notes", "")
+
+    async with async_session_maker() as db:
+        result = await db.execute(select(Session).where(
+            Session.id == session_id, Session.org_id == user.org_id
+        ))
+        session = result.scalar_one_or_none()
+        if session:
+            session.observer_notes = notes_text
+            await db.commit()
+
+    return HTMLResponse('<span style="color:var(--accent-green)">✓ Saved</span>')
+
+
+# ── Whitelist Add / Remove ──
+
+@router.post("/web/sessions/{session_id}/whitelist/add")
+async def whitelist_add(request: Request, session_id: str):
+    "Add a tool to session whitelist."
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    form = await request.form()
+    tool_name = form.get("tool_name", "").strip()
+    if not tool_name:
+        return RedirectResponse(f"/web/sessions/{session_id}", status_code=302)
+
+    async with async_session_maker() as db:
+        wl = Whitelist(session_id=session_id, tool_name=tool_name, approved_by=user.id)
+        db.add(wl)
+        await db.commit()
+
+    return RedirectResponse(f"/web/sessions/{session_id}", status_code=302)
+
+
+@router.post("/web/sessions/{session_id}/whitelist/remove")
+async def whitelist_remove(request: Request, session_id: str):
+    "Remove a tool from session whitelist."
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    form = await request.form()
+    whitelist_id = form.get("whitelist_id", "")
+
+    async with async_session_maker() as db:
+        await db.execute(delete(Whitelist).where(Whitelist.id == whitelist_id, Whitelist.session_id == session_id))
+        await db.commit()
+
+    return RedirectResponse(f"/web/sessions/{session_id}", status_code=302)
+
+
+
+# ── Inline Report Preview ──
+
+@router.get("/web/sessions/{session_id}/preview")
+async def session_preview(request: Request, session_id: str):
+    "Return an HTML fragment for inline report preview in the reports table."
+    user = await get_web_user(request)
+    if not user:
+        return HTMLResponse("Unauthorized", status_code=401)
+
+    async with async_session_maker() as db:
+        result = await db.execute(select(Session).where(
+            Session.id == session_id, Session.org_id == user.org_id
+        ))
+        session = result.scalar_one_or_none()
+        if not session:
+            return HTMLResponse('<div style="padding:16px;color:var(--text-muted)">Session not found.</div>')
+
+        # Get alerts for this session
+        alerts_result = await db.execute(
+            select(Alert).where(Alert.session_id == session.id).order_by(Alert.detected_at.desc())
+        )
+        alerts = alerts_result.scalars().all()
+
+    # Build HTML fragment
+    overlay_alerts = [a for a in alerts if a.tool_name and a.tool_name.lower() not in ('unknown',)]
+    total_alerts = len(alerts)
+
+    score = session.integrity_score if session.integrity_score is not None else 100
+    score_color = '#10B981' if score >= 80 else '#F59E0B' if score >= 50 else '#EF4444'
+
+    duration = ''
+    if session.started_at and session.ended_at:
+        delta = session.ended_at - session.started_at
+        mins = int(delta.total_seconds() / 60)
+        duration = f'{mins} min'
+    elif session.started_at:
+        duration = 'In progress'
+
+    em = chr(8212)
+    alert_color = '#EF4444' if total_alerts > 0 else 'var(--text-primary)'
+    html = (
+        f'<div style="padding:20px 24px;background:var(--bg-secondary);border-top:1px solid var(--border-light)">'
+        f'<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:20px;margin-bottom:16px">'
+        f'<div><div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Score</div>'
+        f'<div style="font-size:20px;font-weight:700;color:{score_color}">{score}</div></div>'
+        f'<div><div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Duration</div>'
+        f'<div style="font-size:14px;font-weight:500;color:var(--text-primary)">{duration or em}</div></div>'
+        f'<div><div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Alerts</div>'
+        f'<div style="font-size:20px;font-weight:700;color:{alert_color}">{total_alerts}</div></div>'
+        f'<div><div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Position</div>'
+        f'<div style="font-size:14px;font-weight:500;color:var(--text-primary)">{session.position or em}</div></div>'
+        f'</div>'
+    )
+
+    if overlay_alerts:
+        html += '<div style="margin-bottom:8px"><div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px">Overlay Detections</div>'
+        for a in overlay_alerts[:5]:
+            time_str = a.detected_at.strftime('%H:%M:%S') if a.detected_at else ''
+            html += (
+                f'<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-light)">'
+                f'<span style="width:6px;height:6px;border-radius:50%;background:#EF4444;flex-shrink:0"></span>'
+                f'<span style="font-size:13px;font-weight:500;color:var(--text-primary)">{a.tool_name}</span>'
+                f'<span style="font-size:11px;color:var(--text-muted);margin-left:auto">{time_str}</span>'
+                f'</div>'
+            )
+        if len(overlay_alerts) > 5:
+            html += f'<div style="font-size:11px;color:var(--text-muted);padding:4px 0">+{len(overlay_alerts)-5} more</div>'
+        html += '</div>'
+    else:
+        html += '<div style="display:flex;align-items:center;gap:6px;color:#10B981;font-size:13px;font-weight:500;margin-bottom:8px"><span style="width:6px;height:6px;border-radius:50%;background:#10B981"></span>No overlays detected</div>'
+
+    html += (
+        f'<div style="display:flex;gap:8px;margin-top:12px">'
+        f'<a href="/web/sessions/{session.id}" class="btn btn-secondary" style="font-size:12px;padding:6px 12px">View Session</a>'
+        f'<a href="/web/sessions/{session.id}/report/pdf" class="btn btn-ghost" style="font-size:12px;padding:6px 12px">Download PDF</a>'
+        f'</div></div>'
+    )
+
+    return HTMLResponse(html)
 
 # ── PDF Report Download ──
 

@@ -54,6 +54,7 @@ class Session(Base):
     flagged = Column(Integer, default=0)                   # 1 = flagged, 0 = not flagged
     flag_reason = Column(String, nullable=True)            # Auto or manual flag reason
     flagged_at = Column(DateTime, nullable=True)           # When flagged
+    observer_notes = Column(Text, nullable=True)           # Recruiter notes during session
 
 class Alert(Base):
     __tablename__ = "alerts"

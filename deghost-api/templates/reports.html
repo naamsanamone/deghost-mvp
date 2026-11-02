@@ -61,6 +61,7 @@
                             <th>VERDICT</th>
                             <th>FLAG</th>
                             <th>ACTIONS</th>
+                            <th style="width:40px"></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -117,6 +118,21 @@
                                     View Report
                                 </a>
                             </td>
+                            <td>
+                                <button class="btn btn-ghost preview-toggle" style="padding:4px 6px" data-session-id="{{ s.id }}" onclick="togglePreview(this, '{{ s.id }}')" title="Quick preview">
+                                    <i data-lucide="chevron-down" style="width:14px;height:14px;transition:transform 0.2s"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        <tr class="preview-row" id="preview-{{ s.id }}" style="display:none">
+                            <td colspan="8" style="padding:0">
+                                <div id="preview-content-{{ s.id }}">
+                                    <div style="padding:20px;text-align:center;color:var(--text-muted)">
+                                        <span class="loading-spinner" style="display:inline-block;width:16px;height:16px;border:2px solid var(--border-light);border-top-color:var(--accent);border-radius:50%;animation:spin 0.6s linear infinite"></span>
+                                        Loading preview...
+                                    </div>
+                                </div>
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -150,7 +166,7 @@ function setFilterTab(tab) {
 
 function filterReports() {
     const query = (document.getElementById('reportSearch') ? document.getElementById('reportSearch').value : '').toLowerCase();
-    const rows = document.querySelectorAll('#reportsTable tbody tr');
+    const rows = document.querySelectorAll('#reportsTable tbody tr:not(.preview-row)');
     
     // Get local today and yesterday in YYYY-MM-DD
     const now = new Date();
@@ -187,5 +203,38 @@ function applyCustomFilter() {
         window.location.href = `/web/reports?from=${from}&to=${to}`;
     }
 }
+
+function togglePreview(btn, sessionId) {
+    const row = document.getElementById('preview-' + sessionId);
+    const contentDiv = document.getElementById('preview-content-' + sessionId);
+    const icon = btn.querySelector('i');
+
+    if (row.style.display === 'none') {
+        row.style.display = '';
+        icon.style.transform = 'rotate(180deg)';
+        // Lazy load if not loaded yet
+        if (!contentDiv.dataset.loaded) {
+            fetch('/web/sessions/' + sessionId + '/preview')
+                .then(r => r.text())
+                .then(html => {
+                    contentDiv.innerHTML = html;
+                    contentDiv.dataset.loaded = 'true';
+                    if (typeof lucide !== 'undefined') lucide.createIcons();
+                })
+                .catch(() => {
+                    contentDiv.innerHTML = '<div style="padding:16px;color:var(--text-muted)">Failed to load preview.</div>';
+                });
+        }
+    } else {
+        row.style.display = 'none';
+        icon.style.transform = '';
+    }
+}
 </script>
+
+<style>
+@keyframes spin { to { transform: rotate(360deg); } }
+.preview-row td { background: var(--bg-secondary) !important; }
+.preview-toggle:hover { background: var(--bg-tertiary) !important; }
+</style>
 {% endblock %}

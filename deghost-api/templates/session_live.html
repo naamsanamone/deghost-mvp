@@ -85,7 +85,7 @@
 
             <!-- Main Grid: Score + Overlay Scan Log -->
             <div class="session-grid">
-                <!-- Left: Score Ring (auto-refreshes) -->
+                <!-- Left: Overlay Status (auto-refreshes) -->
                 <div id="score-section"
                      {% if session.status == 'active' %}
                      hx-get="/web/sessions/{{ session.id }}/score"
@@ -112,6 +112,73 @@
                              {% endif %}>
                             {% include 'partials/alerts.html' %}
                         </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Grid: Whitelist + Notes + Environment -->
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-5);margin-top:var(--space-5)">
+
+                <!-- Expected Tools (Whitelist) -->
+                <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.1s">
+                    <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
+                        <h3 class="card-title">
+                            <i data-lucide="shield-check" style="width:18px;height:18px;margin-right:var(--space-2);vertical-align:middle"></i>
+                            Expected Tools (Whitelist)
+                        </h3>
+                        <span class="badge badge-blue">{{ whitelist_items|length if whitelist_items else 0 }}</span>
+                    </div>
+                    <div style="padding:var(--space-4) var(--space-5)">
+                        {% if whitelist_items %}
+                        {% for wl in whitelist_items %}
+                        <div style="display:flex;align-items:center;justify-content:space-between;padding:var(--space-2) 0;{% if not loop.last %}border-bottom:1px solid var(--border-light);{% endif %}">
+                            <div style="display:flex;align-items:center;gap:var(--space-2)">
+                                <i data-lucide="check-circle" style="width:14px;height:14px;color:var(--accent-green)"></i>
+                                <span style="font-size:var(--text-sm);font-weight:500">{{ wl.tool_name }}</span>
+                            </div>
+                            <form action="/web/sessions/{{ session.id }}/whitelist/remove" method="POST" style="margin:0">
+                                <input type="hidden" name="whitelist_id" value="{{ wl.id }}">
+                                <button type="submit" class="btn btn-ghost" style="padding:2px 6px;font-size:10px;color:var(--text-muted)" title="Remove">
+                                    <i data-lucide="x" style="width:12px;height:12px"></i>
+                                </button>
+                            </form>
+                        </div>
+                        {% endfor %}
+                        {% else %}
+                        <div style="font-size:var(--text-sm);color:var(--text-muted);padding:var(--space-2) 0">No whitelisted tools.</div>
+                        {% endif %}
+
+                        <!-- Add Tool Form -->
+                        <form action="/web/sessions/{{ session.id }}/whitelist/add" method="POST" style="display:flex;gap:var(--space-2);margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--border-light)">
+                            <input type="text" name="tool_name" class="form-input" placeholder="Tool name…" style="flex:1;font-size:var(--text-sm);padding:6px 10px" required>
+                            <button type="submit" class="btn btn-secondary" style="padding:6px 12px;font-size:var(--text-xs)">
+                                <i data-lucide="plus" style="width:12px;height:12px"></i> Add
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Observer Notes -->
+                <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.15s">
+                    <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
+                        <h3 class="card-title">
+                            <i data-lucide="message-square" style="width:18px;height:18px;margin-right:var(--space-2);vertical-align:middle"></i>
+                            Observer Notes
+                        </h3>
+                        <span id="notes-save-status" style="font-size:11px;color:var(--text-muted)"></span>
+                    </div>
+                    <div style="padding:var(--space-4) var(--space-5)">
+                        <textarea
+                            id="observer-notes"
+                            name="notes"
+                            placeholder="Type notes about this session…"
+                            style="width:100%;min-height:120px;background:var(--bg-secondary);border:1px solid var(--border-light);border-radius:8px;padding:var(--space-3);font-size:var(--text-sm);color:var(--text-primary);font-family:var(--font-body);resize:vertical;outline:none"
+                            hx-post="/web/sessions/{{ session.id }}/notes"
+                            hx-trigger="keyup changed delay:1s"
+                            hx-target="#notes-save-status"
+                            hx-swap="innerHTML"
+                        >{{ session.observer_notes or '' }}</textarea>
+                        <div style="font-size:var(--text-xs);color:var(--text-muted);margin-top:var(--space-2)">Auto-saves as you type</div>
                     </div>
                 </div>
             </div>
