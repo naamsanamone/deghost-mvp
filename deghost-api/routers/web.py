@@ -402,6 +402,22 @@ async def create_session(request: Request, candidate_name: str = Form(""), candi
         await db.commit()
         await db.refresh(new_session)
 
+
+    # Auto-email candidate if email provided
+    if new_session and new_session.candidate_email:
+        try:
+            from email_utils import send_session_invite_email
+            base_url = str(request.base_url).rstrip("/")
+            send_session_invite_email(
+                to=new_session.candidate_email,
+                candidate_name=new_session.candidate_name or "",
+                session_code=new_session.code,
+                position=new_session.position or "",
+                base_url=base_url,
+            )
+        except Exception:
+            pass  # Email is best-effort
+
     return render(request, "session_new.html", {"user": user, "session": new_session, "active_page": "sessions"})
 
 

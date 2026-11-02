@@ -1,156 +1,143 @@
 {% extends 'base.html' %}
-{% block title %}Join Interview — DeGhost{% endblock %}
+{% block title %}DeGhost — Interview Setup{% endblock %}
 {% block body %}
-<div class="auth-page" style="min-height:100vh;padding:40px 20px">
-    <div style="max-width:520px;margin:0 auto">
+<style>
+    .dg-hero { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 40px 20px; }
+    .dg-card { max-width: 460px; width: 100%; border-radius: 20px; overflow: hidden; border: 1px solid var(--border-color, rgba(99,102,241,0.12)); }
+    .dg-header { background: linear-gradient(135deg, #6366F1, #4f46e5); padding: 32px; text-align: center; }
+    .dg-header h1 { font-size: 22px; font-weight: 700; color: #fff; margin: 0 0 4px 0; }
+    .dg-header p { font-size: 13px; color: rgba(255,255,255,0.8); margin: 0; }
+    .dg-body { padding: 32px; }
+    .dg-step { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 16px; }
+    .dg-step-num { width: 28px; height: 28px; border-radius: 50%; background: rgba(99,102,241,0.12); color: #6366F1; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex-shrink: 0; }
+    .dg-step-text h4 { font-size: 13px; font-weight: 600; margin: 0 0 2px 0; }
+    .dg-step-text p { font-size: 12px; color: var(--text-muted, #6b7280); margin: 0; line-height: 1.4; }
+    .dg-download-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 16px; font-size: 15px; font-weight: 600; border-radius: 12px; border: none; cursor: pointer; text-decoration: none; transition: all 0.2s; background: #6366F1; color: #fff; }
+    .dg-download-btn:hover { background: #4f46e5; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(99,102,241,0.3); }
+    .dg-code-box { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 20px; border-radius: 10px; font-family: 'JetBrains Mono', monospace; font-size: 13px; border: 1.5px dashed rgba(99,102,241,0.25); margin: 16px 0; }
+    .dg-code-val { font-size: 20px; font-weight: 700; letter-spacing: 6px; color: #6366F1; }
+    .dg-copy-btn { background: none; border: 1px solid var(--border-color, rgba(99,102,241,0.15)); border-radius: 6px; padding: 4px 10px; font-size: 11px; cursor: pointer; color: #6366F1; font-family: inherit; transition: all 0.15s; }
+    .dg-copy-btn:hover { background: rgba(99,102,241,0.08); }
+    .dg-privacy { display: flex; gap: 10px; align-items: flex-start; padding: 14px 20px; border-radius: 10px; background: var(--bg-tertiary, rgba(99,102,241,0.04)); font-size: 11.5px; color: var(--text-muted, #6b7280); line-height: 1.5; margin-top: 20px; }
+    .dg-error-card { text-align: center; padding: 48px 32px; }
+    .dg-form-card { padding: 40px 32px; }
+    .dg-session-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--border-color, rgba(99,102,241,0.08)); }
+    .dg-session-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted, #6b7280); margin-bottom: 3px; }
+    .dg-session-val { font-size: 14px; font-weight: 600; }
+</style>
 
-        <!-- Logo Header -->
-        <div class="auth-logo" style="margin-bottom:32px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px">
-            <svg viewBox="0 0 32 34" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:48px;height:48px;overflow:visible">
-                <path d="M16 2L4 8v8c0 7.7 5.1 14.9 12 16.8C22.9 30.9 28 23.7 28 16V8L16 2z" fill="#6366F1" opacity="0.2"/>
-                <path d="M16 2L4 8v8c0 7.7 5.1 14.9 12 16.8C22.9 30.9 28 23.7 28 16V8L16 2z" stroke="#6366F1" stroke-width="1.5" fill="none"/>
-                <path d="M12 16l3 3 5-6" stroke="#6366F1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <div>
-                <span class="logo-text" style="font-size:28px">DeGhost</span>
-                <span class="logo-subtitle" style="display:block;font-size:13px;color:#4A6294">AI Overlay Detector</span>
-            </div>
-        </div>
-
+<div class="dg-hero">
+    <div>
         {% if error %}
-        <!-- Error State -->
-        <div class="auth-card" style="text-align:center;padding:48px 32px">
-            <div style="width:64px;height:64px;border-radius:50%;background:rgba(239,68,68,0.1);display:flex;align-items:center;justify-content:center;margin:0 auto 20px">
-                <i data-lucide="alert-circle" style="width:32px;height:32px;color:#EF4444"></i>
-            </div>
-            <h1 class="auth-title" style="color:#EF4444">Session Not Found</h1>
-            <p class="auth-subtitle">{{ error }}</p>
-            <div style="margin-top:24px">
-                <a href="/join" class="btn btn-secondary">Try Another Code</a>
+        <div class="auth-card dg-card">
+            <div class="dg-error-card">
+                <div style="width:64px;height:64px;border-radius:50%;background:rgba(239,68,68,0.1);display:flex;align-items:center;justify-content:center;margin:0 auto 20px">
+                    <i data-lucide="alert-circle" style="width:32px;height:32px;color:#EF4444"></i>
+                </div>
+                <h1 class="auth-title" style="color:#EF4444">Session Not Found</h1>
+                <p class="auth-subtitle">{{ error }}</p>
+                <a href="/join" class="btn btn-secondary" style="margin-top:16px">Try Another Code</a>
             </div>
         </div>
 
         {% elif session %}
-        <!-- Session Found — Candidate Join Flow -->
-        <div class="auth-card" style="padding:0;overflow:hidden">
-
-            <!-- Header -->
-            <div style="background:#6366F1;color:white;padding:24px 32px">
-                <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
-                    <div style="width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center">
-                        <i data-lucide="shield-check" style="width:22px;height:22px"></i>
-                    </div>
-                    <div>
-                        <div style="font-weight:600;font-size:16px">AI Overlay Check</div>
-                        <div style="font-size:12px;opacity:0.8">Session {{ session.code }}</div>
-                    </div>
+        <div class="auth-card dg-card">
+            <div class="dg-header">
+                <div style="width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;margin:0 auto 12px">
+                    <i data-lucide="shield-check" style="width:24px;height:24px;color:#fff"></i>
                 </div>
-                <p style="font-size:13px;opacity:0.85;margin:0;line-height:1.5">
-                    Your interviewer uses DeGhost to verify no hidden AI overlays are running.
-                    This is a quick, private check &mdash; it does <strong>not</strong> record your screen or access personal data.
-                </p>
+                <h1>Interview Setup</h1>
+                <p>Quick environment check before your interview</p>
             </div>
 
-            <!-- Session Details -->
-            <div style="padding:20px 32px;border-bottom:1px solid var(--border-color, #162448)">
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+            <div class="dg-body">
+                <!-- Session Info -->
+                <div class="dg-session-grid">
                     <div>
-                        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted, #4A6294);margin-bottom:4px">Candidate</div>
-                        <div style="font-weight:600;font-size:15px">{{ session.candidate_name or 'Not specified' }}</div>
+                        <div class="dg-session-label">Candidate</div>
+                        <div class="dg-session-val">{{ session.candidate_name or 'You' }}</div>
                     </div>
                     <div>
-                        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted, #4A6294);margin-bottom:4px">Position</div>
-                        <div style="font-weight:600;font-size:15px">{{ session.position or 'Not specified' }}</div>
+                        <div class="dg-session-label">Position</div>
+                        <div class="dg-session-val">{{ session.position or 'Interview' }}</div>
                     </div>
                 </div>
-            </div>
 
-            <!-- How It Works -->
-            <div style="padding:20px 32px;border-bottom:1px solid var(--border-color, #162448)">
-                <h3 style="font-size:14px;font-weight:600;margin:0 0 14px 0;display:flex;align-items:center;gap:8px">
-                    <i data-lucide="info" style="width:16px;height:16px;color:#6366F1"></i>
-                    How It Works
-                </h3>
-                <div style="display:flex;flex-direction:column;gap:10px">
-                    <div style="display:flex;gap:12px;align-items:flex-start">
-                        <div style="width:26px;height:26px;border-radius:50%;background:rgba(99,102,241,0.15);color:#6366F1;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0">1</div>
-                        <div>
-                            <div style="font-weight:600;font-size:13px">Download the scanner</div>
-                            <div style="font-size:12px;color:var(--text-muted, #4A6294);margin-top:2px">A small portable file (~8 MB). No installation needed.</div>
+                <!-- Steps -->
+                <div style="margin-bottom: 24px">
+                    <div class="dg-step">
+                        <div class="dg-step-num">1</div>
+                        <div class="dg-step-text">
+                            <h4>Download DeGhost</h4>
+                            <p>Small portable file (~10 MB). No installation needed.</p>
                         </div>
                     </div>
-                    <div style="display:flex;gap:12px;align-items:flex-start">
-                        <div style="width:26px;height:26px;border-radius:50%;background:rgba(99,102,241,0.15);color:#6366F1;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0">2</div>
-                        <div>
-                            <div style="font-weight:600;font-size:13px">Run the overlay check</div>
-                            <div style="font-size:12px;color:var(--text-muted, #4A6294);margin-top:2px">Double-click the file. It scans for hidden AI overlays and reports results.</div>
+                    <div class="dg-step">
+                        <div class="dg-step-num">2</div>
+                        <div class="dg-step-text">
+                            <h4>Enter your session code</h4>
+                            <p>Open the file and enter the code shown below.</p>
                         </div>
                     </div>
-                    <div style="display:flex;gap:12px;align-items:flex-start">
-                        <div style="width:26px;height:26px;border-radius:50%;background:rgba(99,102,241,0.15);color:#6366F1;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0">3</div>
-                        <div>
-                            <div style="font-weight:600;font-size:13px">Join your interview</div>
-                            <div style="font-size:12px;color:var(--text-muted, #4A6294);margin-top:2px">Leave it running in the background. It auto-stops when the session ends.</div>
+                    <div class="dg-step">
+                        <div class="dg-step-num">3</div>
+                        <div class="dg-step-text">
+                            <h4>Start your interview</h4>
+                            <p>It runs silently in the background. Nothing else to do.</p>
                         </div>
                     </div>
                 </div>
-            </div>
 
-            <!-- Download Section -->
-            <div style="padding:24px 32px;text-align:center">
-                <a href="/download/scanner?code={{ session.code }}" class="btn btn-primary" style="font-size:14px;padding:14px 32px;display:inline-flex;align-items:center;gap:10px;text-decoration:none;border-radius:10px;width:100%;justify-content:center;font-weight:600">
+                <!-- Download -->
+                <a href="/download/scanner?code={{ session.code }}" class="dg-download-btn">
                     <i data-lucide="download" style="width:18px;height:18px"></i>
-                    Download DeGhost-{{ session.code }}.exe
+                    Download DeGhost
                 </a>
-                <div style="margin-top:10px;font-size:11px;color:var(--text-muted, #4A6294)">
-                    Windows 10/11 &middot; No install required &middot; Portable EXE
+
+                <!-- Code -->
+                <div class="dg-code-box">
+                    <span style="color:var(--text-muted,#6b7280);font-size:12px">CODE</span>
+                    <span class="dg-code-val">{{ session.code }}</span>
+                    <button class="dg-copy-btn" onclick="navigator.clipboard.writeText('{{ session.code }}'); this.innerText='Copied!'; setTimeout(() => this.innerText='Copy', 1500)">Copy</button>
                 </div>
 
-                <!-- Session Code Box -->
-                <div style="margin-top:16px;background:var(--bg-tertiary, #162448);border:1px solid var(--border-color, rgba(99,102,241,0.12));border-radius:8px;padding:8px 14px;display:inline-flex;align-items:center;gap:10px;font-family:'JetBrains Mono',monospace;font-size:12px">
-                    <span>Session: <strong>{{ session.code }}</strong></span>
-                    <button onclick="navigator.clipboard.writeText('{{ session.code }}'); this.innerText='Copied!'; setTimeout(() => this.innerText='Copy', 1500)" style="background:none;border:1px solid var(--border-color, rgba(99,102,241,0.12));border-radius:4px;padding:2px 8px;font-size:11px;cursor:pointer;color:#6366F1;font-family:inherit">Copy</button>
-                </div>
-            </div>
-
-            <!-- Privacy Note -->
-            <div style="padding:14px 32px;background:var(--bg-tertiary, #0F1830);border-top:1px solid var(--border-color, #162448)">
-                <div style="display:flex;gap:10px;align-items:flex-start">
-                    <i data-lucide="lock" style="width:15px;height:15px;color:#6366F1;flex-shrink:0;margin-top:1px"></i>
-                    <div style="font-size:11.5px;color:var(--text-muted, #8BA3D4);line-height:1.5">
-                        <strong>Privacy protected.</strong> DeGhost only detects hidden AI overlay tools.
-                        It does <em>not</em> access files, camera, microphone, or personal data.
-                        Results are sent only to your interviewer's dashboard.
-                    </div>
+                <!-- Privacy -->
+                <div class="dg-privacy">
+                    <i data-lucide="lock" style="width:14px;height:14px;color:#6366F1;flex-shrink:0;margin-top:1px"></i>
+                    <span><strong>Privacy protected.</strong> Only checks for hidden AI overlay tools. Does not access files, camera, microphone, or personal data.</span>
                 </div>
             </div>
         </div>
 
         {% else %}
-        <!-- No Code — Enter Code Form -->
-        <div class="auth-card" style="padding:40px 32px">
-            <h1 class="auth-title">Join Your Interview Session</h1>
-            <p class="auth-subtitle">Enter the 6-character session code from your interview invitation.</p>
-
-            <form action="/join" method="GET" id="join-form" style="margin-top:24px">
-                <div class="form-group">
-                    <label class="form-label" for="code">SESSION CODE</label>
-                    <input class="form-input" type="text" id="code" name="code"
-                           maxlength="6" autocomplete="off"
-                           style="text-align:center;font-size:24px;letter-spacing:8px;text-transform:uppercase;font-family:'JetBrains Mono',monospace;padding:16px"
-                           required autofocus
-                           oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '')">
+        <div class="auth-card dg-card">
+            <div class="dg-header">
+                <div style="width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;margin:0 auto 12px">
+                    <i data-lucide="shield-check" style="width:24px;height:24px;color:#fff"></i>
                 </div>
-                <button type="submit" class="btn btn-primary" style="width:100%;margin-top:8px">
-                    <i data-lucide="arrow-right" style="width:16px;height:16px"></i>
-                    Look Up Session
-                </button>
-            </form>
+                <h1>Join Interview</h1>
+                <p>Enter your session code to get started</p>
+            </div>
+            <div class="dg-form-card">
+                <form action="/join" method="GET">
+                    <div class="form-group">
+                        <label class="form-label" for="code">SESSION CODE</label>
+                        <input class="form-input" type="text" id="code" name="code"
+                               maxlength="6" autocomplete="off"
+                               style="text-align:center;font-size:28px;letter-spacing:10px;text-transform:uppercase;font-family:'JetBrains Mono',monospace;padding:18px"
+                               required autofocus
+                               oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '')">
+                    </div>
+                    <button type="submit" class="dg-download-btn" style="margin-top:12px">
+                        <i data-lucide="arrow-right" style="width:16px;height:16px"></i>
+                        Look Up Session
+                    </button>
+                </form>
+            </div>
         </div>
         {% endif %}
 
-        <!-- Footer -->
-        <div style="text-align:center;margin-top:24px;font-size:12px;color:var(--text-muted, #4A6294)">
+        <div style="text-align:center;margin-top:20px;font-size:11px;color:var(--text-muted,#4b5563)">
             Powered by <strong>DeGhost</strong> &mdash; AI Overlay Detector
         </div>
     </div>
