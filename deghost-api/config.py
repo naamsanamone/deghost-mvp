@@ -14,6 +14,13 @@ class Settings(BaseSettings):
     # Google Calendar OAuth2 (set in .env)
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
+    # Email (SMTP) — for password reset emails
+    SMTP_HOST: str = ""        # e.g. smtp.gmail.com
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""        # e.g. your@gmail.com
+    SMTP_PASSWORD: str = ""    # App password (NOT your Gmail password)
+    SMTP_FROM: str = ""        # From address, defaults to SMTP_USER
+    BASE_URL: str = "https://deghost-mvp.onrender.com"  # For reset links
     
     class Config:
         env_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")

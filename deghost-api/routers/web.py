@@ -178,7 +178,13 @@ async def forgot_password_submit(request: Request, email: str = Form(...)):
                 data={"sub": user.email, "purpose": "password_reset"},
                 expires_delta=timedelta(minutes=15)
             )
-            logger.info(f"Password reset requested for {email}")
+            # Send the reset email
+            from email_utils import send_password_reset_email
+            email_sent = send_password_reset_email(user.email, reset_token)
+            if email_sent:
+                logger.info(f"Password reset email sent to {email}")
+            else:
+                logger.warning(f"Password reset email FAILED for {email} — token: {reset_token}")
 
             from models import AuditLog
             db.add(AuditLog(
@@ -193,7 +199,7 @@ async def forgot_password_submit(request: Request, email: str = Form(...)):
     # Always show success (don't reveal if email exists)
     return render(request, "forgot_password.html", {
         "error": None,
-        "success": "If an account with that email exists, a password reset link has been generated. Check your email or server logs."
+        "success": "If an account with that email exists, a password reset link has been sent to your inbox. Check your email (and spam folder)."
     })
 
 
