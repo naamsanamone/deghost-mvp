@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% block title %}Audit Log — DeGhost{% endblock %}
+
+{% block body %}
+<div class="app-container">
+    {% set active_page = 'settings' %}
+    {% include 'partials/_sidebar.html' %}
+
+    <div class="main-content">
+        <div class="breadcrumb-bar">
+            <div><a href="/web/overview">← Workspace</a><span class="separator">/</span><a href="/web/settings">Settings</a><span class="separator">/</span><span class="current">Audit Log</span></div>
+            <div class="breadcrumb-actions"></div>
+        </div>
+
+        <div class="page-content" id="main-content">
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">Audit log</h1>
+                    <p class="page-subtitle">Track all actions performed by team members.</p>
+                </div>
+                <div class="search-bar" style="min-width:260px">
+                    <i data-lucide="search" style="width:16px;height:16px;color:var(--text-muted);position:absolute;left:12px;top:50%;transform:translateY(-50%)"></i>
+                    <input type="text" class="form-input" placeholder="Search logs…" id="auditSearch" style="padding-left:36px" oninput="filterAuditLogs()">
+                </div>
+            </div>
+
+            <!-- Stats -->
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px">
+                <div class="card animate__animated animate__fadeInUp" style="padding:20px">
+                    <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px">Total Events</div>
+                    <div style="font-size:24px;font-weight:700;color:var(--text-primary)">{{ logs|length }}</div>
+                </div>
+                <div class="card animate__animated animate__fadeInUp" style="padding:20px;animation-delay:0.05s">
+                    <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px">Today</div>
+                    <div style="font-size:24px;font-weight:700;color:var(--accent)">{{ today_count }}</div>
+                </div>
+                <div class="card animate__animated animate__fadeInUp" style="padding:20px;animation-delay:0.1s">
+                    <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px">Unique Users</div>
+                    <div style="font-size:24px;font-weight:700;color:var(--text-primary)">{{ unique_users }}</div>
+                </div>
+            </div>
+
+            {% if logs and logs|length > 0 %}
+            <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.15s">
+                <table class="data-table" id="auditTable">
+                    <thead>
+                        <tr>
+                            <th class="sortable">TIMESTAMP</th>
+                            <th class="sortable">USER</th>
+                            <th class="sortable">ACTION</th>
+                            <th class="sortable">RESOURCE</th>
+                            <th>IP ADDRESS</th>
+                            <th>DETAILS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in logs %}
+                        <tr>
+                            <td style="font-size:13px;color:var(--text-muted);white-space:nowrap">
+                                {{ log.created_at.strftime('%b %d, %H:%M:%S') if log.created_at else '—' }}
+                            </td>
+                            <td>
+                                <div style="display:flex;align-items:center;gap:8px">
+                                    <div style="width:24px;height:24px;border-radius:50%;background:rgba(99,102,241,0.15);color:var(--accent-light);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex-shrink:0">
+                                        {{ log._user_name[0] | upper if log._user_name else '?' }}
+                                    </div>
+                                    <span style="font-size:13px">{{ log._user_name or 'System' }}</span>
+                                </div>
+                            </td>
+                            <td>
+                                {% set action_colors = {
+                                    'login': '#10B981',
+                                    'logout': '#6B7280',
+                                    'login_failed': '#EF4444',
+                                    'session_created': '#6366F1',
+                                    'session_deleted': '#F59E0B',
+                                    'api_key_generated': '#8B5CF6',
+                                    'api_key_revoked': '#EF4444',
+                                    'data_purge': '#F59E0B'
+                                } %}
+                                {% set color = action_colors.get(log.action, '#6B7280') %}
+                                <span style="display:inline-flex;align-items:center;gap:4px;background:{{ color }}15;color:{{ color }};padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600">
+                                    <span style="width:5px;height:5px;border-radius:50%;background:{{ color }}"></span>
+                                    {{ log.action | replace('_', ' ') | title }}
+                                </span>
+                            </td>
+                            <td style="font-size:13px;color:var(--text-secondary)">
+                                {% if log.resource_type %}
+                                    {{ log.resource_type }}{% if log.resource_id %} · <code style="font-size:11px;color:var(--text-muted)">{{ log.resource_id[:8] }}…</code>{% endif %}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                            <td style="font-size:12px;color:var(--text-muted);font-family:var(--font-mono)">
+                                {{ log.ip_address or '—' }}
+                            </td>
+                            <td style="font-size:12px;color:var(--text-muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ log.details or '' }}">
+                                {{ log.details or '—' }}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="card animate__animated animate__fadeInUp" style="text-align:center;padding:80px 24px">
+                <div class="empty-state">
+                    <i data-lucide="scroll-text" style="width:48px;height:48px;color:var(--text-muted);margin-bottom:16px"></i>
+                    <div class="title" style="margin-bottom:8px">No audit events yet</div>
+                    <div class="desc">Actions like logins, session creation, and API key changes appear here.</div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+function filterAuditLogs() {
+    const query = document.getElementById('auditSearch').value.toLowerCase();
+    const rows = document.querySelectorAll('#auditTable tbody tr');
+    rows.forEach(row => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(query) ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}

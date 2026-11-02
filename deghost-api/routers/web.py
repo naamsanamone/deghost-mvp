@@ -1588,6 +1588,55 @@ Write-Host ""
     return Response(content=ps_script, media_type="text/plain; charset=utf-8")
 
 
+
+# ── Audit Log Viewer ──
+
+@router.get("/web/audit-log")
+async def audit_log_page(request: Request):
+    "View audit log entries for the organization."
+    user = await get_web_user(request)
+    if not user:
+        return RedirectResponse("/web/login", status_code=302)
+
+    from models import AuditLog
+    from datetime import datetime, timedelta
+
+    async with async_session_maker() as db:
+        result = await db.execute(
+            select(AuditLog)
+            .where(AuditLog.org_id == user.org_id)
+            .order_by(AuditLog.created_at.desc())
+            .limit(200)
+        )
+        logs = result.scalars().all()
+
+        # Get user names for display
+        user_ids = set(l.user_id for l in logs if l.user_id)
+        user_map = {}
+        if user_ids:
+            from models import User
+            users_result = await db.execute(select(User).where(User.id.in_(user_ids)))
+            for u in users_result.scalars().all():
+                user_map[u.id] = u.name
+
+        # Attach user names to log objects
+        for log in logs:
+            log._user_name = user_map.get(log.user_id, None)
+
+        # Stats
+        today = datetime.utcnow().date()
+        today_count = sum(1 for l in logs if l.created_at and l.created_at.date() == today)
+        unique_users = len(set(l.user_id for l in logs if l.user_id))
+
+    return render(request, "audit_log.html", {
+        "user": user,
+        "logs": logs,
+        "today_count": today_count,
+        "unique_users": unique_users,
+        "active_page": "settings",
+    })
+
+
 @router.get("/join/{code}/zip")
 async def download_candidate_zip(request: Request, code: str):
     """Generate a .zip archive containing the launcher .bat and instructions. Avoids browser script warnings."""
