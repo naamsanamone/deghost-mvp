@@ -298,6 +298,29 @@ async def overview(request: Request):
         candidates = set(s.candidate_name for s in sessions if s.candidate_name)
         total_candidates = len(candidates)
 
+        # Compute overlay-specific stats
+        sessions_with_overlays = 0
+        top_overlay_tools = {}
+        if session_ids:
+            # Get session IDs that have at least one alert
+            flagged_result = await db.execute(
+                select(distinct(Alert.session_id)).where(Alert.session_id.in_(session_ids))
+            )
+            flagged_session_ids = set(flagged_result.scalars().all())
+            sessions_with_overlays = len(flagged_session_ids)
+
+            # Get top overlay tools with counts
+            tool_counts_result = await db.execute(
+                select(Alert.tool_name, func.count(Alert.id).label('cnt'))
+                .where(Alert.session_id.in_(session_ids), Alert.tool_name.isnot(None))
+                .group_by(Alert.tool_name).order_by(func.count(Alert.id).desc()).limit(5)
+            )
+            top_overlay_tools = {row.tool_name: row.cnt for row in tool_counts_result.all()}
+
+        completed_sessions = sum(1 for s in sessions if s.status in ('completed', 'active'))
+        clean_sessions = completed_sessions - sessions_with_overlays
+        detection_rate = round((sessions_with_overlays / completed_sessions * 100), 1) if completed_sessions > 0 else 0
+
     return render(request, "overview.html", {
         "user": user, "active_page": "overview",
         "sessions": sessions, "now": datetime.now(),
@@ -305,6 +328,7 @@ async def overview(request: Request):
         "avg_score": avg_score, "alert_count": total_alerts,
         "tools_detected": tools_detected, "total_candidates": total_candidates,
         "recent_alerts": recent_alerts,
+        "alert_badge_count": total_alerts,
     })
 
 
@@ -330,11 +354,17 @@ async def dashboard(request: Request):
             count_result = await db.execute(select(func.count(Alert.id)).where(Alert.session_id == s.id))
             s._alert_count = count_result.scalar() or 0
             total_alerts += s._alert_count
+            # Get overlay tool names detected in this session
+            tools_result = await db.execute(
+                select(distinct(Alert.tool_name)).where(Alert.session_id == s.id, Alert.tool_name.isnot(None))
+            )
+            s._overlay_tools = [t for t in tools_result.scalars().all() if t]
 
     return render(request, "dashboard.html", {
         "user": user, "sessions": sessions, "active_page": "sessions",
         "total_sessions": total_sessions, "active_sessions": active_sessions,
         "avg_score": avg_score, "total_alerts": total_alerts,
+        "alert_badge_count": total_alerts,
     })
 
 
@@ -619,13 +649,23 @@ async def alerts_page(request: Request):
                 s = session_map.get(a.session_id)
                 a._session_code = s.code if s else "???"
                 a._candidate_name = s.candidate_name if s else "Unknown"
+                a._session_id = s.id if s else None
 
     critical_count = sum(1 for a in alerts if a.severity in ('CRITICAL', 'HIGH'))
     warning_count = sum(1 for a in alerts if a.severity == 'MEDIUM')
 
+    # Compute unique tools detected for the breakdown
+    tool_breakdown = {}
+    for a in alerts:
+        name = a.tool_name or 'Unknown'
+        tool_breakdown[name] = tool_breakdown.get(name, 0) + 1
+    unique_tools = len(tool_breakdown)
+
     return render(request, "alerts_page.html", {
         "user": user, "active_page": "alerts", "alerts": alerts,
         "critical_count": critical_count, "warning_count": warning_count,
+        "unique_tools": unique_tools, "tool_breakdown": tool_breakdown,
+        "alert_badge_count": len(alerts),
     })
 
 
@@ -728,9 +768,16 @@ async def reports_page(request: Request):
         for s in sessions:
             count_result = await db.execute(select(func.count(Alert.id)).where(Alert.session_id == s.id))
             s._alert_count = count_result.scalar() or 0
+            tools_result = await db.execute(
+                select(distinct(Alert.tool_name)).where(Alert.session_id == s.id, Alert.tool_name.isnot(None))
+            )
+            s._overlay_tools = [t for t in tools_result.scalars().all() if t]
+
+        total_alerts = sum(s._alert_count for s in sessions)
 
     return render(request, "reports.html", {
         "user": user, "active_page": "reports", "sessions": sessions,
+        "alert_badge_count": total_alerts,
     })
 
 

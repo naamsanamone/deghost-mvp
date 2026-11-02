@@ -21,8 +21,7 @@
                 <div>
                     <h1 class="page-title">Overlay Detections · <em>today</em></h1>
                     <p class="page-subtitle">
-                        {{ alerts|length }} detections in the recent feed.
-                        {{ critical_count|default(0) }} critical, {{ warning_count|default(0) }} warnings.
+                        {{ alerts|length }} detections · {{ unique_tools|default(0) }} unique tools · {{ critical_count|default(0) }} critical
                     </p>
                 </div>
                 <div style="display:flex;gap:var(--space-3)">
@@ -36,36 +35,66 @@
             <!-- Stat Cards -->
             <div class="stat-cards" style="margin-bottom:var(--space-6)">
                 <div class="stat-card animate__animated animate__fadeInUp">
-                    <div class="stat-label">Critical Detections</div>
+                    <div class="stat-label">Overlays Found</div>
                     <div class="stat-value" style="color:var(--accent-red)">{{ critical_count|default(0) }}</div>
-                    <div class="stat-desc">Require immediate review</div>
+                    <div class="stat-desc">Critical + high severity</div>
                 </div>
                 <div class="stat-card animate__animated animate__fadeInUp" style="animation-delay:0.05s">
-                    <div class="stat-label">Warnings</div>
+                    <div class="stat-label">Suspicious</div>
                     <div class="stat-value" style="color:var(--accent-yellow)">{{ warning_count|default(0) }}</div>
                     <div class="stat-desc">Flagged for review</div>
                 </div>
                 <div class="stat-card animate__animated animate__fadeInUp" style="animation-delay:0.1s">
+                    <div class="stat-label">Unique Tools</div>
+                    <div class="stat-value">{{ unique_tools|default(0) }}</div>
+                    <div class="stat-desc">Different overlays detected</div>
+                </div>
+                <div class="stat-card animate__animated animate__fadeInUp" style="animation-delay:0.15s">
                     <div class="stat-label">Total Detections</div>
                     <div class="stat-value">{{ alerts|length }}</div>
-                    <div class="stat-desc">All time detections</div>
+                    <div class="stat-desc">All time scan hits</div>
                 </div>
             </div>
 
-            <!-- Alert List -->
-            <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.15s">
+            <!-- Detection Breakdown Bar (if tools detected) -->
+            {% if tool_breakdown is defined and tool_breakdown %}
+            <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.12s;margin-bottom:var(--space-6)">
                 <div class="card-header">
                     <h3 class="card-title">
-                        <i data-lucide="bell" style="width:18px;height:18px;margin-right:var(--space-2);vertical-align:middle"></i>
-                        Recent Detections
+                        <i data-lucide="bar-chart-3" style="width:16px;height:16px;margin-right:6px;vertical-align:middle"></i>
+                        Detection Breakdown
+                    </h3>
+                </div>
+                <div style="padding:var(--space-4) var(--space-5)">
+                    {% set max_tool_count = tool_breakdown.values()|list|max %}
+                    {% for tool_name, count in tool_breakdown.items() %}
+                    <div style="display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-3)">
+                        <span style="min-width:140px;font-size:var(--text-sm);font-weight:500;color:var(--text-primary)">{{ tool_name }}</span>
+                        <div style="flex:1;height:8px;background:var(--bg-secondary);border-radius:4px;overflow:hidden">
+                            <div style="height:100%;width:{{ (count / max_tool_count * 100)|int }}%;background:var(--accent-red);border-radius:4px;transition:width 0.5s ease"></div>
+                        </div>
+                        <span style="min-width:60px;text-align:right;font-size:var(--text-xs);color:var(--text-muted);font-weight:600">{{ count }} ({{ ((count / alerts|length) * 100)|round|int }}%)</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Detection List -->
+            <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.2s">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <i data-lucide="scan" style="width:18px;height:18px;margin-right:var(--space-2);vertical-align:middle"></i>
+                        Detection Log
                     </h3>
                     <span class="badge badge-blue">{{ alerts|length }}</span>
                 </div>
 
                 {% if alerts %}
                     {% for alert in alerts %}
-                    <div class="alert-item">
-                        <div class="alert-icon" style="background:{% if alert.severity == 'CRITICAL' %}var(--accent-red-bg){% elif alert.severity == 'HIGH' %}var(--accent-red-bg){% elif alert.severity == 'MEDIUM' %}var(--accent-yellow-bg){% else %}var(--accent-blue-bg){% endif %}">
+                    <div class="alert-item" style="display:flex;align-items:flex-start;gap:var(--space-3);padding:var(--space-4) var(--space-5);{% if not loop.last %}border-bottom:1px solid var(--border-light);{% endif %}">
+                        <!-- Severity Icon -->
+                        <div style="width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:{% if alert.severity in ['CRITICAL', 'HIGH'] %}rgba(239,68,68,0.1){% elif alert.severity == 'MEDIUM' %}rgba(245,158,11,0.1){% else %}rgba(59,130,246,0.1){% endif %}">
                             {% if alert.severity in ['CRITICAL', 'HIGH'] %}
                                 <i data-lucide="alert-octagon" style="width:16px;height:16px;color:var(--accent-red)"></i>
                             {% elif alert.severity == 'MEDIUM' %}
@@ -74,17 +103,36 @@
                                 <i data-lucide="info" style="width:16px;height:16px;color:var(--accent-blue)"></i>
                             {% endif %}
                         </div>
-                        <div class="alert-body">
-                            <div class="alert-title">{{ alert.tool_name or alert.alert_type or 'Detection' }}</div>
-                            <div class="alert-meta">
-                                {{ alert.process_name or '' }}
-                                · {{ alert.detected_at.strftime('%b %d, %H:%M') if alert.detected_at else '' }}
-                                · Risk: {{ alert.risk_score|default(0) }}
+
+                        <!-- Detection Details -->
+                        <div style="flex:1;min-width:0">
+                            <div style="display:flex;align-items:center;gap:var(--space-2);margin-bottom:2px">
+                                <span style="font-weight:600;font-size:var(--text-sm);color:var(--text-primary)">{{ alert.tool_name or alert.alert_type or 'Detection' }}</span>
+                                <span class="badge {% if alert.severity in ['CRITICAL','HIGH'] %}badge-red{% elif alert.severity == 'MEDIUM' %}badge-yellow{% else %}badge-blue{% endif %}" style="font-size:10px;padding:1px 6px">
+                                    {{ alert.severity|default('INFO') }}
+                                </span>
+                            </div>
+                            <div style="font-size:var(--text-xs);color:var(--text-muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                                {% if alert._candidate_name %}
+                                <span>{{ alert._candidate_name }}</span> ·
+                                {% endif %}
+                                {% if alert._session_code %}
+                                <code style="font-family:var(--font-mono);font-size:10px;color:var(--accent-green)">{{ alert._session_code }}</code> ·
+                                {% endif %}
+                                {% if alert.detected_at %}
+                                <span>{{ alert.detected_at.strftime('%b %d, %H:%M:%S') }}</span> ·
+                                {% endif %}
+                                <span>Risk: {{ alert.risk_score|default(0) }}</span>
+                                {% if alert.process_name %} · <span>{{ alert.process_name }}</span>{% endif %}
                             </div>
                         </div>
-                        <span class="badge {% if alert.severity in ['CRITICAL','HIGH'] %}badge-red{% elif alert.severity == 'MEDIUM' %}badge-yellow{% else %}badge-blue{% endif %}">
-                            {{ alert.severity|default('INFO') }}
-                        </span>
+
+                        <!-- View Session Link -->
+                        {% if alert._session_id %}
+                        <a href="/web/sessions/{{ alert._session_id }}" class="btn btn-ghost" style="font-size:12px;padding:4px 10px;white-space:nowrap;text-decoration:none;flex-shrink:0">
+                            View Session →
+                        </a>
+                        {% endif %}
                     </div>
                     {% endfor %}
                 {% else %}

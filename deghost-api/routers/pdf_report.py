@@ -101,12 +101,12 @@ class DeGhostReport(FPDF):
         self.set_text_color(255, 255, 255)
         self.set_font("Helvetica", "B", 16)
         self.set_xy(28, 5)
-        self.cell(0, 8, "DeGhost Integrity Report", ln=False)
+        self.cell(0, 8, "DeGhost Overlay Scan Report", ln=False)
 
         # Subtitle
         self.set_font("Helvetica", "", 9)
         self.set_xy(28, 14)
-        self.cell(0, 6, "Interview Environment Verification", ln=False)
+        self.cell(0, 6, "AI Overlay Detection Report", ln=False)
 
         # Report date (right-aligned)
         self.set_font("Helvetica", "", 8)
@@ -129,7 +129,7 @@ class DeGhostReport(FPDF):
         self.ln(3)
         self.set_font("Helvetica", "", 7)
         self.set_text_color(*MUTED)
-        self.cell(0, 5, f"DeGhost Integrity Report  |  Session {self.session.code if self.session else 'N/A'}  |  Page {self.page_no()}/{{nb}}", align="C")
+        self.cell(0, 5, f"DeGhost Overlay Scan Report  |  Session {self.session.code if self.session else 'N/A'}  |  Page {self.page_no()}/{{nb}}", align="C")
         self.ln(4)
         self.cell(0, 4, "This report is auto-generated and confidential. Share only with authorized hiring personnel.", align="C")
 
@@ -167,15 +167,15 @@ class DeGhostReport(FPDF):
         if score >= 80:
             score_color = GREEN
             score_label = "CLEAN"
-            verdict = "No cheating tools were detected during this session."
+            verdict = "No AI overlay tools were detected during this session."
         elif score >= 50:
             score_color = YELLOW
-            score_label = "WARNING"
-            verdict = "Potential issues were detected. Review the alert log for details."
+            score_label = "SUSPICIOUS"
+            verdict = "Potential overlay activity was detected. Review the scan log for details."
         else:
             score_color = RED
-            score_label = "CRITICAL"
-            verdict = "Cheating tools were detected during this session. Review required."
+            score_label = "OVERLAY DETECTED"
+            verdict = "AI overlay tools were detected during this session. Immediate review required."
 
         # Score box
         y_start = self.get_y()
@@ -225,7 +225,7 @@ class DeGhostReport(FPDF):
                 duration_str = f"{mins}m {secs}s"
 
         self.set_xy(95, y_start + 26)
-        self.cell(95, 6, f"{alerts_count} alert(s)  |  {len(tools)} tool(s) detected  |  Duration: {duration_str}", ln=False)
+        self.cell(95, 6, f"{alerts_count} detection(s)  |  {len(tools)} overlay(s) found  |  Duration: {duration_str}", ln=False)
 
         self.set_y(y_start + 48)
 
@@ -277,12 +277,12 @@ class DeGhostReport(FPDF):
                 self.set_font("Helvetica", "B", 9)
                 self.set_text_color(*GREEN)
                 self.set_x(18)
-                self.cell(0, 6, "Result: ALL CLEAR — No cheating tools found in pre-check", ln=True)
+                self.cell(0, 6, "Result: ALL CLEAR -- No AI overlay tools found in pre-check", ln=True)
             elif s.precheck_passed == "failed":
                 self.set_font("Helvetica", "B", 9)
                 self.set_text_color(*RED)
                 self.set_x(18)
-                self.cell(0, 6, "Result: ISSUES FOUND — Suspicious tools detected in pre-check", ln=True)
+                self.cell(0, 6, "Result: ISSUES FOUND -- Overlay tools detected in pre-check", ln=True)
 
             if s.precheck_at:
                 self.set_font("Helvetica", "", 8)
@@ -337,7 +337,7 @@ class DeGhostReport(FPDF):
         # 4. TOOLS DETECTED (summary)
         # ═══════════════════════════════════════════════════════════════
         if tools:
-            self.section_title("Detected Tools Summary")
+            self.section_title("Detected Overlay Tools")
             for i, tool in enumerate(tools, 1):
                 # Count alerts for this tool
                 tool_alerts = [a for a in self.alerts if a.tool_name == tool]
@@ -378,13 +378,13 @@ class DeGhostReport(FPDF):
         # ═══════════════════════════════════════════════════════════════
         # 5. ALERT TIMELINE (full evidence log)
         # ═══════════════════════════════════════════════════════════════
-        self.section_title(f"Alert Timeline ({alerts_count} events)")
+        self.section_title(f"Overlay Scan Timeline ({alerts_count} events)")
 
         if not self.alerts:
             self.set_font("Helvetica", "I", 9)
             self.set_text_color(*MUTED)
             self.set_x(18)
-            self.cell(0, 8, "No alerts were triggered during this session. The environment was clean.", ln=True)
+            self.cell(0, 8, "No overlay activity was detected during this session. The environment was clean.", ln=True)
         else:
             # Table header
             self.set_fill_color(*TABLE_HEAD)
@@ -475,7 +475,7 @@ class DeGhostReport(FPDF):
         self.set_x(18)
         self.cell(0, 4, f"Session ID: {s.id if s.id else 'N/A'}", ln=True)
         self.set_x(18)
-        self.cell(0, 4, f"Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}  |  DeGhost Interview Integrity Platform v1.0", ln=True)
+        self.cell(0, 4, f"Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}  |  DeGhost AI Overlay Detector v1.0", ln=True)
 
         return self
 

@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}Analytics — DeGhost{% endblock %}
+{% block title %}Detection Analytics — DeGhost{% endblock %}
 
 {% block body %}
 <div class="app-container">
@@ -15,8 +15,8 @@
         <div class="page-content" id="main-content">
             <!-- Header -->
             <div class="page-header">
-                <h1 class="page-title">Analytics</h1>
-                <p class="page-subtitle">Session integrity trends and detection statistics</p>
+                <h1 class="page-title">Detection Analytics</h1>
+                <p class="page-subtitle">Overlay detection trends and scan statistics</p>
             </div>
 
             {% if has_data %}
@@ -26,34 +26,34 @@
                 <div class="chart-card animate__animated animate__fadeInUp">
                     <h3 style="margin:0 0 16px;font-size:15px;font-weight:600;color:var(--text-primary)">
                         <i data-lucide="trending-up" style="width:16px;height:16px;vertical-align:middle;margin-right:6px"></i>
-                        Sessions Over Time
+                        Sessions Scanned Over Time
                     </h3>
                     <canvas id="sessionsChart"></canvas>
                 </div>
 
-                <!-- Integrity Score Distribution -->
+                <!-- Clean vs Detected Sessions -->
                 <div class="chart-card animate__animated animate__fadeInUp" style="animation-delay:0.05s">
                     <h3 style="margin:0 0 16px;font-size:15px;font-weight:600;color:var(--text-primary)">
-                        <i data-lucide="bar-chart-3" style="width:16px;height:16px;vertical-align:middle;margin-right:6px"></i>
-                        Integrity Score Distribution
+                        <i data-lucide="pie-chart" style="width:16px;height:16px;vertical-align:middle;margin-right:6px"></i>
+                        Clean vs Overlay Detected
                     </h3>
                     <canvas id="scoresChart"></canvas>
                 </div>
 
-                <!-- Top Detected Tools -->
+                <!-- Top Detected Overlays -->
                 <div class="chart-card animate__animated animate__fadeInUp" style="animation-delay:0.1s">
                     <h3 style="margin:0 0 16px;font-size:15px;font-weight:600;color:var(--text-primary)">
                         <i data-lucide="shield-alert" style="width:16px;height:16px;vertical-align:middle;margin-right:6px"></i>
-                        Top Detected Tools
+                        Top Detected Overlays
                     </h3>
                     <canvas id="toolsChart"></canvas>
                 </div>
 
-                <!-- Alerts by Severity -->
+                <!-- Detections by Severity -->
                 <div class="chart-card animate__animated animate__fadeInUp" style="animation-delay:0.15s">
                     <h3 style="margin:0 0 16px;font-size:15px;font-weight:600;color:var(--text-primary)">
-                        <i data-lucide="bell" style="width:16px;height:16px;vertical-align:middle;margin-right:6px"></i>
-                        Alerts by Severity
+                        <i data-lucide="scan" style="width:16px;height:16px;vertical-align:middle;margin-right:6px"></i>
+                        Detections by Severity
                     </h3>
                     <canvas id="severityChart"></canvas>
                 </div>
@@ -64,7 +64,7 @@
                 <div class="empty-state">
                     <i data-lucide="bar-chart-3" style="width:48px;height:48px;color:var(--text-muted);margin-bottom:16px"></i>
                     <div class="title" style="margin-bottom:8px">Not enough data for analytics</div>
-                    <div class="desc">Complete more sessions to see integrity trends and detection statistics.</div>
+                    <div class="desc">Complete more sessions to see overlay detection trends and statistics.</div>
                     <a href="/web/sessions/new" class="btn btn-primary" style="margin-top:20px">
                         <i data-lucide="plus" style="width:16px;height:16px"></i>
                         Start a session
@@ -99,13 +99,13 @@ Chart.defaults.color = '#8BA3D4';
 Chart.defaults.borderColor = 'rgba(99,102,241,0.08)';
 Chart.defaults.font.family = "'Inter', sans-serif";
 
-/* ── 1. Sessions Over Time — Line ── */
+/* ── 1. Sessions Scanned Over Time — Line ── */
 new Chart(document.getElementById('sessionsChart'), {
     type: 'line',
     data: {
         labels: chartData.sessions_labels,
         datasets: [{
-            label: 'Sessions',
+            label: 'Sessions Scanned',
             data: chartData.sessions_data,
             borderColor: COLORS.green,
             backgroundColor: COLORS.greenLight,
@@ -128,35 +128,42 @@ new Chart(document.getElementById('sessionsChart'), {
     }
 });
 
-/* ── 2. Integrity Score Distribution — Bar ── */
+/* ── 2. Clean vs Detected — Doughnut (replaces integrity score dist) ── */
 new Chart(document.getElementById('scoresChart'), {
-    type: 'bar',
+    type: 'doughnut',
     data: {
-        labels: chartData.score_labels,
+        labels: ['Clean Sessions', 'Overlay Detected'],
         datasets: [{
-            label: 'Sessions',
-            data: chartData.score_data,
-            backgroundColor: [
-                COLORS.green, COLORS.green,
-                COLORS.yellow, COLORS.yellow,
-                COLORS.red, COLORS.red
+            data: [
+                Math.max(0, (chartData.score_data || []).reduce((a,b) => a+b, 0) - (chartData.tools_data || []).reduce((a,b) => a+b, 0)),
+                (chartData.tools_data || []).reduce((a,b) => a+b, 0)
             ],
-            borderRadius: 4,
-            barPercentage: 0.7
+            backgroundColor: ['#10B981', COLORS.red],
+            borderWidth: 2,
+            borderColor: '#111D38',
+            hoverOffset: 6
         }]
     },
     options: {
         responsive: true,
         maintainAspectRatio: true,
-        plugins: { legend: { display: false } },
-        scales: {
-            x: { grid: { display: false } },
-            y: { grid: { color: 'rgba(99,102,241,0.06)' }, beginAtZero: true, ticks: { stepSize: 1 } }
+        cutout: '62%',
+        plugins: {
+            legend: {
+                position: 'bottom',
+                labels: {
+                    color: '#8BA3D4',
+                    padding: 16,
+                    usePointStyle: true,
+                    pointStyleWidth: 10,
+                    font: { size: 12 }
+                }
+            }
         }
     }
 });
 
-/* ── 3. Top Detected Tools — Horizontal Bar ── */
+/* ── 3. Top Detected Overlays — Horizontal Bar ── */
 new Chart(document.getElementById('toolsChart'), {
     type: 'bar',
     data: {
@@ -164,7 +171,7 @@ new Chart(document.getElementById('toolsChart'), {
         datasets: [{
             label: 'Detections',
             data: chartData.tools_data,
-            backgroundColor: COLORS.blue,
+            backgroundColor: COLORS.red,
             borderRadius: 4,
             barPercentage: 0.65
         }]
@@ -181,7 +188,7 @@ new Chart(document.getElementById('toolsChart'), {
     }
 });
 
-/* ── 4. Alerts by Severity — Doughnut ── */
+/* ── 4. Detections by Severity — Doughnut ── */
 new Chart(document.getElementById('severityChart'), {
     type: 'doughnut',
     data: {

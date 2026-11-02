@@ -20,7 +20,7 @@
             <div class="page-header">
                 <div>
                     <h1 class="page-title">Sessions</h1>
-                    <p class="page-subtitle">Monitor live sessions and manage forensic records.</p>
+                    <p class="page-subtitle">Monitor live sessions and overlay scan results.</p>
                 </div>
             </div>
 
@@ -48,7 +48,8 @@
                             <th>Session</th>
                             <th>Candidate</th>
                             <th>Status</th>
-                            <th>Score</th>
+                            <th>Overlay</th>
+                            <th>Tool Detected</th>
                             <th>Flag</th>
                         </tr>
                     </thead>
@@ -72,16 +73,25 @@
                                 {% endif %}
                             </td>
                             <td>
-                                {% if s.integrity_score is not none %}
-                                    {% if s.integrity_score >= 80 %}
-                                        <span style="font-weight:700;color:var(--accent-green)">{{ s.integrity_score }}/100</span>
-                                    {% elif s.integrity_score >= 50 %}
-                                        <span style="font-weight:700;color:var(--accent-yellow)">{{ s.integrity_score }}/100</span>
-                                    {% else %}
-                                        <span style="font-weight:700;color:var(--accent-red)">{{ s.integrity_score }}/100</span>
-                                    {% endif %}
+                                {% if s._overlay_tools is defined and s._overlay_tools|length > 0 %}
+                                    <span style="display:inline-flex;align-items:center;gap:4px;background:rgba(239,68,68,0.1);color:#EF4444;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600">
+                                        <span style="width:6px;height:6px;border-radius:50%;background:#EF4444;box-shadow:0 0 6px rgba(239,68,68,0.5)"></span>
+                                        Detected
+                                    </span>
+                                {% elif s.status in ['completed', 'active'] %}
+                                    <span style="display:inline-flex;align-items:center;gap:4px;background:rgba(16,185,129,0.1);color:#10B981;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600">
+                                        <span style="width:6px;height:6px;border-radius:50%;background:#10B981"></span>
+                                        Clean
+                                    </span>
                                 {% else %}
-                                    <span style="color:var(--text-muted)">—</span>
+                                    <span style="color:var(--text-muted);font-size:12px">—</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if s._overlay_tools is defined and s._overlay_tools|length > 0 %}
+                                    <span style="font-weight:500;color:var(--accent-red);font-size:var(--text-sm)">{{ s._overlay_tools|join(', ') }}</span>
+                                {% else %}
+                                    <span style="color:var(--text-muted);font-size:12px">—</span>
                                 {% endif %}
                             </td>
                             <td>

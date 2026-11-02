@@ -19,17 +19,17 @@
                         <i data-lucide="chevron-down" style="width:14px;height:14px;opacity:0.6"></i>
                     </button>
                     <div x-show="open" @click.away="open = false" x-transition
-                         style="position:absolute;right:0;top:100%;margin-top:4px;background:#111D38;border:1px solid var(--border-light);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.1);min-width:180px;z-index:50;overflow:hidden">
-                        <a href="/web/reports/export?date_range=today" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;border-bottom:1px solid var(--border-light)" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background='#111D38'">
+                         style="position:absolute;right:0;top:100%;margin-top:4px;background:var(--bg-card);border:1px solid var(--border-light);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.1);min-width:180px;z-index:50;overflow:hidden">
+                        <a href="/web/reports/export?date_range=today" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;border-bottom:1px solid var(--border-light)" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background=''">
                             <i data-lucide="clock" style="width:14px;height:14px;color:var(--text-muted)"></i> Today (24h)
                         </a>
-                        <a href="/web/reports/export?date_range=yesterday" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;border-bottom:1px solid var(--border-light)" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background='#111D38'">
+                        <a href="/web/reports/export?date_range=yesterday" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;border-bottom:1px solid var(--border-light)" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background=''">
                             <i data-lucide="calendar-minus" style="width:14px;height:14px;color:var(--text-muted)"></i> Yesterday
                         </a>
-                        <a href="/web/reports/export?date_range=week" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;border-bottom:1px solid var(--border-light)" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background='#111D38'">
+                        <a href="/web/reports/export?date_range=week" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;border-bottom:1px solid var(--border-light)" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background=''">
                             <i data-lucide="calendar-range" style="width:14px;height:14px;color:var(--text-muted)"></i> This Week
                         </a>
-                        <a href="/web/reports/export?date_range=all" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;font-weight:600" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background='#111D38'">
+                        <a href="/web/reports/export?date_range=all" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:var(--text-primary);text-decoration:none;font-weight:600" onmouseover="this.style.background='var(--bg-secondary)'" onmouseout="this.style.background=''">
                             <i data-lucide="database" style="width:14px;height:14px;color:var(--accent-green)"></i> All Sessions
                         </a>
                     </div>
@@ -51,31 +51,33 @@
                 {% endif %}
             </p>
 
-            <!-- Stat Cards -->
+            <!-- Stat Cards — Overlay Focused -->
             <div class="stat-cards" style="grid-template-columns:repeat(4,1fr)">
                 <div class="stat-card animate__animated animate__fadeInUp">
-                    <div class="stat-label">LIVE MONITORING</div>
-                    <div class="stat-value {% if active_count and active_count > 0 %}green{% endif %}">{{ active_count|default(0) }}</div>
-                    <div class="stat-sub">Currently being monitored</div>
+                    <div class="stat-label">OVERLAYS DETECTED</div>
+                    <div class="stat-value {% if sessions_with_overlays is defined and sessions_with_overlays > 0 %}red{% endif %}">{{ sessions_with_overlays|default(0) }}</div>
+                    <div class="stat-sub">Sessions with overlays found</div>
                 </div>
                 <div class="stat-card animate__animated animate__fadeInUp" style="animation-delay:0.05s">
-                    <div class="stat-label">AVG INTEGRITY</div>
-                    <div class="stat-value">{{ avg_score|default(100) }}%</div>
-                    <div class="stat-sub">Candidate integrity score</div>
+                    <div class="stat-label">CLEAN SESSIONS</div>
+                    <div class="stat-value green">{{ clean_sessions|default(0) }}</div>
+                    <div class="stat-sub">No overlay activity detected</div>
                 </div>
                 <div class="stat-card animate__animated animate__fadeInUp" style="animation-delay:0.1s">
-                    <div class="stat-label">OVERLAYS DETECTED</div>
-                    <div class="stat-value {% if alert_count and alert_count > 0 %}red{% endif %}">{{ alert_count|default(0) }}</div>
-                    <div class="stat-sub">Suspicious activity flags</div>
+                    <div class="stat-label">LIVE MONITORING</div>
+                    <div class="stat-value {% if active_count and active_count > 0 %}green{% endif %}">{{ active_count|default(0) }}</div>
+                    <div class="stat-sub">Currently being scanned</div>
                 </div>
                 <div class="stat-card animate__animated animate__fadeInUp" style="animation-delay:0.15s">
-                    <div class="stat-label">TOTAL SESSIONS</div>
-                    <div class="stat-value">{{ total_sessions|default(0) }}</div>
-                    <div class="stat-sub">All time sessions run</div>
+                    <div class="stat-label">DETECTION RATE</div>
+                    <div class="stat-value">{{ detection_rate|default(0) }}%</div>
+                    <div class="stat-sub">
+                        {% if total_sessions %}{{ sessions_with_overlays|default(0) }}/{{ total_sessions }} sessions{% else %}No data yet{% endif %}
+                    </div>
                 </div>
             </div>
 
-            <!-- Main Grid: Sessions & Recent Alerts -->
+            <!-- Main Grid: Sessions + Right Column -->
             <div class="overview-grid" style="display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);gap:var(--space-6);align-items:start">
                 <!-- Sessions Section -->
                 <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.2s" x-data="{ tab: 'all' }">
@@ -113,7 +115,7 @@
                                 <th>POSITION</th>
                                 <th>STATUS</th>
                                 <th>STARTED</th>
-                                <th>SCORE</th>
+                                <th>OVERLAY</th>
                                 <th>FLAG</th>
                             </tr>
                         </thead>
@@ -149,14 +151,14 @@
                                 <td style="color:var(--text-secondary);font-size:var(--text-sm)">{{ session.started_at.strftime('%b %d, %H:%M') if session.started_at else '—' }}</td>
                                 <td>
                                     {% set score = session.integrity_score %}
-                                    {% if score is not none %}
-                                        {% if score >= 80 %}
-                                            <span style="color:var(--accent-green);font-weight:600">{{ score }}%</span>
-                                        {% elif score >= 60 %}
-                                            <span style="color:var(--accent-yellow);font-weight:600">{{ score }}%</span>
-                                        {% else %}
-                                            <span style="color:var(--accent-red);font-weight:600">{{ score }}%</span>
-                                        {% endif %}
+                                    {% if score is not none and score < 80 %}
+                                        <span style="display:inline-flex;align-items:center;gap:4px;background:rgba(239,68,68,0.1);color:#EF4444;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600">
+                                            <span style="width:5px;height:5px;border-radius:50%;background:#EF4444"></span> Detected
+                                        </span>
+                                    {% elif score is not none %}
+                                        <span style="display:inline-flex;align-items:center;gap:4px;color:#10B981;font-size:11px;font-weight:600">
+                                            <span style="width:5px;height:5px;border-radius:50%;background:#10B981"></span> Clean
+                                        </span>
                                     {% else %}
                                         <span style="color:var(--text-muted)">—</span>
                                     {% endif %}
@@ -188,44 +190,79 @@
                 {% endif %}
             </div>
 
-                <!-- Recent Overlay Detections Feed -->
-                <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.25s">
-                    <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
-                        <h3 class="card-title">
-                            <i data-lucide="scan" style="width:16px;height:16px;margin-right:6px;vertical-align:middle"></i>
-                            Recent Overlay Detections
-                        </h3>
-                        <a href="/web/alerts" style="font-size:var(--text-xs);color:var(--accent);text-decoration:none">View all →</a>
-                    </div>
-                    <div style="padding:var(--space-4) var(--space-5)">
-                        {% if recent_alerts %}
-                        {% for alert in recent_alerts[:5] %}
-                        <div style="display:flex;align-items:flex-start;gap:var(--space-3);padding:var(--space-3) 0;{% if not loop.last %}border-bottom:1px solid var(--border-light);{% endif %}">
-                            {% set sev = (alert.severity or '')|lower %}
-                            {% set risk = alert.risk_score|default(0) %}
-                            {% if sev in ['critical', 'high'] or risk >= 80 %}
-                            <span style="width:8px;height:8px;border-radius:50%;background:var(--accent-red);box-shadow:0 0 6px rgba(239,68,68,0.5);margin-top:6px;flex-shrink:0"></span>
-                            {% elif sev in ['medium', 'warning'] or risk >= 40 %}
-                            <span style="width:8px;height:8px;border-radius:50%;background:var(--accent-yellow);margin-top:6px;flex-shrink:0"></span>
-                            {% else %}
-                            <span style="width:8px;height:8px;border-radius:50%;background:var(--accent-blue);margin-top:6px;flex-shrink:0"></span>
-                            {% endif %}
-                            <div style="flex:1;min-width:0">
-                                <div style="font-weight:500;font-size:var(--text-sm);color:var(--text-primary)">{{ alert.tool_name or alert.alert_type|default('Detection')|replace('_',' ')|title }}</div>
-                                <div style="font-size:var(--text-xs);color:var(--text-muted);margin-top:2px">
-                                    {{ alert._candidate_name or '' }}
-                                    {% if alert.detected_at %} · {{ alert.detected_at.strftime('%H:%M') }}{% endif %}
+                <!-- Right Column: Recent Detections + Top Overlays -->
+                <div style="display:flex;flex-direction:column;gap:var(--space-6)">
+                    <!-- Recent Overlay Detections Feed -->
+                    <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.25s">
+                        <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
+                            <h3 class="card-title">
+                                <i data-lucide="scan" style="width:16px;height:16px;margin-right:6px;vertical-align:middle"></i>
+                                Recent Overlay Detections
+                            </h3>
+                            <a href="/web/alerts" style="font-size:var(--text-xs);color:var(--accent);text-decoration:none">View all →</a>
+                        </div>
+                        <div style="padding:var(--space-4) var(--space-5)">
+                            {% if recent_alerts %}
+                            {% for alert in recent_alerts[:5] %}
+                            <div style="display:flex;align-items:flex-start;gap:var(--space-3);padding:var(--space-3) 0;{% if not loop.last %}border-bottom:1px solid var(--border-light);{% endif %}">
+                                {% set sev = (alert.severity or '')|lower %}
+                                {% set risk = alert.risk_score|default(0) %}
+                                {% if sev in ['critical', 'high'] or risk >= 80 %}
+                                <span style="width:8px;height:8px;border-radius:50%;background:var(--accent-red);box-shadow:0 0 6px rgba(239,68,68,0.5);margin-top:6px;flex-shrink:0"></span>
+                                {% elif sev in ['medium', 'warning'] or risk >= 40 %}
+                                <span style="width:8px;height:8px;border-radius:50%;background:var(--accent-yellow);margin-top:6px;flex-shrink:0"></span>
+                                {% else %}
+                                <span style="width:8px;height:8px;border-radius:50%;background:var(--accent-blue);margin-top:6px;flex-shrink:0"></span>
+                                {% endif %}
+                                <div style="flex:1;min-width:0">
+                                    <div style="font-weight:500;font-size:var(--text-sm);color:var(--text-primary)">{{ alert.tool_name or alert.alert_type|default('Detection')|replace('_',' ')|title }}</div>
+                                    <div style="font-size:var(--text-xs);color:var(--text-muted);margin-top:2px">
+                                        {{ alert._candidate_name or '' }}
+                                        {% if alert.detected_at %} · {{ alert.detected_at.strftime('%H:%M') }}{% endif %}
+                                    </div>
                                 </div>
                             </div>
+                            {% endfor %}
+                            {% else %}
+                            <div style="text-align:center;padding:var(--space-8) var(--space-4)">
+                                <i data-lucide="shield-check" style="width:32px;height:32px;color:var(--text-muted);margin-bottom:var(--space-3)"></i>
+                                <div style="font-size:var(--text-sm);color:var(--text-muted)">No overlay detections yet</div>
+                                <div style="font-size:var(--text-xs);color:var(--text-muted);margin-top:4px">All sessions clean ✅</div>
+                            </div>
+                            {% endif %}
                         </div>
-                        {% endfor %}
-                        {% else %}
-                        <div style="text-align:center;padding:var(--space-8) var(--space-4)">
-                            <i data-lucide="shield-check" style="width:32px;height:32px;color:var(--text-muted);margin-bottom:var(--space-3)"></i>
-                            <div style="font-size:var(--text-sm);color:var(--text-muted)">No overlay detections yet</div>
-                            <div style="font-size:var(--text-xs);color:var(--text-muted);margin-top:4px">All sessions clean ✅</div>
+                    </div>
+
+                    <!-- Top Detected Overlays -->
+                    <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.3s">
+                        <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
+                            <h3 class="card-title">
+                                <i data-lucide="bar-chart-3" style="width:16px;height:16px;margin-right:6px;vertical-align:middle"></i>
+                                Top Detected Overlays
+                            </h3>
+                            <a href="/web/tools" style="font-size:var(--text-xs);color:var(--accent);text-decoration:none">Database →</a>
                         </div>
-                        {% endif %}
+                        <div style="padding:var(--space-4) var(--space-5)">
+                            {% if top_overlay_tools is defined and top_overlay_tools %}
+                                {% set max_count = top_overlay_tools.values()|list|max %}
+                                {% for tool_name, count in top_overlay_tools.items() %}
+                                <div style="margin-bottom:var(--space-3)">
+                                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                                        <span style="font-size:var(--text-sm);font-weight:500;color:var(--text-primary)">{{ tool_name }}</span>
+                                        <span style="font-size:var(--text-xs);color:var(--text-muted)">{{ count }} detection{{ 's' if count != 1 else '' }}</span>
+                                    </div>
+                                    <div style="height:6px;background:var(--bg-secondary);border-radius:3px;overflow:hidden">
+                                        <div style="height:100%;width:{{ (count / max_count * 100)|int }}%;background:var(--accent-red);border-radius:3px;transition:width 0.5s ease"></div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            {% else %}
+                                <div style="text-align:center;padding:var(--space-6) var(--space-4)">
+                                    <div style="font-size:var(--text-sm);color:var(--text-muted)">No overlays detected yet</div>
+                                    <div style="font-size:var(--text-xs);color:var(--text-muted);margin-top:4px">Start scanning to see trends</div>
+                                </div>
+                            {% endif %}
+                        </div>
                     </div>
                 </div>
             </div><!-- /overview-grid -->

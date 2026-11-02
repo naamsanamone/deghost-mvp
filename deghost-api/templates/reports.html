@@ -17,7 +17,7 @@
             <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:24px;flex-wrap:wrap">
                 <div>
                     <h1 class="page-title">Session reports</h1>
-                    <p class="page-subtitle">Forensic audit reports for completed sessions.</p>
+                    <p class="page-subtitle">Overlay scan reports for completed sessions.</p>
                 </div>
                 <div class="search-bar" style="min-width:260px">
                     <i data-lucide="search" style="width:16px;height:16px;color:var(--text-muted);position:absolute;left:12px;top:50%;transform:translateY(-50%)"></i>
@@ -57,8 +57,8 @@
                             <th>SESSION</th>
                             <th>CANDIDATE</th>
                             <th>DATE</th>
-                            <th>SCORE</th>
-                            <th>STATUS</th>
+                            <th>OVERLAY STATUS</th>
+                            <th>VERDICT</th>
                             <th>FLAG</th>
                             <th>ACTIONS</th>
                         </tr>
@@ -81,25 +81,25 @@
                                 {{ s.started_at.strftime('%b %d, %Y · %H:%M') if s.started_at else '—' }}
                             </td>
                             <td>
-                                {% if s.integrity_score is not none %}
-                                    {% if s.integrity_score >= 80 %}
-                                    <span style="color:#6366F1;font-weight:600">{{ s.integrity_score }}%</span>
-                                    {% elif s.integrity_score >= 50 %}
-                                    <span style="color:#F59E0B;font-weight:600">{{ s.integrity_score }}%</span>
-                                    {% else %}
-                                    <span style="color:#EF4444;font-weight:600">{{ s.integrity_score }}%</span>
-                                    {% endif %}
+                                {% if s._overlay_tools is defined and s._overlay_tools|length > 0 %}
+                                    <span style="display:inline-flex;align-items:center;gap:4px;background:rgba(239,68,68,0.1);color:#EF4444;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600">
+                                        <span style="width:6px;height:6px;border-radius:50%;background:#EF4444;box-shadow:0 0 6px rgba(239,68,68,0.5)"></span>
+                                        {{ s._overlay_tools|join(', ') }}
+                                    </span>
                                 {% else %}
-                                <span style="color:var(--text-muted)">—</span>
+                                    <span style="display:inline-flex;align-items:center;gap:4px;background:rgba(16,185,129,0.1);color:#10B981;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600">
+                                        <span style="width:6px;height:6px;border-radius:50%;background:#10B981"></span>
+                                        Clean
+                                    </span>
                                 {% endif %}
                             </td>
                             <td>
-                                {% if s.status == 'completed' %}
-                                <span class="badge badge-green">Completed</span>
-                                {% elif s.status == 'reviewed' %}
-                                <span class="badge badge-blue">Reviewed</span>
+                                {% if s._overlay_tools is defined and s._overlay_tools|length > 0 %}
+                                    <span class="badge badge-red">Overlay Detected</span>
+                                {% elif s.integrity_score is not none and s.integrity_score < 60 %}
+                                    <span class="badge badge-yellow">Suspicious</span>
                                 {% else %}
-                                <span class="badge badge-neutral">{{ s.status | default('Unknown') | capitalize }}</span>
+                                    <span class="badge badge-green">Clean</span>
                                 {% endif %}
                             </td>
                             <td>
