@@ -283,6 +283,11 @@ async def ingest_heartbeat(heartbeat_data: HeartbeatPayload, authorization: Opti
         if session:
             session.integrity_score = score
             session.last_heartbeat_at = datetime.utcnow()
+            # Activate session on first heartbeat if still pending/waiting
+            if session.status in ("pending", "waiting", "scheduled"):
+                session.status = "active"
+                if not session.started_at:
+                    session.started_at = datetime.utcnow()
             # Save detected platform if provided
             if heartbeat_data.detected_platform:
                 session.detected_platform = heartbeat_data.detected_platform

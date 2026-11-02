@@ -5,7 +5,7 @@ OS-level detection engine for hidden AI interview overlays.
 
 Detection layers:
   Layer 1: Event-driven window monitor (SetWinEventHook)    [P1.2]
-  Layer 2: Process creation watcher (CreateToolhelp32Snapshot) [P1.3]
+  Layer 2: Process creation watcher — overlay tools only [P1.3]
   Layer 3: Polling fallback (EnumWindows every 5s)           [v1.0]
 
 Evidence collection:
@@ -465,160 +465,6 @@ KNOWN_TOOLS = {
     "invisibleai": {"name": "InvisibleAI", "category": "Screen Overlay Tools", "risk_boost": 50},
     "stealthgpt": {"name": "StealthGPT", "category": "Screen Overlay Tools", "risk_boost": 50},
     "hiddenai": {"name": "HiddenAI", "category": "Screen Overlay Tools", "risk_boost": 50},
-    "teamviewer": {"name": "TeamViewer", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "teamviewer_service": {"name": "TeamViewer", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "anydesk": {"name": "AnyDesk", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "rustdesk": {"name": "RustDesk", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "winvnc": {"name": "UltraVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "ultravnc": {"name": "UltraVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "tvnserver": {"name": "TightVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "tvnviewer": {"name": "TightVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "tightvnc": {"name": "TightVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "vncserver": {"name": "RealVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "vncviewer": {"name": "RealVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "vnc": {"name": "RealVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "realvnc": {"name": "RealVNC", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "screenconnect": {"name": "ConnectWise", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "connectwise": {"name": "ConnectWise", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "splashtop": {"name": "Splashtop", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "sstransfer": {"name": "Splashtop", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "remoting_host": {"name": "Chrome Remote Desktop", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "remoting-host": {"name": "Chrome Remote Desktop", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "ultraviewer": {"name": "UltraViewer", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "rdpclip": {"name": "Windows RDP", "category": "Remote Access (RAT)", "risk_boost": 30},
-    "mstsc": {"name": "Windows RDP Client", "category": "Remote Access (RAT)", "risk_boost": 30},
-    "msra": {"name": "Windows Remote Assist", "category": "Remote Access (RAT)", "risk_boost": 30},
-    "ammyy_admin": {"name": "Ammyy Admin", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "supremo": {"name": "Supremo Remote", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "bomgar-scc": {"name": "BeyondTrust (Bomgar)", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "logmein": {"name": "LogMeIn", "category": "Remote Access (RAT)", "risk_boost": 40},
-    "chatgpt": {"name": "ChatGPT", "category": "AI Assistants", "risk_boost": 30},
-    "claude": {"name": "Claude", "category": "AI Assistants", "risk_boost": 30},
-    "gemini": {"name": "Gemini", "category": "AI Assistants", "risk_boost": 20},
-    "copilot": {"name": "Copilot", "category": "AI Assistants", "risk_boost": 20},
-    "mscopilot": {"name": "Copilot", "category": "AI Assistants", "risk_boost": 20},
-    "mscopilot_proxy": {"name": "Copilot", "category": "AI Assistants", "risk_boost": 20},
-    "perplexity": {"name": "Perplexity", "category": "AI Assistants", "risk_boost": 30},
-    "phind": {"name": "Phind", "category": "AI Assistants", "risk_boost": 30},
-    "deepseek": {"name": "DeepSeek", "category": "AI Assistants", "risk_boost": 30},
-    "cursor": {"name": "Cursor AI", "category": "AI Assistants", "risk_boost": 35},
-    "cursor.exe": {"name": "Cursor AI", "category": "AI Assistants", "risk_boost": 35},
-    "windsurf": {"name": "Windsurf", "category": "AI Assistants", "risk_boost": 35},
-    "windsurf.exe": {"name": "Windsurf", "category": "AI Assistants", "risk_boost": 35},
-    "poe": {"name": "Poe AI", "category": "AI Assistants", "risk_boost": 25},
-    "bolt": {"name": "Bolt.new Desktop", "category": "AI Assistants", "risk_boost": 30},
-    "replit": {"name": "Replit Desktop", "category": "AI Assistants", "risk_boost": 25},
-    "amazon-q": {"name": "Amazon Q Developer", "category": "AI Assistants", "risk_boost": 30},
-    "amazonq": {"name": "Amazon Q Developer", "category": "AI Assistants", "risk_boost": 30},
-    "tabnine": {"name": "Tabnine AI", "category": "AI Assistants", "risk_boost": 25},
-    "codeium": {"name": "Codeium", "category": "AI Assistants", "risk_boost": 25},
-    "supermaven": {"name": "Supermaven", "category": "AI Assistants", "risk_boost": 25},
-    "cody": {"name": "Sourcegraph Cody", "category": "AI Assistants", "risk_boost": 25},
-    "sourcegraph": {"name": "Sourcegraph Cody", "category": "AI Assistants", "risk_boost": 20},
-    "continue": {"name": "Continue.dev", "category": "AI Assistants", "risk_boost": 20},
-    "aider": {"name": "Aider", "category": "AI Assistants", "risk_boost": 30},
-    "github-copilot": {"name": "GitHub Copilot", "category": "AI Assistants", "risk_boost": 20},
-    "ollama": {"name": "Ollama", "category": "AI Assistants", "risk_boost": 40},
-    "lm-studio": {"name": "LM Studio", "category": "AI Assistants", "risk_boost": 40},
-    "lmstudio": {"name": "LM Studio", "category": "AI Assistants", "risk_boost": 40},
-    "llama": {"name": "llama.cpp", "category": "AI Assistants", "risk_boost": 40},
-    "koboldcpp": {"name": "KoboldCPP", "category": "AI Assistants", "risk_boost": 40},
-    "gpt4all": {"name": "GPT4All", "category": "AI Assistants", "risk_boost": 40},
-    "jan": {"name": "Jan.ai", "category": "AI Assistants", "risk_boost": 35},
-    "vllm": {"name": "vLLM", "category": "AI Assistants", "risk_boost": 40},
-    "text-generation": {"name": "Text Gen WebUI", "category": "AI Assistants", "risk_boost": 35},
-    "localai": {"name": "LocalAI", "category": "AI Assistants", "risk_boost": 40},
-    "llamafile": {"name": "LlamaFile", "category": "AI Assistants", "risk_boost": 40},
-    "mlx-server": {"name": "MLX Server", "category": "AI Assistants", "risk_boost": 35},
-    "openinterpreter": {"name": "Open Interpreter", "category": "AI Assistants", "risk_boost": 40},
-    "open-interpreter": {"name": "Open Interpreter", "category": "AI Assistants", "risk_boost": 40},
-    "msty": {"name": "Msty.app", "category": "AI Assistants", "risk_boost": 35},
-    "obs64": {"name": "OBS Studio", "category": "Screen Recording", "risk_boost": 20},
-    "obs": {"name": "OBS Studio", "category": "Screen Recording", "risk_boost": 20},
-    "obs32": {"name": "OBS Studio", "category": "Screen Recording", "risk_boost": 20},
-    "streamlabs": {"name": "OBS Studio", "category": "Screen Recording", "risk_boost": 20},
-    "loom": {"name": "Loom", "category": "Screen Recording", "risk_boost": 15},
-    "camtasia": {"name": "Camtasia", "category": "Screen Recording", "risk_boost": 15},
-    "camtasiastudio": {"name": "Camtasia", "category": "Screen Recording", "risk_boost": 15},
-    "bandicam": {"name": "Bandicam", "category": "Screen Recording", "risk_boost": 20},
-    "bdcam": {"name": "Bandicam", "category": "Screen Recording", "risk_boost": 20},
-    "sharex": {"name": "ShareX", "category": "Screen Recording", "risk_boost": 10},
-    "screenpal": {"name": "ScreenPal", "category": "Screen Recording", "risk_boost": 15},
-    "screencastify": {"name": "Screencastify", "category": "Screen Recording", "risk_boost": 15},
-    "screenrec": {"name": "ScreenRec", "category": "Screen Recording", "risk_boost": 15},
-    "virtualdisplaymanager": {"name": "Virtual Display Manager", "category": "Virtual Display", "risk_boost": 35},
-    "virtual-display-manager": {"name": "Virtual Display Manager", "category": "Virtual Display", "risk_boost": 35},
-    "vdm": {"name": "Virtual Display Manager", "category": "Virtual Display", "risk_boost": 35},
-    "spacedesk": {"name": "spacedesk", "category": "Virtual Display", "risk_boost": 35},
-    "spacedeskservice": {"name": "spacedesk", "category": "Virtual Display", "risk_boost": 35},
-    "spacedeskview": {"name": "spacedesk", "category": "Virtual Display", "risk_boost": 35},
-    "parsec": {"name": "Parsec", "category": "Virtual Display", "risk_boost": 35},
-    "parsecd": {"name": "Parsec", "category": "Virtual Display", "risk_boost": 35},
-    "moonlight": {"name": "Moonlight", "category": "Virtual Display", "risk_boost": 35},
-    "sunshine": {"name": "Sunshine", "category": "Virtual Display", "risk_boost": 35},
-    "virtualdesktop": {"name": "Virtual Desktop", "category": "Virtual Display", "risk_boost": 35},
-    "virtualdesktop.streamer": {"name": "Virtual Desktop", "category": "Virtual Display", "risk_boost": 35},
-    "chatgpt browser": {"name": "ChatGPT Browser", "category": "Browser Extensions", "risk_boost": 25},
-    "chatgpt-extension": {"name": "ChatGPT Browser", "category": "Browser Extensions", "risk_boost": 25},
-    "claude browser": {"name": "Claude Browser", "category": "Browser Extensions", "risk_boost": 25},
-    "claude-extension": {"name": "Claude Browser", "category": "Browser Extensions", "risk_boost": 25},
-    "bard tab": {"name": "Bard Tab", "category": "Browser Extensions", "risk_boost": 25},
-    "bard-extension": {"name": "Bard Tab", "category": "Browser Extensions", "risk_boost": 25},
-    "stackoverflow ai": {"name": "StackOverflow AI", "category": "Browser Extensions", "risk_boost": 25},
-    "overflowai": {"name": "StackOverflow AI", "category": "Browser Extensions", "risk_boost": 25},
-    "github copilot chat": {"name": "GitHub Copilot Chat", "category": "Browser Extensions", "risk_boost": 25},
-    "copilot chat": {"name": "GitHub Copilot Chat", "category": "Browser Extensions", "risk_boost": 25},
-    "monica": {"name": "Monica AI", "category": "Browser Extensions", "risk_boost": 25},
-    "monicaai": {"name": "Monica AI", "category": "Browser Extensions", "risk_boost": 25},
-    "merlin": {"name": "Merlin AI", "category": "Browser Extensions", "risk_boost": 25},
-    "merlinai": {"name": "Merlin AI", "category": "Browser Extensions", "risk_boost": 25},
-    "maxai": {"name": "MaxAI", "category": "Browser Extensions", "risk_boost": 25},
-    "sider": {"name": "Sider AI", "category": "Browser Extensions", "risk_boost": 25},
-    "siderai": {"name": "Sider AI", "category": "Browser Extensions", "risk_boost": 25},
-    "harpa": {"name": "Harpa AI", "category": "Browser Extensions", "risk_boost": 25},
-    "jasper": {"name": "Jasper AI", "category": "Browser Extensions", "risk_boost": 20},
-    "writesonic": {"name": "Writesonic", "category": "Browser Extensions", "risk_boost": 20},
-    "compose-ai": {"name": "Compose AI", "category": "Browser Extensions", "risk_boost": 25},
-    "hyperwrite": {"name": "HyperWrite", "category": "Browser Extensions", "risk_boost": 25},
-    "textblaze": {"name": "Text Blaze", "category": "Browser Extensions", "risk_boost": 15},
-    "autohotkey": {"name": "AutoHotkey", "category": "Automation", "risk_boost": 35},
-    "autohotkey64": {"name": "AutoHotkey", "category": "Automation", "risk_boost": 35},
-    "autohotkey32": {"name": "AutoHotkey", "category": "Automation", "risk_boost": 35},
-    "ahk": {"name": "AutoHotkey", "category": "Automation", "risk_boost": 35},
-    "autoit": {"name": "AutoIt", "category": "Automation", "risk_boost": 35},
-    "autoit3": {"name": "AutoIt", "category": "Automation", "risk_boost": 35},
-    "autoit3_x64": {"name": "AutoIt", "category": "Automation", "risk_boost": 35},
-    "macrorecorder": {"name": "Macro Recorder", "category": "Automation", "risk_boost": 30},
-    "macro-recorder": {"name": "Macro Recorder", "category": "Automation", "risk_boost": 30},
-    "tinytask": {"name": "TinyTask", "category": "Automation", "risk_boost": 30},
-    "robotask": {"name": "RoboTask", "category": "Automation", "risk_boost": 30},
-    "nordvpn": {"name": "NordVPN", "category": "Network/VPN", "risk_boost": 25},
-    "nordvpn-service": {"name": "NordVPN", "category": "Network/VPN", "risk_boost": 25},
-    "expressvpn": {"name": "ExpressVPN", "category": "Network/VPN", "risk_boost": 25},
-    "expressvpn-service": {"name": "ExpressVPN", "category": "Network/VPN", "risk_boost": 25},
-    "surfshark": {"name": "Surfshark", "category": "Network/VPN", "risk_boost": 25},
-    "surfsharkservice": {"name": "Surfshark", "category": "Network/VPN", "risk_boost": 25},
-    "protonvpn": {"name": "ProtonVPN", "category": "Network/VPN", "risk_boost": 25},
-    "protonvpnservice": {"name": "ProtonVPN", "category": "Network/VPN", "risk_boost": 25},
-    "windscribe": {"name": "Windscribe", "category": "Network/VPN", "risk_boost": 25},
-    "windscribeservice": {"name": "Windscribe", "category": "Network/VPN", "risk_boost": 25},
-    "mullvad-vpn": {"name": "Mullvad", "category": "Network/VPN", "risk_boost": 25},
-    "mullvad": {"name": "Mullvad", "category": "Network/VPN", "risk_boost": 25},
-    "wireguard": {"name": "WireGuard", "category": "Network/VPN", "risk_boost": 25},
-    "otter": {"name": "Otter.ai", "category": "Voice/STT", "risk_boost": 30},
-    "otterai": {"name": "Otter.ai", "category": "Voice/STT", "risk_boost": 30},
-    "fireflies": {"name": "Fireflies.ai", "category": "Voice/STT", "risk_boost": 30},
-    "firefliesai": {"name": "Fireflies.ai", "category": "Voice/STT", "risk_boost": 30},
-    "krisp": {"name": "Krisp AI", "category": "Voice/STT", "risk_boost": 20},
-    "whisper": {"name": "Whisper (OpenAI STT)", "category": "Voice/STT", "risk_boost": 35},
-    "vosk": {"name": "Vosk (Offline STT)", "category": "Voice/STT", "risk_boost": 35},
-    "deepgram": {"name": "Deepgram", "category": "Voice/STT", "risk_boost": 30},
-    "assemblyai": {"name": "AssemblyAI", "category": "Voice/STT", "risk_boost": 30},
-    "tactiq": {"name": "Tactiq", "category": "Voice/STT", "risk_boost": 25},
-    "notta": {"name": "Notta AI", "category": "Voice/STT", "risk_boost": 25},
-    "tldv": {"name": "tl;dv", "category": "Voice/STT", "risk_boost": 25},
-    "fathom": {"name": "Fathom", "category": "Voice/STT", "risk_boost": 25},
-    "grain": {"name": "Grain", "category": "Voice/STT", "risk_boost": 25},
 }
 
 # Build a flat set for fast substring matching (backward compat with process watcher)
@@ -3008,10 +2854,10 @@ def start_process_watcher():
                     continue
 
                 # Check 1: Process name against cheat DB
-                is_suspicious = any(cheat in name_base for cheat in KNOWN_CHEAT_PROCESSES)
+                is_overlay = any(cheat in name_base for cheat in KNOWN_CHEAT_PROCESSES)
 
                 # Check 2: Full exe path against cheat DB (catches disguised names)
-                if not is_suspicious:
+                if not is_overlay:
                     try:
                         hProc = kernel32.OpenProcess(
                             PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, pid
@@ -3022,15 +2868,15 @@ def start_process_watcher():
                                 path_lower = buf.value.lower()
                                 if "deghost" not in path_lower:
                                     cleaned_p = path_lower.replace(".gemini", "")
-                                    is_suspicious = any(
+                                    is_overlay = any(
                                         cheat in cleaned_p for cheat in KNOWN_CHEAT_PROCESSES
                                     )
                             kernel32.CloseHandle(hProc)
                     except Exception:
                         pass
 
-                if is_suspicious:
-                    print(f"  [Layer 2] Suspicious process launched: {proc_name} (PID: {pid})")
+                if is_overlay:
+                    print(f"  [Layer 2] Overlay tool detected: {proc_name} (PID: {pid})")
                     # Give process a moment to create its windows
                     time.sleep(0.3)
                     _enumerate_process_windows(pid)
@@ -3138,8 +2984,8 @@ def recheck_loop():
 _rat_poll_counter = 0
 
 def polling_loop(duration=0):
-    """Thread: Polling fallback — EnumWindows scan every N seconds.
-    Also runs periodic RAT detection every ~30s and LLM scan every ~60s.
+    """Polling fallback: EnumWindows overlay scan every N seconds.
+    Runs periodic process scan every ~30s for new overlay tools.
     If duration > 0, cleanly exits after specified seconds."""
     global _rat_poll_counter
     start_time = time.time()
@@ -3149,18 +2995,10 @@ def polling_loop(duration=0):
             break
         try:
             scan_windows()
-            run_clipboard_check()  # Every cycle (5s) — pastes are time-critical
             _rat_poll_counter += 1
-            # Run RAT check every 6th cycle (~30s at 5s interval)
+            # Run overlay process scan every 6th cycle (~30s)
             if _rat_poll_counter % 6 == 0:
-                run_rat_check()
                 scan_running_processes()
-            # Run LLM + network + browser + mic check every 12th cycle (~60s)
-            if _rat_poll_counter % 12 == 0:
-                run_llm_check()
-                run_network_check()
-                run_browser_check()
-                # run_mic_check()  # Disabled — too many false positives, revisit later
         except Exception as e:
             print(f"[POLL] Error: {e}")
         time.sleep(POLL_INTERVAL)
@@ -3178,12 +3016,10 @@ def heartbeat_loop():
 
 def run_precheck():
     """Run pre-interview environment check.
-    Scans the system and shows results to the candidate.
-    Candidate can fix issues and re-check before the interview starts.
-    This is a UNIQUE DIFFERENTIATOR — no competitor does this."""
+    Overlay-only: scans for AI interview copilots and screen overlay tools."""
     print()
     print("  " + "=" * 55)
-    print("  PRE-INTERVIEW ENVIRONMENT CHECK")
+    print("  PRE-INTERVIEW OVERLAY CHECK")
     print("  " + "=" * 55)
     print()
 
@@ -3191,84 +3027,12 @@ def run_precheck():
         checks = []
         all_clear = True
 
-        # Check 1: Virtual Machine / Sandbox
-        print("  Checking environment...", end="\r")
-        vm_found = False
-        try:
-            # Quick VM check using the same logic as run_vm_check but without alerting
-            import platform
-            sys_info = platform.platform().lower()
-            vm_indicators = ['vmware', 'virtualbox', 'hyper-v', 'qemu', 'xen', 'parallels']
-            for indicator in vm_indicators:
-                if indicator in sys_info:
-                    vm_found = True
-                    break
-            # Check common VM registry keys / processes
-            vm_processes = ['vmtoolsd.exe', 'vmwaretray.exe', 'vboxservice.exe', 'vboxtray.exe']
-            snapshot = ctypes.windll.kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
-            if snapshot != -1:
-                pe = PROCESSENTRY32()
-                pe.dwSize = ctypes.sizeof(PROCESSENTRY32)
-                if ctypes.windll.kernel32.Process32First(snapshot, ctypes.byref(pe)):
-                    while True:
-                        try:
-                            proc_name = pe.szExeFile.decode('utf-8', errors='ignore').lower()
-                            if proc_name in vm_processes:
-                                vm_found = True
-                                break
-                        except:
-                            pass
-                        if not ctypes.windll.kernel32.Process32Next(snapshot, ctypes.byref(pe)):
-                            break
-                ctypes.windll.kernel32.CloseHandle(snapshot)
-        except:
-            pass
-
-        if vm_found:
-            checks.append({"name": "Virtual Machine", "status": "warning", "detail": "VM/sandbox detected — may affect monitoring"})
-        else:
-            checks.append({"name": "Virtual Machine", "status": "pass", "detail": "No VM detected"})
-
-        # Check 2: Remote Access Tools (RAT)
-        rat_found = []
-        rat_processes = {
-            'anydesk.exe': 'AnyDesk', 'teamviewer.exe': 'TeamViewer',
-            'rustdesk.exe': 'RustDesk', 'ultraviewer_desktop.exe': 'UltraViewer',
-            'ammyy.exe': 'Ammyy Admin', 'screenconnect.clientservice.exe': 'ConnectWise',
-        }
-        try:
-            snapshot = ctypes.windll.kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
-            if snapshot != -1:
-                pe = PROCESSENTRY32()
-                pe.dwSize = ctypes.sizeof(PROCESSENTRY32)
-                if ctypes.windll.kernel32.Process32First(snapshot, ctypes.byref(pe)):
-                    while True:
-                        try:
-                            proc_name = pe.szExeFile.decode('utf-8', errors='ignore').lower()
-                            if proc_name in rat_processes:
-                                rat_found.append(rat_processes[proc_name])
-                        except:
-                            pass
-                        if not ctypes.windll.kernel32.Process32Next(snapshot, ctypes.byref(pe)):
-                            break
-                ctypes.windll.kernel32.CloseHandle(snapshot)
-        except:
-            pass
-
-        if rat_found:
-            checks.append({"name": "Remote Access Tools", "status": "fail", "detail": f"Found: {', '.join(set(rat_found))} — please close"})
-            all_clear = False
-        else:
-            checks.append({"name": "Remote Access Tools", "status": "pass", "detail": "No remote access tools running"})
-
-        # Check 3: AI Overlay Tools (the big ones)
+        # Check: AI Overlay Tools
         overlay_found = []
-        # Build lookup from KNOWN_TOOLS: keys are process name patterns,
-        # values have "category" and "name" — match Interview Copilot, Coding Copilot, AI Assistant
+        overlay_categories = ["AI Interview Copilots", "Screen Overlay Tools"]
         overlay_processes = {}
         for proc_pattern, tool_data in KNOWN_TOOLS.items():
-            if tool_data.get("category") in ["Interview Copilot", "Coding Copilot", "AI Assistant"]:
-                # Keys may or may not have .exe — check both forms
+            if tool_data.get("category") in overlay_categories:
                 overlay_processes[proc_pattern.lower()] = tool_data["name"]
                 overlay_processes[proc_pattern.lower() + ".exe"] = tool_data["name"]
         try:
@@ -3282,7 +3046,6 @@ def run_precheck():
                             proc_name = pe.szExeFile.decode('utf-8', errors='ignore').lower()
                             if proc_name in overlay_processes:
                                 overlay_found.append(overlay_processes[proc_name])
-                            # Also check without .exe extension
                             proc_base = proc_name.rsplit('.', 1)[0] if '.' in proc_name else proc_name
                             if proc_base in overlay_processes:
                                 overlay_found.append(overlay_processes[proc_base])
@@ -3295,66 +3058,51 @@ def run_precheck():
             pass
 
         if overlay_found:
-            checks.append({"name": "AI Overlay Tools", "status": "fail", "detail": f"Found: {', '.join(set(overlay_found))} — please close before interview"})
+            checks.append({"name": "AI Overlay Tools", "status": "fail", "detail": f"Found: {', '.join(set(overlay_found))} \u2014 please close before interview"})
             all_clear = False
         else:
             checks.append({"name": "AI Overlay Tools", "status": "pass", "detail": "No AI overlay tools detected"})
 
-        # Check 4: AI Services via Network (DNS cache)
-        ai_network_found = []
+        # Check: Display Affinity (WDA_EXCLUDEFROMCAPTURE windows)
+        wda_found = []
         try:
-            result = subprocess.run(['ipconfig', '/displaydns'], capture_output=True, text=True, timeout=5, creationflags=0x08000000)
-            dns_output = result.stdout.lower()
-            ai_domains = {
-                'chatgpt.com': 'ChatGPT', 'chat.openai.com': 'ChatGPT',
-                'claude.ai': 'Claude', 'gemini.google.com': 'Gemini',
-                'copilot.microsoft.com': 'Copilot',
-            }
-            for domain, name in ai_domains.items():
-                if domain in dns_output:
-                    ai_network_found.append(name)
+            def _precheck_wda_cb(hwnd, lParam):
+                aff = wt.DWORD()
+                if user32.GetWindowDisplayAffinity(hwnd, ctypes.byref(aff)) and aff.value in (0x11, 0x01):
+                    n = user32.GetWindowTextLengthW(hwnd)
+                    title = ""
+                    if n > 0:
+                        buf = ctypes.create_unicode_buffer(n + 1)
+                        user32.GetWindowTextW(hwnd, buf, n + 1)
+                        title = buf.value
+                    if title not in ignore_titles:
+                        pid_val = wt.DWORD()
+                        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid_val))
+                        exe = "Unknown"
+                        h = kernel32.OpenProcess(0x0410, False, pid_val.value)
+                        if h:
+                            ebuf = ctypes.create_unicode_buffer(260)
+                            if psapi.GetModuleFileNameExW(h, 0, ebuf, 260):
+                                exe = os.path.basename(ebuf.value)
+                            kernel32.CloseHandle(h)
+                        wda_found.append(f"{exe} ({title[:30]})" if title else exe)
+                return True
+            import ctypes.wintypes as wt
+            WNDENUMPROC_T = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+            cb_ref = WNDENUMPROC_T(_precheck_wda_cb)
+            user32.EnumWindows(cb_ref, 0)
         except:
             pass
 
-        if ai_network_found:
-            checks.append({"name": "AI Services (Network)", "status": "warning", "detail": f"Recent: {', '.join(set(ai_network_found))} — close browser tabs"})
+        if wda_found:
+            checks.append({"name": "Hidden Windows (WDA)", "status": "fail", "detail": f"Found: {', '.join(set(wda_found))} \u2014 stealth overlay detected"})
+            all_clear = False
         else:
-            checks.append({"name": "AI Services (Network)", "status": "pass", "detail": "No AI service connections detected"})
+            checks.append({"name": "Hidden Windows (WDA)", "status": "pass", "detail": "No hidden overlay windows detected"})
 
-        # Check 5: Screen sharing / recording
-        screen_tools = []
-        screen_processes = {
-            'obs64.exe': 'OBS Studio', 'obs32.exe': 'OBS Studio',
-            'streamlabs.exe': 'Streamlabs', 'loom.exe': 'Loom',
-            'screenpal.exe': 'ScreenPal',
-        }
-        try:
-            snapshot = ctypes.windll.kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
-            if snapshot != -1:
-                pe = PROCESSENTRY32()
-                pe.dwSize = ctypes.sizeof(PROCESSENTRY32)
-                if ctypes.windll.kernel32.Process32First(snapshot, ctypes.byref(pe)):
-                    while True:
-                        try:
-                            proc_name = pe.szExeFile.decode('utf-8', errors='ignore').lower()
-                            if proc_name in screen_processes:
-                                screen_tools.append(screen_processes[proc_name])
-                        except:
-                            pass
-                        if not ctypes.windll.kernel32.Process32Next(snapshot, ctypes.byref(pe)):
-                            break
-                ctypes.windll.kernel32.CloseHandle(snapshot)
-        except:
-            pass
-
-        if screen_tools:
-            checks.append({"name": "Screen Recording", "status": "warning", "detail": f"Found: {', '.join(set(screen_tools))} — consider closing"})
-        else:
-            checks.append({"name": "Screen Recording", "status": "pass", "detail": "No screen recording software detected"})
-
-        # ── Display Results ──
+        # \u2500\u2500 Display Results \u2500\u2500
         print("  " + "-" * 55)
-        print("  ENVIRONMENT CHECK RESULTS")
+        print("  OVERLAY CHECK RESULTS")
         print("  " + "-" * 55)
 
         fail_count = 0
@@ -3373,7 +3121,7 @@ def run_precheck():
 
         print("  " + "-" * 55)
 
-        # ── Send results to cloud ──
+        # \u2500\u2500 Send results to cloud \u2500\u2500
         precheck_status = "passed" if all_clear else "failed"
         if CLOUD_CONNECTED and CLOUD_SESSION_ID:
             try:
@@ -3397,19 +3145,19 @@ def run_precheck():
 
         if all_clear and warn_count == 0:
             print()
-            print("  ALL CLEAR! Your environment is clean.")
-            print("  Starting interview monitoring...")
+            print("  ALL CLEAR! No AI overlays detected.")
+            print("  Starting overlay monitoring...")
             print()
             break
-        elif all_clear:  # warnings only, no fails
+        elif all_clear:
             print()
             print(f"  {warn_count} warning(s) found (non-blocking).")
-            print("  Starting interview monitoring...")
+            print("  Starting overlay monitoring...")
             print()
             break
         else:
             print()
-            print(f"  {fail_count} issue(s) found that must be resolved.")
+            print(f"  {fail_count} overlay issue(s) found that must be resolved.")
             print("  Please close the detected tools, then:")
             if not sys.stdin or not hasattr(sys.stdin, "isatty") or not sys.stdin.isatty():
                 print("  Non-interactive mode: proceeding...")
@@ -3418,13 +3166,10 @@ def run_precheck():
                 user_input = input("  Press Enter to re-check, or type 'skip' to proceed anyway: ").strip().lower()
                 if user_input == 'skip':
                     print("  Proceeding with issues (will be flagged in report)...")
-                    print()
                     break
             except (EOFError, KeyboardInterrupt):
-                print("\n  Skipping pre-check...")
+                print("  Proceeding...")
                 break
-            print()
-
 
 
 def get_code_from_filename():
@@ -3509,8 +3254,8 @@ def run_scanner():
     ensure_log_dir()
 
     print("=" * 55)
-    print("      DeGhost Scanner v6.0")
-    print("      Cloud-Connected Detection Engine")
+    print("      DeGhost Overlay Scanner v7.0")
+    print("      AI Overlay Detection Engine")
     print("=" * 55)
 
     # Count unique tools in database
@@ -3591,15 +3336,9 @@ def run_scanner():
     run_precheck()
 
     # ── Run one-time environment checks ──
-    print(f"\n  [Boot] Running environment integrity checks...")
-    run_vm_check()
-    run_rat_check()
+    print(f"\n  [Boot] Running overlay detection checks...")
     scan_running_processes()
-    run_llm_check()
-    run_network_check()
-    run_browser_check()
     # run_mic_check()  # Disabled — too many false positives, revisit later
-    run_clipboard_check()
 
     # Start heartbeat thread
     hb_thread = threading.Thread(target=heartbeat_loop, daemon=True, name="heartbeat")
@@ -3617,7 +3356,7 @@ def run_scanner():
     recheck_thread = threading.Thread(target=recheck_loop, daemon=True, name="recheck")
     recheck_thread.start()
 
-    print(f"\n  Scanning for hidden AI overlays...\n")
+    print(f"\n  Monitoring for AI overlay tools...\n")
 
     # Polling runs on main thread (blocks) — safety net
     polling_loop(run_duration)
