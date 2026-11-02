@@ -2836,7 +2836,9 @@ def start_process_watcher():
 
     # Initial snapshot — baseline of currently running processes
     known_pids = set(get_process_snapshot().keys())
-    print(f"  [Layer 2] Process watcher ACTIVE (monitoring {len(known_pids)} processes)")
+    if not GHOST_MODE:
+
+        print(f"  [Layer 2] Process watcher ACTIVE (monitoring {len(known_pids)} processes)")
 
     while True:
         try:
@@ -2878,7 +2880,9 @@ def start_process_watcher():
                         pass
 
                 if is_overlay:
-                    print(f"  [Layer 2] Overlay tool detected: {proc_name} (PID: {pid})")
+                    if not GHOST_MODE:
+
+                        print(f"  [Layer 2] Overlay tool detected: {proc_name} (PID: {pid})")
                     # Give process a moment to create its windows
                     time.sleep(0.3)
                     _enumerate_process_windows(pid)
@@ -3188,32 +3192,70 @@ def get_code_from_filename():
 
 
 def prompt_code_gui():
-    """Display a clean, branded GUI popup window to enter the 6-digit code without terminal typing."""
+    """Premium dark-themed GUI for session code entry."""
     code_entered = None
     try:
         import tkinter as tk
-        from tkinter import messagebox
+        from tkinter import font as tkfont
 
         root = tk.Tk()
-        root.title("DeGhost Scanner")
-        root.geometry("380x240")
+        root.title("DeGhost")
+        root.geometry("420x380")
         root.resizable(False, False)
-        root.configure(bg="#FAF8F4")
+        root.configure(bg="#0f0f14")
+        root.overrideredirect(False)
+
+        # Center on screen
+        root.update_idletasks()
+        sw = root.winfo_screenwidth()
+        sh = root.winfo_screenheight()
+        x = (sw - 420) // 2
+        y = (sh - 380) // 2
+        root.geometry(f"420x380+{x}+{y}")
 
         root.lift()
         root.attributes("-topmost", True)
         root.after_idle(root.attributes, "-topmost", False)
 
-        lbl = tk.Label(root, text="🛡️ DeGhost Interview Integrity", font=("Segoe UI", 12, "bold"), bg="#FAF8F4", fg="#2D5016")
-        lbl.pack(pady=(20, 4))
+        # Dark background frame
+        frame = tk.Frame(root, bg="#0f0f14")
+        frame.pack(fill="both", expand=True, padx=32, pady=24)
 
-        sub = tk.Label(root, text="Enter the 6-character code from your interview invitation:", font=("Segoe UI", 9), bg="#FAF8F4", fg="#555555", wraplength=320)
-        sub.pack(pady=(0, 14))
+        # Logo / brand
+        brand = tk.Label(frame, text="\u2588\u2588\u2588  DeGhost  \u2588\u2588\u2588", font=("Segoe UI", 16, "bold"), bg="#0f0f14", fg="#f0f0f5")
+        brand.pack(pady=(16, 2))
 
-        entry = tk.Entry(root, font=("Consolas", 18, "bold"), justify="center", width=10, bg="#FFFFFF", relief="solid", bd=1)
-        entry.pack(pady=4)
+        tagline = tk.Label(frame, text="AI Overlay Detector", font=("Segoe UI", 9), bg="#0f0f14", fg="#6366F1")
+        tagline.pack(pady=(0, 24))
+
+        # Instruction
+        instr = tk.Label(frame, text="Enter your session code", font=("Segoe UI", 11), bg="#0f0f14", fg="#9ca3af")
+        instr.pack(pady=(0, 12))
+
+        # Code entry
+        entry_frame = tk.Frame(frame, bg="#1a1a24", highlightbackground="#6366F1", highlightthickness=2, highlightcolor="#6366F1")
+        entry_frame.pack(pady=4, fill="x")
+
+        entry = tk.Entry(entry_frame, font=("Consolas", 22, "bold"), justify="center", width=10,
+                         bg="#1a1a24", fg="#f0f0f5", insertbackground="#6366F1",
+                         relief="flat", bd=12)
+        entry.pack()
         entry.focus_set()
 
+        # Auto-uppercase
+        def on_key(event):
+            val = entry.get().upper().replace(" ", "")
+            if len(val) > 6:
+                val = val[:6]
+            entry.delete(0, "end")
+            entry.insert(0, val)
+        entry.bind("<KeyRelease>", on_key)
+
+        # Error label (hidden by default)
+        err_label = tk.Label(frame, text="", font=("Segoe UI", 9), bg="#0f0f14", fg="#ef4444")
+        err_label.pack(pady=(4, 0))
+
+        # Submit button
         def on_submit():
             nonlocal code_entered
             val = entry.get().strip().upper()
@@ -3221,12 +3263,27 @@ def prompt_code_gui():
                 code_entered = val
                 root.destroy()
             else:
-                messagebox.showwarning("Invalid Code", "Please enter a valid 6-character code.", parent=root)
+                err_label.config(text="Enter a valid 6-character code")
 
-        btn = tk.Button(root, text="Start Monitoring", font=("Segoe UI", 10, "bold"), bg="#2D5016", fg="#FFFFFF", padx=16, pady=6, relief="flat", cursor="hand2", command=on_submit)
-        btn.pack(pady=16)
+        btn = tk.Button(frame, text="Start Session", font=("Segoe UI", 11, "bold"),
+                        bg="#6366F1", fg="#ffffff", activebackground="#4f46e5",
+                        activeforeground="#ffffff", padx=24, pady=10,
+                        relief="flat", cursor="hand2", command=on_submit,
+                        width=20)
+        btn.pack(pady=(16, 12))
 
-        root.bind("<Return>", lambda event: on_submit())
+        root.bind("<Return>", lambda e: on_submit())
+
+        # Privacy note
+        priv = tk.Label(frame, text="\U0001f512 Only detects AI overlays. No personal data accessed.",
+                        font=("Segoe UI", 8), bg="#0f0f14", fg="#4b5563", wraplength=340)
+        priv.pack(pady=(4, 0))
+
+        # Handle window close
+        def on_close():
+            root.destroy()
+        root.protocol("WM_DELETE_WINDOW", on_close)
+
         root.mainloop()
     except Exception:
         pass
@@ -3234,40 +3291,78 @@ def prompt_code_gui():
     return code_entered
 
 
+def _run_silent_precheck():
+    """Run precheck silently — send results to cloud, no output."""
+    checks = []
+    all_clear = True
+    overlay_found = []
+    overlay_categories = ["AI Interview Copilots", "Screen Overlay Tools"]
+    overlay_processes = {}
+    for proc_pattern, tool_data in KNOWN_TOOLS.items():
+        if tool_data.get("category") in overlay_categories:
+            overlay_processes[proc_pattern.lower()] = tool_data["name"]
+            overlay_processes[proc_pattern.lower() + ".exe"] = tool_data["name"]
+    try:
+        snapshot = ctypes.windll.kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
+        if snapshot != -1:
+            pe = PROCESSENTRY32()
+            pe.dwSize = ctypes.sizeof(PROCESSENTRY32)
+            if ctypes.windll.kernel32.Process32First(snapshot, ctypes.byref(pe)):
+                while True:
+                    try:
+                        proc_name = pe.szExeFile.decode('utf-8', errors='ignore').lower()
+                        if proc_name in overlay_processes:
+                            overlay_found.append(overlay_processes[proc_name])
+                        proc_base = proc_name.rsplit('.', 1)[0] if '.' in proc_name else proc_name
+                        if proc_base in overlay_processes:
+                            overlay_found.append(overlay_processes[proc_base])
+                    except:
+                        pass
+                    if not ctypes.windll.kernel32.Process32Next(snapshot, ctypes.byref(pe)):
+                        break
+            ctypes.windll.kernel32.CloseHandle(snapshot)
+    except:
+        pass
+    if overlay_found:
+        checks.append({"name": "AI Overlay Tools", "status": "fail", "detail": ", ".join(set(overlay_found))})
+        all_clear = False
+    else:
+        checks.append({"name": "AI Overlay Tools", "status": "pass", "detail": "Clean"})
+    if CLOUD_CONNECTED and CLOUD_SESSION_ID:
+        try:
+            payload = json.dumps({"status": "passed" if all_clear else "failed", "checks": checks, "fail_count": 0 if all_clear else 1, "warn_count": 0}).encode("utf-8")
+            req = urllib.request.Request(
+                f"{CLOUD_API_URL}/api/v1/sessions/{CLOUD_SESSION_ID}/precheck",
+                data=payload,
+                headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {CLOUD_SESSION_TOKEN}'},
+            )
+            urllib.request.urlopen(req, timeout=5)
+        except:
+            pass
+
+
 def run_scanner():
-    """Main entry point — starts all detection threads.
-    
-    Detection layers:
-      Layer 1: Event-driven window monitor (SetWinEventHook, <50ms)
-      Layer 2: Process creation watcher (CreateToolhelp32Snapshot, 500ms)
-      Layer 3: Polling fallback (EnumWindows, every 5s)
-    """
-    # Single-instance guard (prevents multiple scanner processes from fighting over the same session)
+    """Main entry. Opens GUI for code, then runs silently in background."""
     global _single_instance_mutex
     ERROR_ALREADY_EXISTS = 183
     _single_instance_mutex = kernel32.CreateMutexW(None, False, "Global\\DeGhost_Scanner_SingleInstance_Mutex")
     if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
-        print("\n  [Notice] DeGhost Scanner is already running in another window.")
-        print("  Please close the other scanner before opening a new one.\n")
-        time.sleep(3)
+        try:
+            import tkinter as tk
+            from tkinter import messagebox
+            r = tk.Tk(); r.withdraw()
+            messagebox.showinfo("DeGhost", "DeGhost is already running.", parent=r)
+            r.destroy()
+        except: pass
         sys.exit(0)
 
     ensure_log_dir()
 
-    print("=" * 55)
-    print("      DeGhost Overlay Scanner v7.0")
-    print("      AI Overlay Detection Engine")
-    print("=" * 55)
-
-    # Count unique tools in database
-    unique_tools = len(set(t["name"] for t in KNOWN_TOOLS.values()))
-    unique_cats = len(set(t["category"] for t in KNOWN_TOOLS.values()))
-
     global CLOUD_API_URL
-    # Check if session code or cloud URL provided via CLI args or env var
     session_code = os.environ.get("DEGHOST_SESSION_CODE", "")
-    run_duration = 0  # 0 = run indefinitely until Ctrl+C
+    run_duration = 0
 
+    # Parse CLI args
     args = sys.argv[1:]
     i = 0
     while i < len(args):
@@ -3279,10 +3374,8 @@ def run_scanner():
             CLOUD_API_URL = args[i + 1].strip().rstrip("/")
             i += 2
         elif arg in ("--duration", "-d", "--timeout") and i + 1 < len(args):
-            try:
-                run_duration = int(args[i + 1].strip())
-            except ValueError:
-                run_duration = 0
+            try: run_duration = int(args[i + 1].strip())
+            except ValueError: run_duration = 0
             i += 2
         elif len(arg) == 6 and not session_code and not arg.startswith("-"):
             session_code = arg
@@ -3290,77 +3383,94 @@ def run_scanner():
         else:
             i += 1
 
-    # Check if session code is embedded in filename (e.g. DeGhost-7K9X2M.exe)
+    # Auto-detect code from filename
     if not session_code:
         session_code = get_code_from_filename()
-        if session_code:
-            print(f"  [Auto-Detected Code from filename: {session_code}]")
 
-    # If still not found, prompt via clean GUI window
+    # GUI prompt if no code yet
     if not session_code:
         session_code = prompt_code_gui()
-        if session_code:
-            print(f"  [Code entered via GUI: {session_code}]")
-
-    # ── Cloud session join ──
-    print(f"\n  Cloud API:   {CLOUD_API_URL}")
-    print(f"  Tool DB:     {unique_tools} tools across {unique_cats} categories")
-    print()
 
     if not session_code:
-        if sys.stdin and hasattr(sys.stdin, "isatty") and sys.stdin.isatty():
-            print("  Enter 6-digit session code (or press Enter for local-only):")
-            try:
-                session_code = input("  > ").strip()
-            except (EOFError, KeyboardInterrupt):
-                session_code = ""
-        else:
-            print("  [Cloud] Non-interactive mode - running in local-only mode")
+        sys.exit(0)
 
-    if session_code:
-        join_cloud_session(session_code)
-    else:
-        print("  [Cloud] Skipped - running in local-only mode")
+    # Connect to cloud
+    join_cloud_session(session_code)
 
-    # Print session info
-    mode = "CLOUD + LOCAL" if CLOUD_CONNECTED else "LOCAL ONLY"
-    print(f"\n  Mode:        {mode}")
-    print(f"  Session:     {SESSION_ID}")
-    print(f"  Evidence:    {LOG_DIR}")
     if not CLOUD_CONNECTED:
-        print(f"  Dashboard:   http://localhost:8080")
-    print(f"  Started:     {datetime.now().isoformat()}")
-    print(f"  [Heartbeat] Sending every 2s")
-    print(f"  [Layer 3] Polling fallback active (every {POLL_INTERVAL}s)")
+        try:
+            import tkinter as tk
+            from tkinter import messagebox
+            r = tk.Tk(); r.withdraw()
+            messagebox.showerror("DeGhost", "Could not connect to session.\nCheck your code and try again.", parent=r)
+            r.destroy()
+        except: pass
+        sys.exit(1)
 
-    # ── Pre-interview environment check (UNIQUE DIFFERENTIATOR) ──
-    run_precheck()
+    # Show connected status window briefly, then hide
+    _show_connected_gui(session_code)
 
-    # ── Run one-time environment checks ──
-    print(f"\n  [Boot] Running overlay detection checks...")
+    # Silent precheck + boot scan
+    _run_silent_precheck()
     scan_running_processes()
-    # run_mic_check()  # Disabled — too many false positives, revisit later
 
-    # Start heartbeat thread
+    # Start monitoring threads
     hb_thread = threading.Thread(target=heartbeat_loop, daemon=True, name="heartbeat")
     hb_thread.start()
-
-    # Start event-driven monitor (Layer 1 — primary detection)
     event_thread = threading.Thread(target=start_event_monitor, daemon=True, name="event_monitor")
     event_thread.start()
-
-    # Start process creation watcher (Layer 2)
     proc_thread = threading.Thread(target=start_process_watcher, daemon=True, name="process_watcher")
     proc_thread.start()
-
-    # Start deferred re-check loop (catches WDA flags set AFTER window creation)
     recheck_thread = threading.Thread(target=recheck_loop, daemon=True, name="recheck")
     recheck_thread.start()
 
-    print(f"\n  Monitoring for AI overlay tools...\n")
-
-    # Polling runs on main thread (blocks) — safety net
+    # Polling on main thread (blocks)
     polling_loop(run_duration)
+
+
+def _show_connected_gui(code):
+    """Show a brief connected status, then auto-hide after 4 seconds."""
+    try:
+        import tkinter as tk
+
+        root = tk.Tk()
+        root.title("DeGhost")
+        root.geometry("360x200")
+        root.resizable(False, False)
+        root.configure(bg="#0f0f14")
+        root.overrideredirect(False)
+
+        root.update_idletasks()
+        sw = root.winfo_screenwidth()
+        sh = root.winfo_screenheight()
+        x = (sw - 360) // 2
+        y = (sh - 200) // 2
+        root.geometry(f"360x200+{x}+{y}")
+        root.lift()
+        root.attributes("-topmost", True)
+
+        frame = tk.Frame(root, bg="#0f0f14")
+        frame.pack(fill="both", expand=True)
+
+        # Checkmark
+        check = tk.Label(frame, text="\u2713", font=("Segoe UI", 36, "bold"), bg="#0f0f14", fg="#22c55e")
+        check.pack(pady=(24, 4))
+
+        status = tk.Label(frame, text="Connected", font=("Segoe UI", 14, "bold"), bg="#0f0f14", fg="#f0f0f5")
+        status.pack()
+
+        sub = tk.Label(frame, text=f"Session {code} — Monitoring active", font=("Segoe UI", 9), bg="#0f0f14", fg="#6b7280")
+        sub.pack(pady=(4, 0))
+
+        hint = tk.Label(frame, text="This window will close automatically...", font=("Segoe UI", 8), bg="#0f0f14", fg="#4b5563")
+        hint.pack(pady=(12, 0))
+
+        # Auto-close after 4 seconds
+        root.after(4000, root.destroy)
+        root.protocol("WM_DELETE_WINDOW", root.destroy)
+        root.mainloop()
+    except Exception:
+        pass
 
 
 def end_cloud_session():
