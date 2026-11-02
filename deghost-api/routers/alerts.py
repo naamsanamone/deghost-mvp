@@ -169,6 +169,17 @@ async def ingest_alert(alert_data: AlertPayload, authorization: Optional[str] = 
     if not session_obj:
         raise HTTPException(status_code=404, detail="Session not found")
 
+    # Server-side dedup: skip if same tool_name already alerted for this session
+    if alert_data.tool_name:
+        existing = await db.execute(
+            select(Alert).where(
+                Alert.session_id == session_id,
+                Alert.tool_name == alert_data.tool_name,
+            ).limit(1)
+        )
+        if existing.scalar_one_or_none():
+            return {"status": "duplicate_skipped", "tool": alert_data.tool_name}
+
     # Auto-calculate severity from risk_score if not provided
     risk = alert_data.risk_score
     severity = alert_data.severity

@@ -336,7 +336,8 @@ alerted_pids = {}           # pid -> timestamp
 alerted_exes = {}           # file_hash -> timestamp
 alerted_exe_paths = {}      # exe_path -> timestamp
 alerted_tools = {}          # tool_name -> timestamp (prevents multi-process flood)
-DEDUP_WINDOW = 30           # seconds — allow re-detection after this
+DEDUP_WINDOW = 600          # seconds (10 min) PID-level dedup window
+_permanently_alerted_tools = set()  # tool names alerted this session (NEVER re-alert)
 _alert_lock = threading.Lock()  # Prevents race condition between detection threads
 
 # Pending re-check queue: windows recently created that need WDA re-checking
@@ -2789,35 +2790,36 @@ def scan_running_processes():
             if tool_info:
                 tool_name = tool_info["name"]
                 with _alert_lock:
-                    if pid not in alerted_pids:
-                        alerted_pids[pid] = now_t
-                        last_t = alerted_tools.get(tool_name, 0)
-                        if now_t - last_t >= DEDUP_WINDOW:
-                            alerted_tools[tool_name] = now_t
-                            risk_val = min(100, 50 + tool_info.get("risk_boost", 0))
-                            evidence = {
-                                "timestamp": datetime.now().isoformat(),
-                                "session_id": CLOUD_SESSION_ID or SESSION_ID,
-                                "alert_type": "PROCESS_DETECTED",
-                                "detection_method": "PROCESS_SCAN",
-                                "process_name": proc_name,
-                                "exe_path": exe_path_found or proc_name,
-                                "pid": pid,
-                                "risk_score": risk_val,
-                                "risk_level": get_risk_level(risk_val),
-                                "tool_name": tool_info["name"],
-                                "tool_category": tool_info.get("category", "Unknown"),
-                            }
-                            send_alert(evidence)
-                            session_events.append(evidence)
-                            print(f"\n{'='*55}")
-                            print(f"  [!!] ALERT: KNOWN TOOL DETECTED (RUNNING PROCESS)")
-                            print(f"{'='*55}")
-                            print(f"  Tool:         {tool_info['name']}")
-                            print(f"  Category:     {tool_info.get('category')}")
-                            print(f"  Process:      {proc_name} (PID: {pid})")
-                            print(f"  Risk Score:   {risk_val} ({get_risk_level(risk_val)})")
-                            print(f"{'='*55}\n")
+                    # Permanent tool-level dedup: once detected, never re-alert this session
+                    if tool_name in _permanently_alerted_tools:
+                        continue
+                    alerted_pids[pid] = now_t
+                    _permanently_alerted_tools.add(tool_name)
+                    alerted_tools[tool_name] = now_t
+                    risk_val = min(100, 50 + tool_info.get("risk_boost", 0))
+                    evidence = {
+                        "timestamp": datetime.now().isoformat(),
+                        "session_id": CLOUD_SESSION_ID or SESSION_ID,
+                        "alert_type": "PROCESS_DETECTED",
+                        "detection_method": "PROCESS_SCAN",
+                        "process_name": proc_name,
+                        "exe_path": exe_path_found or proc_name,
+                        "pid": pid,
+                        "risk_score": risk_val,
+                        "risk_level": get_risk_level(risk_val),
+                        "tool_name": tool_info["name"],
+                        "tool_category": tool_info.get("category", "Unknown"),
+                    }
+                    send_alert(evidence)
+                    session_events.append(evidence)
+                    print(f"\n{'='*55}")
+                    print(f"  [!!] OVERLAY DETECTED")
+                    print(f"{'='*55}")
+                    print(f"  Tool:         {tool_info['name']}")
+                    print(f"  Category:     {tool_info.get('category')}")
+                    print(f"  Process:      {proc_name} (PID: {pid})")
+                    print(f"  Risk Score:   {risk_val} ({get_risk_level(risk_val)})")
+                    print(f"{'='*55}\n")
     except Exception as e:
         print(f"  [Process Scan] Error: {e}")
 
@@ -2898,28 +2900,27 @@ def start_process_watcher():
                         now_t = time.time()
                         tool_name = tool_info["name"]
                         with _alert_lock:
-                            if pid not in alerted_pids:
+                            if tool_name in _permanently_alerted_tools:
+                                pass  # Already alerted this session
+                            else:
                                 alerted_pids[pid] = now_t
-                                # Deduplicate per tool name so multi-process apps don't flood 10+ alerts
-                                last_t = alerted_tools.get(tool_name, 0)
-                                if now_t - last_t >= DEDUP_WINDOW:
-                                    alerted_tools[tool_name] = now_t
-                                    evidence = {
-                                        "timestamp": datetime.now().isoformat(),
-                                        "session_id": CLOUD_SESSION_ID or SESSION_ID,
-                                        "alert_type": "PROCESS_DETECTED",
-                                        "detection_method": "PROCESS_WATCH",
-                                        "process_name": proc_name,
-                                        "exe_path": exe_path_for_match or "Unknown",
-                                        "pid": pid,
-                                        "risk_score": 50 + tool_info.get("risk_boost", 0),
-                                        "risk_level": "HIGH",
-                                        "tool_name": tool_info["name"],
-                                        "tool_category": tool_info.get("category"),
-                                    }
-                                    send_alert(evidence)
-                                    session_events.append(evidence)
-
+                                _permanently_alerted_tools.add(tool_name)
+                                alerted_tools[tool_name] = now_t
+                                evidence = {
+                                    "timestamp": datetime.now().isoformat(),
+                                    "session_id": CLOUD_SESSION_ID or SESSION_ID,
+                                    "alert_type": "PROCESS_DETECTED",
+                                    "detection_method": "PROCESS_WATCH",
+                                    "process_name": proc_name,
+                                    "exe_path": exe_path_for_match or "Unknown",
+                                    "pid": pid,
+                                    "risk_score": 50 + tool_info.get("risk_boost", 0),
+                                    "risk_level": "HIGH",
+                                    "tool_name": tool_info["name"],
+                                    "tool_category": tool_info.get("category"),
+                                }
+                                send_alert(evidence)
+                                session_events.append(evidence)
             # Update baseline
             known_pids = current_pids
 
