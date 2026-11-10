@@ -1130,8 +1130,7 @@ def send_heartbeat():
             if resp_data.get("session_status") in ("completed", "ended", "cancelled"):
                 global _session_ended
                 if not _session_ended:
-                    _session_ended = True
-                    _on_session_ended()
+                    _session_ended = True  # Signal main thread to exit
         except Exception:
             _retry_queue.append(("/api/v1/heartbeat", heartbeat_data))
             if len(_retry_queue) > 500:
@@ -1510,17 +1509,20 @@ def recheck_loop():
 def polling_loop(duration=0):
     """Polling fallback: EnumWindows overlay scan every N seconds.
     Runs periodic process scan every ~30s for new overlay tools.
-    If duration > 0, cleanly exits after specified seconds."""
+    If duration > 0, cleanly exits after specified seconds.
+    Also exits when _session_ended is set by heartbeat thread."""
     start_time = time.time()
     while True:
+        # Check if session was ended by interviewer
+        if _session_ended:
+            break
         if duration > 0 and (time.time() - start_time) >= duration:
-            print(f"\n  [Scanner] Duration limit reached ({duration}s). Exiting.")
             break
         try:
             scan_windows()
             scan_running_processes()
-        except Exception as e:
-            print(f"[POLL] Error: {e}")
+        except Exception:
+            pass
         time.sleep(POLL_INTERVAL)
 
 
@@ -1826,6 +1828,18 @@ def _stop_tray_icon():
             user32.DestroyWindow(_tray_hwnd)
             _tray_hwnd = None
         _tray_icon = None
+    except Exception:
+        pass
+
+
+def _release_mutex():
+    """Release the single-instance mutex so new instances can start."""
+    global _single_instance_mutex
+    try:
+        if _single_instance_mutex:
+            kernel32.ReleaseMutex(_single_instance_mutex)
+            kernel32.CloseHandle(_single_instance_mutex)
+            _single_instance_mutex = None
     except Exception:
         pass
 
