@@ -1895,6 +1895,7 @@ def _on_session_ended():
             except Exception:
                 pass
             _stop_tray_icon()
+            _release_mutex()
             end_cloud_session()
             save_session_summary()
             os._exit(0)
@@ -1905,6 +1906,7 @@ def _on_session_ended():
     except Exception:
         # If GUI fails, just exit silently
         _stop_tray_icon()
+        _release_mutex()
         end_cloud_session()
         save_session_summary()
         os._exit(0)
@@ -1952,9 +1954,6 @@ def run_scanner():
         else:
             i += 1
 
-    # Auto-detect code from filename
-    if not session_code:
-        session_code = get_code_from_filename()
 
     # GUI prompt if no code yet
     if not session_code:
@@ -1995,6 +1994,10 @@ def run_scanner():
 
     # Polling on main thread (blocks)
     polling_loop(run_duration)
+
+    # If session was ended by interviewer, show notification from main thread
+    if _session_ended:
+        _on_session_ended()  # Shows popup, releases mutex, exits
 
 
 def _show_connected_gui(code):
@@ -2072,6 +2075,7 @@ def end_cloud_session():
 
 # Register atexit handler so Python exits cleanly notify the cloud
 import atexit
+atexit.register(_release_mutex)
 atexit.register(end_cloud_session)
 atexit.register(save_session_summary)
 
@@ -2079,6 +2083,7 @@ atexit.register(save_session_summary)
 PHANDLER_ROUTINE = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.DWORD)
 
 def _win_console_ctrl_handler(dwCtrlType):
+    _release_mutex()
     end_cloud_session()
     save_session_summary()
     return False
@@ -2099,6 +2104,7 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"\n[Scanner] Exited: {e}")
     finally:
+        _release_mutex()
         end_cloud_session()
         save_session_summary()
         print(f"[Scanner] Total alerts this session: {len(session_events)}")
