@@ -1473,7 +1473,7 @@ async def candidate_join_page(request: Request, code: str):
 async def download_scanner_exe(code: str = None):
     """Download the standalone DeGhost Scanner executable with optional embedded session code in filename."""
     clean_code = code.strip().upper() if code else ""
-    dl_filename = f"DeGhost-{clean_code}.exe" if clean_code else "DeGhost-Scanner.exe"
+    dl_filename = "DeGhost-Scanner.exe"  # Always generic — code entered via GUI
 
     remote_url = os.environ.get("SCANNER_DOWNLOAD_URL", "").strip()
     if remote_url:

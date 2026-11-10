@@ -338,6 +338,10 @@ alerted_exe_paths = {}      # exe_path -> timestamp
 alerted_tools = {}          # tool_name -> timestamp (prevents multi-process flood)
 DEDUP_WINDOW = 600          # seconds (10 min) PID-level dedup window
 _permanently_alerted_tools = set()  # tool names alerted this session (NEVER re-alert)
+
+_session_ended = False  # Set True when server signals session end
+
+_tray_icon = None  # pystray Icon instance (system tray)
 _alert_lock = threading.Lock()  # Prevents race condition between detection threads
 
 # Pending re-check queue: windows recently created that need WDA re-checking
@@ -1108,9 +1112,30 @@ def send_heartbeat():
         "detected_platform": detect_interview_platform(),
     }
 
-    # Send to cloud API
+    # Send to cloud API and check session status
     if CLOUD_CONNECTED:
-        _send_to_cloud("/api/v1/heartbeat", heartbeat_data)
+        try:
+            payload = json.dumps(heartbeat_data).encode('utf-8')
+            req = urllib.request.Request(
+                f"{CLOUD_API_URL}/api/v1/heartbeat",
+                data=payload,
+                headers={
+                    'Content-Type': 'application/json',
+                    'Authorization': f'Bearer {CLOUD_SESSION_TOKEN}',
+                },
+            )
+            resp = urllib.request.urlopen(req, timeout=5)
+            resp_data = json.loads(resp.read().decode('utf-8', errors='replace'))
+            # Check if server signals session has ended
+            if resp_data.get("session_status") in ("completed", "ended", "cancelled"):
+                global _session_ended
+                if not _session_ended:
+                    _session_ended = True
+                    _on_session_ended()
+        except Exception:
+            _retry_queue.append(("/api/v1/heartbeat", heartbeat_data))
+            if len(_retry_queue) > 500:
+                _retry_queue.pop(0)
         # Flush retry queue on heartbeat cycle
         _flush_retry_queue()
 
@@ -1509,18 +1534,6 @@ def heartbeat_loop():
         time.sleep(2)
 
 
-def get_code_from_filename():
-    """Extract session code from the executable or script filename (e.g. DeGhost-7K9X2M.exe)."""
-    try:
-        import re
-        target = sys.executable if getattr(sys, "frozen", False) else sys.argv[0]
-        fname = os.path.basename(target)
-        m = re.search(r'[-_]([A-Za-z0-9]{6})\.(exe|py)', fname, re.IGNORECASE)
-        if m:
-            return m.group(1).upper()
-    except Exception:
-        pass
-    return None
 
 
 def prompt_code_gui():
@@ -1671,6 +1684,216 @@ def _run_silent_precheck():
             urllib.request.urlopen(req, timeout=5)
         except:
             pass
+
+
+# ═══════════════════════════════════════════
+#  System Tray Icon (Pure Win32 — No Dependencies)
+# ═══════════════════════════════════════════
+
+# Win32 Shell_NotifyIcon constants
+NIF_ICON = 0x00000002
+NIF_TIP = 0x00000004
+NIF_INFO = 0x00000010
+NIM_ADD = 0x00000000
+NIM_MODIFY = 0x00000001
+NIM_DELETE = 0x00000002
+NIIF_INFO = 0x00000001
+
+class NOTIFYICONDATA(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.DWORD),
+        ("hWnd", wintypes.HWND),
+        ("uID", wintypes.UINT),
+        ("uFlags", wintypes.UINT),
+        ("uCallbackMessage", wintypes.UINT),
+        ("hIcon", wintypes.HICON),
+        ("szTip", wintypes.WCHAR * 128),
+        ("dwState", wintypes.DWORD),
+        ("dwStateMask", wintypes.DWORD),
+        ("szInfo", wintypes.WCHAR * 256),
+        ("uVersion", wintypes.UINT),
+        ("szInfoTitle", wintypes.WCHAR * 64),
+        ("dwInfoFlags", wintypes.DWORD),
+    ]
+
+_tray_nid = None
+_tray_hwnd = None
+
+def _start_tray_icon(session_code):
+    """Add a system tray icon using pure Win32 Shell_NotifyIcon."""
+    global _tray_nid, _tray_hwnd, _tray_icon
+    try:
+        shell32 = ctypes.windll.shell32
+
+        # Get a system icon (shield icon IDI_SHIELD = 32518, or app icon)
+        try:
+            hicon = user32.LoadIconW(None, 32518)  # IDI_SHIELD
+        except Exception:
+            hicon = user32.LoadIconW(None, 32512)  # IDI_APPLICATION fallback
+
+        # Create a hidden message window for the tray icon
+        WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_long, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+
+        def _tray_wndproc(hwnd, msg, wparam, lparam):
+            return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
+
+        _tray_wndproc_ref = WNDPROC(_tray_wndproc)
+        _tray_icon = _tray_wndproc_ref  # prevent GC
+
+        class WNDCLASSEXW(ctypes.Structure):
+            _fields_ = [
+                ("cbSize", wintypes.UINT),
+                ("style", wintypes.UINT),
+                ("lpfnWndProc", WNDPROC),
+                ("cbClsExtra", ctypes.c_int),
+                ("cbWndExtra", ctypes.c_int),
+                ("hInstance", wintypes.HINSTANCE),
+                ("hIcon", wintypes.HICON),
+                ("hCursor", wintypes.HANDLE),
+                ("hbrBackground", wintypes.HANDLE),
+                ("lpszMenuName", wintypes.LPCWSTR),
+                ("lpszClassName", wintypes.LPCWSTR),
+                ("hIconSm", wintypes.HICON),
+            ]
+
+        wc = WNDCLASSEXW()
+        wc.cbSize = ctypes.sizeof(WNDCLASSEXW)
+        wc.lpfnWndProc = _tray_wndproc_ref
+        wc.hInstance = kernel32.GetModuleHandleW(None)
+        wc.lpszClassName = "DeGhostTrayClass"
+        user32.RegisterClassExW(ctypes.byref(wc))
+
+        _tray_hwnd = user32.CreateWindowExW(
+            0, "DeGhostTrayClass", "DeGhost Tray", 0,
+            0, 0, 0, 0, None, None, wc.hInstance, None
+        )
+
+        nid = NOTIFYICONDATA()
+        nid.cbSize = ctypes.sizeof(NOTIFYICONDATA)
+        nid.hWnd = _tray_hwnd
+        nid.uID = 1001
+        nid.uFlags = NIF_ICON | NIF_TIP | NIF_INFO
+        nid.hIcon = hicon
+        tip = f"DeGhost — Monitoring Active ({session_code})"
+        nid.szTip = tip[:127]
+        nid.szInfo = f"DeGhost is monitoring your session.\nSession: {session_code}"[:255]
+        nid.szInfoTitle = "DeGhost Active"[:63]
+        nid.dwInfoFlags = NIIF_INFO
+
+        shell32.Shell_NotifyIconW(NIM_ADD, ctypes.byref(nid))
+        _tray_nid = nid
+    except Exception:
+        pass
+
+
+def _update_tray_tooltip(text):
+    """Update the tray icon tooltip text."""
+    global _tray_nid
+    try:
+        if _tray_nid:
+            shell32 = ctypes.windll.shell32
+            _tray_nid.uFlags = NIF_TIP
+            _tray_nid.szTip = text[:127]
+            shell32.Shell_NotifyIconW(NIM_MODIFY, ctypes.byref(_tray_nid))
+    except Exception:
+        pass
+
+
+def _show_tray_balloon(title, message):
+    """Show a balloon notification from the tray icon."""
+    global _tray_nid
+    try:
+        if _tray_nid:
+            shell32 = ctypes.windll.shell32
+            _tray_nid.uFlags = NIF_INFO
+            _tray_nid.szInfo = message[:255]
+            _tray_nid.szInfoTitle = title[:63]
+            _tray_nid.dwInfoFlags = NIIF_INFO
+            shell32.Shell_NotifyIconW(NIM_MODIFY, ctypes.byref(_tray_nid))
+    except Exception:
+        pass
+
+
+def _stop_tray_icon():
+    """Remove the system tray icon."""
+    global _tray_nid, _tray_hwnd, _tray_icon
+    try:
+        if _tray_nid:
+            shell32 = ctypes.windll.shell32
+            shell32.Shell_NotifyIconW(NIM_DELETE, ctypes.byref(_tray_nid))
+            _tray_nid = None
+        if _tray_hwnd:
+            user32.DestroyWindow(_tray_hwnd)
+            _tray_hwnd = None
+        _tray_icon = None
+    except Exception:
+        pass
+
+
+def _on_session_ended():
+    """Called when the server signals the interview session has ended.
+    Shows a notification popup and gracefully shuts down."""
+    # Update tray icon
+    _update_tray_tooltip("DeGhost — Session Ended")
+    _show_tray_balloon("Session Complete", "Your interview monitoring has ended.")
+
+    # Show session end notification
+    try:
+        import tkinter as tk
+
+        root = tk.Tk()
+        root.title("DeGhost")
+        root.geometry("380x220")
+        root.resizable(False, False)
+        root.configure(bg="#0f0f14")
+
+        root.update_idletasks()
+        sw = root.winfo_screenwidth()
+        sh = root.winfo_screenheight()
+        x = (sw - 380) // 2
+        y = (sh - 220) // 2
+        root.geometry(f"380x220+{x}+{y}")
+        root.lift()
+        root.attributes("-topmost", True)
+
+        frame = tk.Frame(root, bg="#0f0f14")
+        frame.pack(fill="both", expand=True)
+
+        # Session ended icon
+        icon = tk.Label(frame, text="\u2714", font=("Segoe UI", 36, "bold"), bg="#0f0f14", fg="#22c55e")
+        icon.pack(pady=(20, 4))
+
+        title = tk.Label(frame, text="Session Complete", font=("Segoe UI", 14, "bold"), bg="#0f0f14", fg="#f0f0f5")
+        title.pack()
+
+        msg = tk.Label(frame, text="Your interview monitoring has ended.\nYou can close this window.",
+                       font=("Segoe UI", 10), bg="#0f0f14", fg="#9ca3af", justify="center")
+        msg.pack(pady=(8, 0))
+
+        hint = tk.Label(frame, text="This window will close in 10 seconds...",
+                        font=("Segoe UI", 8), bg="#0f0f14", fg="#4b5563")
+        hint.pack(pady=(12, 0))
+
+        # Auto-close after 10 seconds then exit process
+        def _close_and_exit():
+            try:
+                root.destroy()
+            except Exception:
+                pass
+            _stop_tray_icon()
+            end_cloud_session()
+            save_session_summary()
+            os._exit(0)
+
+        root.after(10000, _close_and_exit)
+        root.protocol("WM_DELETE_WINDOW", _close_and_exit)
+        root.mainloop()
+    except Exception:
+        # If GUI fails, just exit silently
+        _stop_tray_icon()
+        end_cloud_session()
+        save_session_summary()
+        os._exit(0)
 
 
 def run_scanner():

@@ -315,4 +315,11 @@ async def ingest_heartbeat(heartbeat_data: HeartbeatPayload, authorization: Opti
             }
         })
 
-    return {"status": "ok"}
+    # Return session status so scanner can detect session end
+    session_status = "unknown"
+    if session_id:
+        result2 = await db.execute(select(Session).where(Session.id == session_id))
+        s = result2.scalar_one_or_none()
+        if s:
+            session_status = s.status or "unknown"
+    return {"status": "ok", "session_status": session_status}

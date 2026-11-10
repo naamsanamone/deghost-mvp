@@ -14,16 +14,14 @@
     .dg-step-text p { font-size: 12px; color: var(--text-muted, #6b7280); margin: 0; line-height: 1.4; }
     .dg-download-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 16px; font-size: 15px; font-weight: 600; border-radius: 12px; border: none; cursor: pointer; text-decoration: none; transition: all 0.2s; background: #6366F1; color: #fff; }
     .dg-download-btn:hover { background: #4f46e5; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(99,102,241,0.3); }
-    .dg-code-box { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 20px; border-radius: 10px; font-family: 'JetBrains Mono', monospace; font-size: 13px; border: 1.5px dashed rgba(99,102,241,0.25); margin: 16px 0; }
-    .dg-code-val { font-size: 20px; font-weight: 700; letter-spacing: 6px; color: #6366F1; }
-    .dg-copy-btn { background: none; border: 1px solid var(--border-color, rgba(99,102,241,0.15)); border-radius: 6px; padding: 4px 10px; font-size: 11px; cursor: pointer; color: #6366F1; font-family: inherit; transition: all 0.15s; }
-    .dg-copy-btn:hover { background: rgba(99,102,241,0.08); }
     .dg-privacy { display: flex; gap: 10px; align-items: flex-start; padding: 14px 20px; border-radius: 10px; background: var(--bg-tertiary, rgba(99,102,241,0.04)); font-size: 11.5px; color: var(--text-muted, #6b7280); line-height: 1.5; margin-top: 20px; }
     .dg-error-card { text-align: center; padding: 48px 32px; }
     .dg-form-card { padding: 40px 32px; }
     .dg-session-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--border-color, rgba(99,102,241,0.08)); }
     .dg-session-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted, #6b7280); margin-bottom: 3px; }
     .dg-session-val { font-size: 14px; font-weight: 600; }
+    .dg-note { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-radius: 10px; background: rgba(99,102,241,0.06); font-size: 12px; color: var(--text-secondary, #9ca3af); margin-top: 16px; }
+    .dg-note i { flex-shrink: 0; color: #6366F1; }
 </style>
 
 <div class="dg-hero">
@@ -75,30 +73,29 @@
                     <div class="dg-step">
                         <div class="dg-step-num">2</div>
                         <div class="dg-step-text">
-                            <h4>Enter your session code</h4>
-                            <p>Open the file and enter the code shown below.</p>
+                            <h4>Open & enter your session code</h4>
+                            <p>Run the file. A window will ask for the code sent in your invite email.</p>
                         </div>
                     </div>
                     <div class="dg-step">
                         <div class="dg-step-num">3</div>
                         <div class="dg-step-text">
                             <h4>Start your interview</h4>
-                            <p>It runs silently in the background. Nothing else to do.</p>
+                            <p>It runs silently in the background. Look for the <strong>shield icon</strong> in your system tray.</p>
                         </div>
                     </div>
                 </div>
 
-                <!-- Download -->
-                <a href="/download/scanner?code={{ session.code }}" class="dg-download-btn">
+                <!-- Download (generic EXE — no code in filename) -->
+                <a href="/download/scanner" class="dg-download-btn">
                     <i data-lucide="download" style="width:18px;height:18px"></i>
                     Download DeGhost
                 </a>
 
-                <!-- Code -->
-                <div class="dg-code-box">
-                    <span style="color:var(--text-muted,#6b7280);font-size:12px">CODE</span>
-                    <span class="dg-code-val">{{ session.code }}</span>
-                    <button class="dg-copy-btn" onclick="navigator.clipboard.writeText('{{ session.code }}'); this.innerText='Copied!'; setTimeout(() => this.innerText='Copy', 1500)">Copy</button>
+                <!-- Note about code -->
+                <div class="dg-note">
+                    <i data-lucide="info" style="width:16px;height:16px"></i>
+                    <span>Your session code was sent to your email. Enter it after launching DeGhost.</span>
                 </div>
 
                 <!-- Privacy -->
