@@ -139,6 +139,7 @@ async def _auto_migrate(conn):
             "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS flag_reason VARCHAR;",
             "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS flagged_at TIMESTAMP;",
             "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS observer_notes TEXT;",
+            "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS ended_by VARCHAR;",
             # Defaults backfill
             "UPDATE users SET role = 'admin' WHERE role IS NULL;",
             "UPDATE orgs SET plan = 'starter' WHERE plan IS NULL;",
@@ -175,6 +176,7 @@ async def _auto_migrate(conn):
             ("sessions", "flag_reason", "VARCHAR"),
             ("sessions", "flagged_at", "TIMESTAMP"),
             ("sessions", "observer_notes", "TEXT"),
+            ("sessions", "ended_by", "VARCHAR"),
         ]
         for tbl, col, col_def in sqlite_cols:
             try:
