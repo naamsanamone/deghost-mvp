@@ -1539,70 +1539,120 @@ def heartbeat_loop():
 
 
 def prompt_code_gui():
-    """Premium dark-themed GUI for session code entry."""
+    """Premium dark-themed borderless GUI for session code entry. Centered & draggable."""
     code_entered = None
     try:
         import tkinter as tk
-        from tkinter import font as tkfont
+
+        BG = "#0c0c12"
+        CARD = "#14141e"
+        ACCENT = "#6366F1"
+        ACCENT_HOVER = "#818cf8"
+        TEXT = "#f0f0f5"
+        SUBTEXT = "#9ca3af"
+        DIM = "#4b5563"
+        BORDER = "#1e1e2e"
+        ERR = "#ef4444"
+        W, H = 440, 420
 
         root = tk.Tk()
         root.title("DeGhost")
-        root.geometry("420x380")
-        root.resizable(False, False)
-        root.configure(bg="#0f0f14")
-        root.overrideredirect(False)
+        root.overrideredirect(True)  # Borderless
+        root.configure(bg=BG)
+        root.attributes("-topmost", True)
 
         # Center on screen
         root.update_idletasks()
-        sw = root.winfo_screenwidth()
-        sh = root.winfo_screenheight()
-        x = (sw - 420) // 2
-        y = (sh - 380) // 2
-        root.geometry(f"420x380+{x}+{y}")
+        sx = (root.winfo_screenwidth() - W) // 2
+        sy = (root.winfo_screenheight() - H) // 2
+        root.geometry(f"{W}x{H}+{sx}+{sy}")
 
-        root.lift()
-        root.attributes("-topmost", True)
-        root.after_idle(root.attributes, "-topmost", False)
+        # ── Drag support ──
+        _drag = {"x": 0, "y": 0}
+        def _on_press(e):
+            _drag["x"], _drag["y"] = e.x, e.y
+        def _on_drag(e):
+            root.geometry(f"+{root.winfo_x() + e.x - _drag['x']}+{root.winfo_y() + e.y - _drag['y']}")
 
-        # Dark background frame
-        frame = tk.Frame(root, bg="#0f0f14")
-        frame.pack(fill="both", expand=True, padx=32, pady=24)
+        # ── Outer border frame ──
+        outer = tk.Frame(root, bg=BORDER, bd=0)
+        outer.pack(fill="both", expand=True, padx=1, pady=1)
 
-        # Logo / brand
-        brand = tk.Label(frame, text="\u2588\u2588\u2588  DeGhost  \u2588\u2588\u2588", font=("Segoe UI", 16, "bold"), bg="#0f0f14", fg="#f0f0f5")
-        brand.pack(pady=(16, 2))
+        # ── Custom title bar ──
+        titlebar = tk.Frame(outer, bg=CARD, height=36)
+        titlebar.pack(fill="x")
+        titlebar.pack_propagate(False)
+        titlebar.bind("<Button-1>", _on_press)
+        titlebar.bind("<B1-Motion>", _on_drag)
 
-        tagline = tk.Label(frame, text="AI Overlay Detector", font=("Segoe UI", 9), bg="#0f0f14", fg="#6366F1")
-        tagline.pack(pady=(0, 24))
+        tb_icon = tk.Label(titlebar, text="\U0001f6e1", font=("Segoe UI", 10), bg=CARD, fg=ACCENT)
+        tb_icon.pack(side="left", padx=(12, 4))
+        tb_icon.bind("<Button-1>", _on_press)
+        tb_icon.bind("<B1-Motion>", _on_drag)
 
-        # Instruction
-        instr = tk.Label(frame, text="Enter your session code", font=("Segoe UI", 11), bg="#0f0f14", fg="#9ca3af")
-        instr.pack(pady=(0, 12))
+        tb_title = tk.Label(titlebar, text="DeGhost", font=("Segoe UI", 10, "bold"), bg=CARD, fg=TEXT)
+        tb_title.pack(side="left")
+        tb_title.bind("<Button-1>", _on_press)
+        tb_title.bind("<B1-Motion>", _on_drag)
 
-        # Code entry
-        entry_frame = tk.Frame(frame, bg="#1a1a24", highlightbackground="#6366F1", highlightthickness=2, highlightcolor="#6366F1")
-        entry_frame.pack(pady=4, fill="x")
+        close_btn = tk.Label(titlebar, text="\u2715", font=("Segoe UI", 10), bg=CARD, fg=DIM,
+                             cursor="hand2", padx=12)
+        close_btn.pack(side="right")
+        close_btn.bind("<Enter>", lambda e: close_btn.config(fg=ERR))
+        close_btn.bind("<Leave>", lambda e: close_btn.config(fg=DIM))
+        close_btn.bind("<Button-1>", lambda e: root.destroy())
 
-        entry = tk.Entry(entry_frame, font=("Consolas", 22, "bold"), justify="center", width=10,
-                         bg="#1a1a24", fg="#f0f0f5", insertbackground="#6366F1",
-                         relief="flat", bd=12)
+        # ── Separator ──
+        tk.Frame(outer, bg=BORDER, height=1).pack(fill="x")
+
+        # ── Main content ──
+        body = tk.Frame(outer, bg=BG)
+        body.pack(fill="both", expand=True)
+
+        content_frame = tk.Frame(body, bg=BG)
+        content_frame.pack(expand=True)
+
+        # Brand
+        brand_frame = tk.Frame(content_frame, bg=BG)
+        brand_frame.pack(pady=(28, 0))
+        tk.Label(brand_frame, text="\u2588\u2588", font=("Consolas", 14, "bold"), bg=BG, fg=ACCENT).pack(side="left")
+        tk.Label(brand_frame, text="  DeGhost  ", font=("Segoe UI", 18, "bold"), bg=BG, fg=TEXT).pack(side="left")
+        tk.Label(brand_frame, text="\u2588\u2588", font=("Consolas", 14, "bold"), bg=BG, fg=ACCENT).pack(side="left")
+
+        tk.Label(content_frame, text="AI Overlay Detector", font=("Segoe UI", 9), bg=BG, fg=ACCENT).pack(pady=(2, 20))
+
+        # Divider
+        tk.Frame(content_frame, bg=BORDER, height=1, width=200).pack(pady=(0, 20))
+
+        tk.Label(content_frame, text="Enter your session code", font=("Segoe UI", 11), bg=BG, fg=SUBTEXT).pack(pady=(0, 10))
+
+        # Code entry card
+        entry_card = tk.Frame(content_frame, bg=CARD, highlightbackground=ACCENT,
+                              highlightthickness=2, highlightcolor=ACCENT_HOVER)
+        entry_card.pack(padx=40, fill="x")
+
+        entry = tk.Entry(entry_card, font=("Consolas", 24, "bold"), justify="center", width=10,
+                         bg=CARD, fg=TEXT, insertbackground=ACCENT, relief="flat", bd=14)
         entry.pack()
         entry.focus_set()
 
-        # Auto-uppercase
+        # Auto-uppercase & limit
         def on_key(event):
-            val = entry.get().upper().replace(" ", "")
-            if len(val) > 6:
-                val = val[:6]
+            val = entry.get().upper().replace(" ", "")[:6]
             entry.delete(0, "end")
             entry.insert(0, val)
+            # Enable/disable button
+            if len(val) == 6 and val.isalnum():
+                btn.config(bg=ACCENT, state="normal")
+            else:
+                btn.config(bg="#3d3d6b", state="normal")
         entry.bind("<KeyRelease>", on_key)
 
-        # Error label (hidden by default)
-        err_label = tk.Label(frame, text="", font=("Segoe UI", 9), bg="#0f0f14", fg="#ef4444")
-        err_label.pack(pady=(4, 0))
+        # Error label
+        err_label = tk.Label(content_frame, text="", font=("Segoe UI", 9), bg=BG, fg=ERR)
+        err_label.pack(pady=(6, 0))
 
-        # Submit button
+        # Submit
         def on_submit():
             nonlocal code_entered
             val = entry.get().strip().upper()
@@ -1611,33 +1661,27 @@ def prompt_code_gui():
                 root.destroy()
             else:
                 err_label.config(text="Enter a valid 6-character code")
+                entry.focus_set()
 
-        btn = tk.Button(frame, text="Start Session", font=("Segoe UI", 11, "bold"),
-                        bg="#6366F1", fg="#ffffff", activebackground="#4f46e5",
+        btn = tk.Button(content_frame, text="Start Session", font=("Segoe UI", 11, "bold"),
+                        bg=ACCENT, fg="#ffffff", activebackground="#4f46e5",
                         activeforeground="#ffffff", padx=24, pady=10,
-                        relief="flat", cursor="hand2", command=on_submit,
-                        width=20)
-        btn.pack(pady=(16, 12))
+                        relief="flat", cursor="hand2", command=on_submit, width=22,
+                        borderwidth=0)
+        btn.pack(pady=(10, 12))
 
         root.bind("<Return>", lambda e: on_submit())
 
-        # Privacy note
-        priv = tk.Label(frame, text="\U0001f512 Only detects AI overlays. No personal data accessed.",
-                        font=("Segoe UI", 8), bg="#0f0f14", fg="#4b5563", wraplength=340)
-        priv.pack(pady=(4, 0))
+        # Privacy
+        tk.Label(content_frame, text="\U0001f512 Only detects AI overlays. No personal data accessed.",
+                 font=("Segoe UI", 8), bg=BG, fg=DIM, wraplength=340).pack(pady=(2, 16))
 
-        # Handle window close
-        def on_close():
-            root.destroy()
-        root.protocol("WM_DELETE_WINDOW", on_close)
-
+        root.protocol("WM_DELETE_WINDOW", root.destroy)
         root.mainloop()
     except Exception:
         pass
 
     return code_entered
-
-
 def _run_silent_precheck():
     """Run precheck silently — send results to cloud, no output."""
     checks = []
@@ -1845,50 +1889,90 @@ def _release_mutex():
 
 
 def _on_session_ended():
-    """Called when the server signals the interview session has ended.
-    Shows a notification popup and gracefully shuts down."""
-    # Update tray icon
-    _update_tray_tooltip("DeGhost — Session Ended")
+    """Premium borderless session-ended notification. Centered & draggable. Auto-closes in 10s."""
+    _update_tray_tooltip("DeGhost \u2014 Session Ended")
     _show_tray_balloon("Session Complete", "Your interview monitoring has ended.")
 
-    # Show session end notification
     try:
         import tkinter as tk
 
+        BG = "#0c0c12"
+        CARD = "#14141e"
+        ACCENT = "#6366F1"
+        TEXT = "#f0f0f5"
+        SUBTEXT = "#9ca3af"
+        DIM = "#4b5563"
+        BORDER = "#1e1e2e"
+        GREEN = "#22c55e"
+        W, H = 420, 300
+
         root = tk.Tk()
         root.title("DeGhost")
-        root.geometry("380x220")
-        root.resizable(False, False)
-        root.configure(bg="#0f0f14")
-
-        root.update_idletasks()
-        sw = root.winfo_screenwidth()
-        sh = root.winfo_screenheight()
-        x = (sw - 380) // 2
-        y = (sh - 220) // 2
-        root.geometry(f"380x220+{x}+{y}")
-        root.lift()
+        root.overrideredirect(True)
+        root.configure(bg=BG)
         root.attributes("-topmost", True)
 
-        frame = tk.Frame(root, bg="#0f0f14")
-        frame.pack(fill="both", expand=True)
+        root.update_idletasks()
+        sx = (root.winfo_screenwidth() - W) // 2
+        sy = (root.winfo_screenheight() - H) // 2
+        root.geometry(f"{W}x{H}+{sx}+{sy}")
 
-        # Session ended icon
-        icon = tk.Label(frame, text="\u2714", font=("Segoe UI", 36, "bold"), bg="#0f0f14", fg="#22c55e")
-        icon.pack(pady=(20, 4))
+        _drag = {"x": 0, "y": 0}
+        def _on_press(e):
+            _drag["x"], _drag["y"] = e.x, e.y
+        def _on_drag(e):
+            root.geometry(f"+{root.winfo_x() + e.x - _drag['x']}+{root.winfo_y() + e.y - _drag['y']}")
 
-        title = tk.Label(frame, text="Session Complete", font=("Segoe UI", 14, "bold"), bg="#0f0f14", fg="#f0f0f5")
-        title.pack()
+        outer = tk.Frame(root, bg=BORDER, bd=0)
+        outer.pack(fill="both", expand=True, padx=1, pady=1)
 
-        msg = tk.Label(frame, text="Your interview monitoring has ended.\nYou can close this window.",
-                       font=("Segoe UI", 10), bg="#0f0f14", fg="#9ca3af", justify="center")
-        msg.pack(pady=(8, 0))
+        titlebar = tk.Frame(outer, bg=CARD, height=36)
+        titlebar.pack(fill="x")
+        titlebar.pack_propagate(False)
+        titlebar.bind("<Button-1>", _on_press)
+        titlebar.bind("<B1-Motion>", _on_drag)
 
-        hint = tk.Label(frame, text="This window will close in 10 seconds...",
-                        font=("Segoe UI", 8), bg="#0f0f14", fg="#4b5563")
-        hint.pack(pady=(12, 0))
+        tb_icon = tk.Label(titlebar, text="\U0001f6e1", font=("Segoe UI", 10), bg=CARD, fg=ACCENT)
+        tb_icon.pack(side="left", padx=(12, 4))
+        tb_icon.bind("<Button-1>", _on_press)
+        tb_icon.bind("<B1-Motion>", _on_drag)
 
-        # Auto-close after 10 seconds then exit process
+        tb_title = tk.Label(titlebar, text="DeGhost", font=("Segoe UI", 10, "bold"), bg=CARD, fg=TEXT)
+        tb_title.pack(side="left")
+        tb_title.bind("<Button-1>", _on_press)
+        tb_title.bind("<B1-Motion>", _on_drag)
+
+        close_lbl = tk.Label(titlebar, text="\u2715", font=("Segoe UI", 10), bg=CARD, fg=DIM,
+                             cursor="hand2", padx=12)
+        close_lbl.pack(side="right")
+
+        tk.Frame(outer, bg=BORDER, height=1).pack(fill="x")
+
+        body = tk.Frame(outer, bg=BG)
+        body.pack(fill="both", expand=True)
+        content_frame = tk.Frame(body, bg=BG)
+        content_frame.pack(expand=True)
+
+        # Green success ring
+        ring = tk.Frame(content_frame, bg=GREEN, width=72, height=72,
+                        highlightbackground=GREEN, highlightthickness=2)
+        ring.pack(pady=(20, 0))
+        ring.pack_propagate(False)
+        inner_ring = tk.Frame(ring, bg=BG, width=64, height=64)
+        inner_ring.place(relx=0.5, rely=0.5, anchor="center")
+        tk.Label(inner_ring, text="\u2714", font=("Segoe UI", 28, "bold"), bg=BG, fg=GREEN).place(relx=0.5, rely=0.5, anchor="center")
+
+        tk.Label(content_frame, text="Session Complete", font=("Segoe UI", 16, "bold"), bg=BG, fg=TEXT).pack(pady=(14, 2))
+
+        tk.Label(content_frame, text="Your interview monitoring has ended.\nYou can close this window.",
+                 font=("Segoe UI", 10), bg=BG, fg=SUBTEXT, justify="center").pack(pady=(4, 0))
+
+        # Countdown
+        countdown_var = tk.StringVar(value="Closing in 10s...")
+        tk.Label(content_frame, textvariable=countdown_var, font=("Segoe UI", 8), bg=BG, fg=DIM).pack(pady=(12, 16))
+
+        remaining = [10]
+
         def _close_and_exit():
             try:
                 root.destroy()
@@ -1900,18 +1984,26 @@ def _on_session_ended():
             save_session_summary()
             os._exit(0)
 
-        root.after(10000, _close_and_exit)
+        def tick():
+            remaining[0] -= 1
+            if remaining[0] <= 0:
+                _close_and_exit()
+                return
+            countdown_var.set(f"Closing in {remaining[0]}s...")
+            root.after(1000, tick)
+        root.after(1000, tick)
+
+        close_lbl.bind("<Enter>", lambda e: close_lbl.config(fg="#ef4444"))
+        close_lbl.bind("<Leave>", lambda e: close_lbl.config(fg=DIM))
+        close_lbl.bind("<Button-1>", lambda e: _close_and_exit())
         root.protocol("WM_DELETE_WINDOW", _close_and_exit)
         root.mainloop()
     except Exception:
-        # If GUI fails, just exit silently
         _stop_tray_icon()
         _release_mutex()
         end_cloud_session()
         save_session_summary()
         os._exit(0)
-
-
 def run_scanner():
     """Main entry. Opens GUI for code, then runs silently in background."""
     global _single_instance_mutex
@@ -1920,10 +2012,33 @@ def run_scanner():
     if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
         try:
             import tkinter as tk
-            from tkinter import messagebox
-            r = tk.Tk(); r.withdraw()
-            messagebox.showinfo("DeGhost", "DeGhost is already running.", parent=r)
-            r.destroy()
+            BG, CARD, ACCENT, TEXT, DIM, BORDER = "#0c0c12", "#14141e", "#6366F1", "#f0f0f5", "#4b5563", "#1e1e2e"
+            W, H = 380, 200
+            r = tk.Tk(); r.overrideredirect(True); r.configure(bg=BG); r.attributes("-topmost", True)
+            r.update_idletasks()
+            r.geometry(f"{W}x{H}+{(r.winfo_screenwidth()-W)//2}+{(r.winfo_screenheight()-H)//2}")
+            _d = {"x": 0, "y": 0}
+            def _p(e): _d["x"], _d["y"] = e.x, e.y
+            def _m(e): r.geometry(f"+{r.winfo_x()+e.x-_d['x']}+{r.winfo_y()+e.y-_d['y']}")
+            o = tk.Frame(r, bg=BORDER); o.pack(fill="both", expand=True, padx=1, pady=1)
+            tb = tk.Frame(o, bg=CARD, height=36); tb.pack(fill="x"); tb.pack_propagate(False)
+            tb.bind("<Button-1>", _p); tb.bind("<B1-Motion>", _m)
+            tk.Label(tb, text="\U0001f6e1", font=("Segoe UI", 10), bg=CARD, fg=ACCENT).pack(side="left", padx=(12,4))
+            tk.Label(tb, text="DeGhost", font=("Segoe UI", 10, "bold"), bg=CARD, fg=TEXT).pack(side="left")
+            cb = tk.Label(tb, text="\u2715", font=("Segoe UI", 10), bg=CARD, fg=DIM, cursor="hand2", padx=12)
+            cb.pack(side="right"); cb.bind("<Button-1>", lambda e: r.destroy())
+            tk.Frame(o, bg=BORDER, height=1).pack(fill="x")
+            bd = tk.Frame(o, bg=BG); bd.pack(fill="both", expand=True)
+            cf = tk.Frame(bd, bg=BG); cf.pack(expand=True)
+            tk.Label(cf, text="\u26A0", font=("Segoe UI", 28), bg=BG, fg="#f59e0b").pack(pady=(16, 4))
+            tk.Label(cf, text="Already Running", font=("Segoe UI", 14, "bold"), bg=BG, fg=TEXT).pack()
+            tk.Label(cf, text="DeGhost is already active in another session.", font=("Segoe UI", 9), bg=BG, fg="#9ca3af").pack(pady=(4, 0))
+            btn = tk.Button(cf, text="OK", font=("Segoe UI", 10, "bold"), bg=ACCENT, fg="#fff",
+                            activebackground="#4f46e5", relief="flat", cursor="hand2", width=12,
+                            command=r.destroy, borderwidth=0, padx=8, pady=6)
+            btn.pack(pady=(12, 16))
+            r.protocol("WM_DELETE_WINDOW", r.destroy)
+            r.mainloop()
         except: pass
         sys.exit(0)
 
@@ -1968,10 +2083,35 @@ def run_scanner():
     if not CLOUD_CONNECTED:
         try:
             import tkinter as tk
-            from tkinter import messagebox
-            r = tk.Tk(); r.withdraw()
-            messagebox.showerror("DeGhost", "Could not connect to session.\nCheck your code and try again.", parent=r)
-            r.destroy()
+            BG, CARD, ACCENT, TEXT, DIM, BORDER = "#0c0c12", "#14141e", "#6366F1", "#f0f0f5", "#4b5563", "#1e1e2e"
+            ERR = "#ef4444"
+            W, H = 400, 220
+            r = tk.Tk(); r.overrideredirect(True); r.configure(bg=BG); r.attributes("-topmost", True)
+            r.update_idletasks()
+            r.geometry(f"{W}x{H}+{(r.winfo_screenwidth()-W)//2}+{(r.winfo_screenheight()-H)//2}")
+            _d = {"x": 0, "y": 0}
+            def _p(e): _d["x"], _d["y"] = e.x, e.y
+            def _m(e): r.geometry(f"+{r.winfo_x()+e.x-_d['x']}+{r.winfo_y()+e.y-_d['y']}")
+            o = tk.Frame(r, bg=BORDER); o.pack(fill="both", expand=True, padx=1, pady=1)
+            tb = tk.Frame(o, bg=CARD, height=36); tb.pack(fill="x"); tb.pack_propagate(False)
+            tb.bind("<Button-1>", _p); tb.bind("<B1-Motion>", _m)
+            tk.Label(tb, text="\U0001f6e1", font=("Segoe UI", 10), bg=CARD, fg=ACCENT).pack(side="left", padx=(12,4))
+            tk.Label(tb, text="DeGhost", font=("Segoe UI", 10, "bold"), bg=CARD, fg=TEXT).pack(side="left")
+            cb = tk.Label(tb, text="\u2715", font=("Segoe UI", 10), bg=CARD, fg=DIM, cursor="hand2", padx=12)
+            cb.pack(side="right"); cb.bind("<Button-1>", lambda e: r.destroy())
+            tk.Frame(o, bg=BORDER, height=1).pack(fill="x")
+            bd = tk.Frame(o, bg=BG); bd.pack(fill="both", expand=True)
+            cf = tk.Frame(bd, bg=BG); cf.pack(expand=True)
+            tk.Label(cf, text="\u2716", font=("Segoe UI", 28), bg=BG, fg=ERR).pack(pady=(16, 4))
+            tk.Label(cf, text="Connection Failed", font=("Segoe UI", 14, "bold"), bg=BG, fg=TEXT).pack()
+            tk.Label(cf, text="Could not connect to session.\nCheck your code and try again.",
+                     font=("Segoe UI", 9), bg=BG, fg="#9ca3af", justify="center").pack(pady=(4, 0))
+            btn = tk.Button(cf, text="Try Again", font=("Segoe UI", 10, "bold"), bg=ACCENT, fg="#fff",
+                            activebackground="#4f46e5", relief="flat", cursor="hand2", width=12,
+                            command=r.destroy, borderwidth=0, padx=8, pady=6)
+            btn.pack(pady=(12, 16))
+            r.protocol("WM_DELETE_WINDOW", r.destroy)
+            r.mainloop()
         except: pass
         sys.exit(1)
 
@@ -2001,50 +2141,111 @@ def run_scanner():
 
 
 def _show_connected_gui(code):
-    """Show a brief connected status, then auto-hide after 4 seconds."""
+    """Premium borderless connected-status window. Centered & draggable. Auto-closes in 4s."""
     try:
         import tkinter as tk
 
+        BG = "#0c0c12"
+        CARD = "#14141e"
+        ACCENT = "#6366F1"
+        TEXT = "#f0f0f5"
+        SUBTEXT = "#9ca3af"
+        DIM = "#4b5563"
+        BORDER = "#1e1e2e"
+        GREEN = "#22c55e"
+        W, H = 420, 280
+
         root = tk.Tk()
         root.title("DeGhost")
-        root.geometry("360x200")
-        root.resizable(False, False)
-        root.configure(bg="#0f0f14")
-        root.overrideredirect(False)
-
-        root.update_idletasks()
-        sw = root.winfo_screenwidth()
-        sh = root.winfo_screenheight()
-        x = (sw - 360) // 2
-        y = (sh - 200) // 2
-        root.geometry(f"360x200+{x}+{y}")
-        root.lift()
+        root.overrideredirect(True)
+        root.configure(bg=BG)
         root.attributes("-topmost", True)
 
-        frame = tk.Frame(root, bg="#0f0f14")
-        frame.pack(fill="both", expand=True)
+        root.update_idletasks()
+        sx = (root.winfo_screenwidth() - W) // 2
+        sy = (root.winfo_screenheight() - H) // 2
+        root.geometry(f"{W}x{H}+{sx}+{sy}")
 
-        # Checkmark
-        check = tk.Label(frame, text="\u2713", font=("Segoe UI", 36, "bold"), bg="#0f0f14", fg="#22c55e")
-        check.pack(pady=(24, 4))
+        # Drag
+        _drag = {"x": 0, "y": 0}
+        def _on_press(e):
+            _drag["x"], _drag["y"] = e.x, e.y
+        def _on_drag(e):
+            root.geometry(f"+{root.winfo_x() + e.x - _drag['x']}+{root.winfo_y() + e.y - _drag['y']}")
 
-        status = tk.Label(frame, text="Connected", font=("Segoe UI", 14, "bold"), bg="#0f0f14", fg="#f0f0f5")
-        status.pack()
+        outer = tk.Frame(root, bg=BORDER, bd=0)
+        outer.pack(fill="both", expand=True, padx=1, pady=1)
 
-        sub = tk.Label(frame, text=f"Session {code} — Monitoring active", font=("Segoe UI", 9), bg="#0f0f14", fg="#6b7280")
-        sub.pack(pady=(4, 0))
+        # Title bar
+        titlebar = tk.Frame(outer, bg=CARD, height=36)
+        titlebar.pack(fill="x")
+        titlebar.pack_propagate(False)
+        titlebar.bind("<Button-1>", _on_press)
+        titlebar.bind("<B1-Motion>", _on_drag)
 
-        hint = tk.Label(frame, text="This window will close automatically...", font=("Segoe UI", 8), bg="#0f0f14", fg="#4b5563")
-        hint.pack(pady=(12, 0))
+        tb_icon = tk.Label(titlebar, text="\U0001f6e1", font=("Segoe UI", 10), bg=CARD, fg=ACCENT)
+        tb_icon.pack(side="left", padx=(12, 4))
+        tb_icon.bind("<Button-1>", _on_press)
+        tb_icon.bind("<B1-Motion>", _on_drag)
 
-        # Auto-close after 4 seconds
-        root.after(4000, root.destroy)
+        tb_title = tk.Label(titlebar, text="DeGhost", font=("Segoe UI", 10, "bold"), bg=CARD, fg=TEXT)
+        tb_title.pack(side="left")
+        tb_title.bind("<Button-1>", _on_press)
+        tb_title.bind("<B1-Motion>", _on_drag)
+
+        close_btn = tk.Label(titlebar, text="\u2715", font=("Segoe UI", 10), bg=CARD, fg=DIM,
+                             cursor="hand2", padx=12)
+        close_btn.pack(side="right")
+        close_btn.bind("<Enter>", lambda e: close_btn.config(fg="#ef4444"))
+        close_btn.bind("<Leave>", lambda e: close_btn.config(fg=DIM))
+        close_btn.bind("<Button-1>", lambda e: root.destroy())
+
+        tk.Frame(outer, bg=BORDER, height=1).pack(fill="x")
+
+        body = tk.Frame(outer, bg=BG)
+        body.pack(fill="both", expand=True)
+        content_frame = tk.Frame(body, bg=BG)
+        content_frame.pack(expand=True)
+
+        # Green success ring
+        ring = tk.Frame(content_frame, bg=GREEN, width=72, height=72,
+                        highlightbackground=GREEN, highlightthickness=2)
+        ring.pack(pady=(20, 0))
+        ring.pack_propagate(False)
+        inner_ring = tk.Frame(ring, bg=BG, width=64, height=64)
+        inner_ring.place(relx=0.5, rely=0.5, anchor="center")
+        tk.Label(inner_ring, text="\u2713", font=("Segoe UI", 28, "bold"), bg=BG, fg=GREEN).place(relx=0.5, rely=0.5, anchor="center")
+
+        tk.Label(content_frame, text="Connected", font=("Segoe UI", 16, "bold"), bg=BG, fg=TEXT).pack(pady=(12, 2))
+
+        # Status badge
+        badge = tk.Frame(content_frame, bg="#132b1a")
+        badge.pack(pady=(4, 0))
+        tk.Label(badge, text="\u25cf", font=("Segoe UI", 8), bg="#132b1a", fg=GREEN).pack(side="left", padx=(10, 4))
+        tk.Label(badge, text=f"Session {code} — Monitoring Active", font=("Segoe UI", 9),
+                 bg="#132b1a", fg=GREEN).pack(side="left", padx=(0, 10), pady=4)
+
+        tk.Label(content_frame, text="Look for the shield icon in your system tray",
+                 font=("Segoe UI", 8), bg=BG, fg=DIM).pack(pady=(12, 0))
+
+        # Countdown
+        countdown_var = tk.StringVar(value="Closing in 4s...")
+        tk.Label(content_frame, textvariable=countdown_var, font=("Segoe UI", 8), bg=BG, fg=DIM).pack(pady=(4, 12))
+
+        remaining = [4]
+        def tick():
+            remaining[0] -= 1
+            if remaining[0] <= 0:
+                root.destroy()
+                return
+            countdown_var.set(f"Closing in {remaining[0]}s...")
+            root.after(1000, tick)
+        root.after(1000, tick)
+
         root.protocol("WM_DELETE_WINDOW", root.destroy)
         root.mainloop()
     except Exception:
         pass
-
-
 def end_cloud_session():
     """Notify cloud API that the session has ended."""
     global CLOUD_CONNECTED
