@@ -69,7 +69,10 @@
                             <th>Flag</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="sessions-tbody"
+                             hx-get="/web/dashboard/sessions-table"
+                             hx-trigger="every 5s"
+                             hx-swap="innerHTML">
                         {% for s in sessions %}
                         <tr>
                             <td style="padding-left:12px" onclick="event.stopPropagation()">

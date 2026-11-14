@@ -370,6 +370,30 @@ async def dashboard(request: Request):
     })
 
 
+
+
+@router.get("/web/dashboard/sessions-table", response_class=HTMLResponse)
+async def dashboard_sessions_table(request: Request):
+    """HTMX partial: returns just the session table rows for live refresh."""
+    user = await get_web_user(request)
+    if not user:
+        return HTMLResponse("")
+
+    async with async_session_maker() as db:
+        result = await db.execute(select(Session).where(Session.org_id == user.org_id).order_by(Session.started_at.desc()))
+        sessions = result.scalars().all()
+
+        for s in sessions:
+            count_result = await db.execute(select(func.count(Alert.id)).where(Alert.session_id == s.id))
+            s._alert_count = count_result.scalar() or 0
+            tools_result = await db.execute(
+                select(distinct(Alert.tool_name)).where(Alert.session_id == s.id, Alert.tool_name.isnot(None))
+            )
+            s._overlay_tools = [t for t in tools_result.scalars().all() if t]
+
+    return render(request, "partials/dashboard_rows.html", {"sessions": sessions})
+
+
 # ── Create Session ──
 
 @router.get("/web/sessions/new", response_class=HTMLResponse)

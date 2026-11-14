@@ -1,0 +1,54 @@
+{% for s in sessions %}
+<tr>
+    <td style="padding-left:12px" onclick="event.stopPropagation()">
+        <input type="checkbox" value="{{ s.id }}" x-model="selected" style="cursor:pointer;accent-color:var(--accent)">
+    </td>
+    <td style="cursor:pointer" onclick="window.location='/web/sessions/{{ s.id }}'">
+        <code style="font-family:var(--font-mono);color:var(--accent-green)">{{ s.code }}</code>
+    </td>
+    <td style="cursor:pointer" onclick="window.location='/web/sessions/{{ s.id }}'">
+        <strong>{{ s.candidate_name or '\u2014' }}</strong>
+        {% if s.position %}<div style="font-size:var(--text-xs);color:var(--text-muted)">{{ s.position }}</div>{% endif %}
+    </td>
+    <td>
+        {% if s.status == 'active' %}
+            <span class="status-dot live">Live</span>
+        {% elif s.status == 'completed' %}
+            <span class="status-dot completed">Completed</span>
+        {% elif s.status == 'scheduled' %}
+            <span class="status-dot scheduled">Scheduled</span>
+        {% else %}
+            <span class="status-dot pending">{{ s.status|default('Pending')|title }}</span>
+        {% endif %}
+    </td>
+    <td>
+        {% if s._overlay_tools is defined and s._overlay_tools|length > 0 %}
+            <span style="display:inline-flex;align-items:center;gap:4px;background:rgba(239,68,68,0.1);color:#EF4444;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600">
+                <span style="width:6px;height:6px;border-radius:50%;background:#EF4444;box-shadow:0 0 6px rgba(239,68,68,0.5)"></span>
+                Detected
+            </span>
+        {% elif s.status in ['completed', 'active'] %}
+            <span style="display:inline-flex;align-items:center;gap:4px;background:rgba(16,185,129,0.1);color:#10B981;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600">
+                <span style="width:6px;height:6px;border-radius:50%;background:#10B981"></span>
+                Clean
+            </span>
+        {% else %}
+            <span style="color:var(--text-muted);font-size:12px">\u2014</span>
+        {% endif %}
+    </td>
+    <td>
+        {% if s._overlay_tools is defined and s._overlay_tools|length > 0 %}
+            {% for tool in s._overlay_tools %}
+            <span style="display:inline-block;background:rgba(239,68,68,0.08);color:#EF4444;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:500;margin:1px">{{ tool }}</span>
+            {% endfor %}
+        {% else %}
+            <span style="color:var(--text-muted);font-size:12px">\u2014</span>
+        {% endif %}
+    </td>
+    <td>
+        {% if s.flagged %}
+            <span style="color:#EF4444;font-size:14px" title="Flagged">\u2691</span>
+        {% endif %}
+    </td>
+</tr>
+{% endfor %}
