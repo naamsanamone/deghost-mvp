@@ -323,3 +323,40 @@ async def ingest_heartbeat(heartbeat_data: HeartbeatPayload, authorization: Opti
         if s:
             session_status = s.status or "unknown"
     return {"status": "ok", "session_status": session_status}
+
+# ── Candidate-initiated Session End ──
+
+@router.post("/sessions/{session_id}/candidate-end")
+async def candidate_end_session(session_id: str, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_db)):
+    """Allow candidate's scanner to end the session. Requires valid session token."""
+    token_payload = await get_session_from_token(authorization, db)
+    if not token_payload:
+        raise HTTPException(status_code=401, detail="Valid session token required")
+
+    # Verify token matches session
+    token_session_id = token_payload.get("session_id")
+    if token_session_id and token_session_id != session_id:
+        raise HTTPException(status_code=403, detail="Token does not match session")
+
+    result = await db.execute(select(Session).where(Session.id == session_id))
+    session = result.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    if session.status == "active":
+        session.status = "completed"
+        session.ended_at = datetime.utcnow()
+        session.ended_by = "candidate"
+        await db.commit()
+
+        # Clear heartbeat tracking
+        clear_heartbeat(session_id)
+
+        # Broadcast to dashboard
+        await manager.broadcast(str(session_id), {
+            "event": "session_ended",
+            "data": {"ended_by": "candidate", "session_id": session_id}
+        })
+
+    return {"status": "ok", "session_status": session.status}
+

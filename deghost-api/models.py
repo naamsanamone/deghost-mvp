@@ -41,7 +41,8 @@ class Session(Base):
     integrity_score = Column(Integer, default=100)
     consent_given_at = Column(DateTime, nullable=True)
     started_at = Column(DateTime, default=get_utc_now)
-    ended_at = Column(DateTime, nullable=True)
+    ended_at = Column(DateTime, nullable=True)
+    ended_by = Column(String, nullable=True)  # "interviewer" or "candidate"
     precheck_passed = Column(String, nullable=True)  # 'passed', 'failed', None
     precheck_results = Column(Text, nullable=True)   # JSON string of check results
     precheck_at = Column(DateTime, nullable=True)

@@ -340,6 +340,7 @@ DEDUP_WINDOW = 600          # seconds (10 min) PID-level dedup window
 _permanently_alerted_tools = set()  # tool names alerted this session (NEVER re-alert)
 
 _session_ended = False  # Set True when server signals session end
+_session_ended_by = ""  # "interviewer" or "candidate"
 
 _tray_icon = None  # pystray Icon instance (system tray)
 _alert_lock = threading.Lock()  # Prevents race condition between detection threads
@@ -1889,10 +1890,45 @@ def _release_mutex():
 
 
 def _on_session_ended():
-    """Premium borderless session-ended notification. Centered & draggable. Auto-closes in 10s."""
-    _update_tray_tooltip("DeGhost \u2014 Session Ended")
+    """Called when session ends. Updates pill UI — does NOT exit."""
+    global _session_ended, _session_ended_by
+    _session_ended = True
+    if not _session_ended_by:
+        _session_ended_by = "interviewer"
+    _update_tray_tooltip("DeGhost — Session Ended")
     _show_tray_balloon("Session Complete", "Your interview monitoring has ended.")
+    # Pill UI update is handled by _pill_check_state() via root.after()
 
+
+def _candidate_end_session():
+    """Candidate-initiated session end. Calls server API."""
+    global _session_ended, _session_ended_by
+    if _session_ended:
+        return
+    _session_ended = True
+    _session_ended_by = "candidate"
+    try:
+        payload = json.dumps({"session_id": CLOUD_SESSION_ID}).encode('utf-8')
+        req = urllib.request.Request(
+            f"{CLOUD_API_URL}/api/v1/sessions/{CLOUD_SESSION_ID}/candidate-end",
+            data=payload,
+            headers={
+                'Content-Type': 'application/json',
+                'Authorization': f'Bearer {CLOUD_SESSION_TOKEN}',
+            },
+            method='POST',
+        )
+        urllib.request.urlopen(req, timeout=5)
+    except Exception:
+        pass
+
+
+_pill_root = None  # Global reference to pill Tk root
+
+def _create_floating_pill(session_code):
+    """Create persistent floating status pill. Runs Tk mainloop on main thread.
+    Shows connected/ended status. Candidate can end session via button."""
+    global _pill_root
     try:
         import tkinter as tk
 
@@ -1900,80 +1936,102 @@ def _on_session_ended():
         CARD = "#14141e"
         ACCENT = "#6366F1"
         TEXT = "#f0f0f5"
-        SUBTEXT = "#9ca3af"
         DIM = "#4b5563"
         BORDER = "#1e1e2e"
         GREEN = "#22c55e"
-        W, H = 420, 300
+        RED = "#ef4444"
+        W, H = 370, 52
 
         root = tk.Tk()
+        _pill_root = root
         root.title("DeGhost")
         root.overrideredirect(True)
         root.configure(bg=BG)
         root.attributes("-topmost", True)
+        root.attributes("-alpha", 0.95)
 
+        # Position: bottom-right corner
         root.update_idletasks()
-        sx = (root.winfo_screenwidth() - W) // 2
-        sy = (root.winfo_screenheight() - H) // 2
+        sx = root.winfo_screenwidth() - W - 20
+        sy = root.winfo_screenheight() - H - 60
         root.geometry(f"{W}x{H}+{sx}+{sy}")
 
+        # Drag support
         _drag = {"x": 0, "y": 0}
         def _on_press(e):
             _drag["x"], _drag["y"] = e.x, e.y
         def _on_drag(e):
             root.geometry(f"+{root.winfo_x() + e.x - _drag['x']}+{root.winfo_y() + e.y - _drag['y']}")
 
+        # Outer border
         outer = tk.Frame(root, bg=BORDER, bd=0)
         outer.pack(fill="both", expand=True, padx=1, pady=1)
+        outer.bind("<Button-1>", _on_press)
+        outer.bind("<B1-Motion>", _on_drag)
 
-        titlebar = tk.Frame(outer, bg=CARD, height=36)
-        titlebar.pack(fill="x")
-        titlebar.pack_propagate(False)
-        titlebar.bind("<Button-1>", _on_press)
-        titlebar.bind("<B1-Motion>", _on_drag)
+        # Main row
+        row = tk.Frame(outer, bg=CARD)
+        row.pack(fill="both", expand=True)
+        row.bind("<Button-1>", _on_press)
+        row.bind("<B1-Motion>", _on_drag)
 
-        tb_icon = tk.Label(titlebar, text="\U0001f6e1", font=("Segoe UI", 10), bg=CARD, fg=ACCENT)
-        tb_icon.pack(side="left", padx=(12, 4))
-        tb_icon.bind("<Button-1>", _on_press)
-        tb_icon.bind("<B1-Motion>", _on_drag)
+        # Shield icon
+        shield = tk.Label(row, text="\U0001f6e1", font=("Segoe UI", 11), bg=CARD, fg=ACCENT)
+        shield.pack(side="left", padx=(10, 2))
+        shield.bind("<Button-1>", _on_press)
+        shield.bind("<B1-Motion>", _on_drag)
 
-        tb_title = tk.Label(titlebar, text="DeGhost", font=("Segoe UI", 10, "bold"), bg=CARD, fg=TEXT)
-        tb_title.pack(side="left")
-        tb_title.bind("<Button-1>", _on_press)
-        tb_title.bind("<B1-Motion>", _on_drag)
+        # Brand
+        brand = tk.Label(row, text="DeGhost", font=("Segoe UI", 10, "bold"), bg=CARD, fg=TEXT)
+        brand.pack(side="left", padx=(0, 6))
+        brand.bind("<Button-1>", _on_press)
+        brand.bind("<B1-Motion>", _on_drag)
 
-        close_lbl = tk.Label(titlebar, text="\u2715", font=("Segoe UI", 10), bg=CARD, fg=DIM,
-                             cursor="hand2", padx=12)
-        close_lbl.pack(side="right")
+        # Separator
+        tk.Frame(row, bg=BORDER, width=1).pack(side="left", fill="y", padx=4, pady=8)
 
-        tk.Frame(outer, bg=BORDER, height=1).pack(fill="x")
+        # Status dot
+        status_dot = tk.Label(row, text="\u25cf", font=("Segoe UI", 9), bg=CARD, fg=GREEN)
+        status_dot.pack(side="left", padx=(4, 3))
 
-        body = tk.Frame(outer, bg=BG)
-        body.pack(fill="both", expand=True)
-        content_frame = tk.Frame(body, bg=BG)
-        content_frame.pack(expand=True)
+        # Status text
+        status_label = tk.Label(row, text="Connected", font=("Segoe UI", 9, "bold"), bg=CARD, fg=GREEN)
+        status_label.pack(side="left")
 
-        # Green success ring
-        ring = tk.Frame(content_frame, bg=GREEN, width=72, height=72,
-                        highlightbackground=GREEN, highlightthickness=2)
-        ring.pack(pady=(20, 0))
-        ring.pack_propagate(False)
-        inner_ring = tk.Frame(ring, bg=BG, width=64, height=64)
-        inner_ring.place(relx=0.5, rely=0.5, anchor="center")
-        tk.Label(inner_ring, text="\u2714", font=("Segoe UI", 28, "bold"), bg=BG, fg=GREEN).place(relx=0.5, rely=0.5, anchor="center")
+        # Session code
+        code_label = tk.Label(row, text=f" {session_code}", font=("Consolas", 9), bg=CARD, fg=DIM)
+        code_label.pack(side="left", padx=(4, 0))
 
-        tk.Label(content_frame, text="Session Complete", font=("Segoe UI", 16, "bold"), bg=BG, fg=TEXT).pack(pady=(14, 2))
+        # End / Close button
+        btn_text = tk.StringVar(value="End")
+        def _on_btn_click():
+            if _session_ended:
+                # Close button — exit process
+                _cleanup_and_exit()
+            else:
+                # End session
+                _candidate_end_session()
+                # UI update will happen via _pill_check_state
 
-        tk.Label(content_frame, text="Your interview monitoring has ended.\nYou can close this window.",
-                 font=("Segoe UI", 10), bg=BG, fg=SUBTEXT, justify="center").pack(pady=(4, 0))
+        btn = tk.Button(row, textvariable=btn_text, font=("Segoe UI", 8, "bold"),
+                        bg="#2a2a3a", fg=DIM, activebackground="#3a3a4a",
+                        activeforeground=TEXT, relief="flat", cursor="hand2",
+                        command=_on_btn_click, borderwidth=0, padx=10, pady=2)
+        btn.pack(side="right", padx=(0, 8))
 
-        # Countdown
-        countdown_var = tk.StringVar(value="Closing in 10s...")
-        tk.Label(content_frame, textvariable=countdown_var, font=("Segoe UI", 8), bg=BG, fg=DIM).pack(pady=(12, 16))
+        # Hover effects for End button
+        def _btn_enter(e):
+            if not _session_ended:
+                btn.config(bg=RED, fg="#fff")
+            else:
+                btn.config(bg=ACCENT, fg="#fff")
+        def _btn_leave(e):
+            btn.config(bg="#2a2a3a", fg=DIM)
+        btn.bind("<Enter>", _btn_enter)
+        btn.bind("<Leave>", _btn_leave)
 
-        remaining = [10]
-
-        def _close_and_exit():
+        def _cleanup_and_exit():
+            """Clean shutdown from pill close."""
             try:
                 root.destroy()
             except Exception:
@@ -1984,26 +2042,57 @@ def _on_session_ended():
             save_session_summary()
             os._exit(0)
 
-        def tick():
-            remaining[0] -= 1
-            if remaining[0] <= 0:
-                _close_and_exit()
-                return
-            countdown_var.set(f"Closing in {remaining[0]}s...")
-            root.after(1000, tick)
-        root.after(1000, tick)
+        def _update_pill_ended():
+            """Update pill to show ended state."""
+            status_dot.config(fg="#9ca3af")
+            status_label.config(text="Session Ended", fg="#9ca3af")
+            code_label.config(text="")
+            btn_text.set("Close")
+            btn.config(bg="#2a2a3a", fg=DIM)
 
-        close_lbl.bind("<Enter>", lambda e: close_lbl.config(fg="#ef4444"))
-        close_lbl.bind("<Leave>", lambda e: close_lbl.config(fg=DIM))
-        close_lbl.bind("<Button-1>", lambda e: _close_and_exit())
-        root.protocol("WM_DELETE_WINDOW", _close_and_exit)
+        def _pill_check_state():
+            """Periodic check for session state changes (called via root.after)."""
+            if _session_ended:
+                _update_pill_ended()
+                return  # Stop checking — pill stays until user clicks Close
+            root.after(1000, _pill_check_state)
+
+        # Start state checker
+        root.after(1000, _pill_check_state)
+
+        # Also run scan operations periodically via after()
+        def _scan_tick():
+            if _session_ended:
+                return
+            try:
+                scan_windows()
+                scan_running_processes()
+            except Exception:
+                pass
+            root.after(POLL_INTERVAL * 1000, _scan_tick)
+
+        root.after(POLL_INTERVAL * 1000, _scan_tick)
+
+        # No close button on title bar — only via End/Close button
+        root.protocol("WM_DELETE_WINDOW", lambda: None)
+
         root.mainloop()
+
+        # If mainloop exits (shouldn't normally), clean up
+        if _session_ended:
+            _cleanup_and_exit()
+
     except Exception:
-        _stop_tray_icon()
-        _release_mutex()
-        end_cloud_session()
-        save_session_summary()
-        os._exit(0)
+        # If pill fails to create, fall back to polling loop
+        polling_loop(0)
+        if _session_ended:
+            _stop_tray_icon()
+            _release_mutex()
+            end_cloud_session()
+            save_session_summary()
+            os._exit(0)
+
+
 def run_scanner():
     """Main entry. Opens GUI for code, then runs silently in background."""
     global _single_instance_mutex
@@ -2132,120 +2221,13 @@ def run_scanner():
     recheck_thread = threading.Thread(target=recheck_loop, daemon=True, name="recheck")
     recheck_thread.start()
 
-    # Polling on main thread (blocks)
-    polling_loop(run_duration)
-
-    # If session was ended by interviewer, show notification from main thread
-    if _session_ended:
-        _on_session_ended()  # Shows popup, releases mutex, exits
+    # Floating pill on main thread (blocks) — handles polling, status, and session end
+    _create_floating_pill(session_code)
 
 
 def _show_connected_gui(code):
-    """Premium borderless connected-status window. Centered & draggable. Auto-closes in 4s."""
-    try:
-        import tkinter as tk
-
-        BG = "#0c0c12"
-        CARD = "#14141e"
-        ACCENT = "#6366F1"
-        TEXT = "#f0f0f5"
-        SUBTEXT = "#9ca3af"
-        DIM = "#4b5563"
-        BORDER = "#1e1e2e"
-        GREEN = "#22c55e"
-        W, H = 420, 280
-
-        root = tk.Tk()
-        root.title("DeGhost")
-        root.overrideredirect(True)
-        root.configure(bg=BG)
-        root.attributes("-topmost", True)
-
-        root.update_idletasks()
-        sx = (root.winfo_screenwidth() - W) // 2
-        sy = (root.winfo_screenheight() - H) // 2
-        root.geometry(f"{W}x{H}+{sx}+{sy}")
-
-        # Drag
-        _drag = {"x": 0, "y": 0}
-        def _on_press(e):
-            _drag["x"], _drag["y"] = e.x, e.y
-        def _on_drag(e):
-            root.geometry(f"+{root.winfo_x() + e.x - _drag['x']}+{root.winfo_y() + e.y - _drag['y']}")
-
-        outer = tk.Frame(root, bg=BORDER, bd=0)
-        outer.pack(fill="both", expand=True, padx=1, pady=1)
-
-        # Title bar
-        titlebar = tk.Frame(outer, bg=CARD, height=36)
-        titlebar.pack(fill="x")
-        titlebar.pack_propagate(False)
-        titlebar.bind("<Button-1>", _on_press)
-        titlebar.bind("<B1-Motion>", _on_drag)
-
-        tb_icon = tk.Label(titlebar, text="\U0001f6e1", font=("Segoe UI", 10), bg=CARD, fg=ACCENT)
-        tb_icon.pack(side="left", padx=(12, 4))
-        tb_icon.bind("<Button-1>", _on_press)
-        tb_icon.bind("<B1-Motion>", _on_drag)
-
-        tb_title = tk.Label(titlebar, text="DeGhost", font=("Segoe UI", 10, "bold"), bg=CARD, fg=TEXT)
-        tb_title.pack(side="left")
-        tb_title.bind("<Button-1>", _on_press)
-        tb_title.bind("<B1-Motion>", _on_drag)
-
-        close_btn = tk.Label(titlebar, text="\u2715", font=("Segoe UI", 10), bg=CARD, fg=DIM,
-                             cursor="hand2", padx=12)
-        close_btn.pack(side="right")
-        close_btn.bind("<Enter>", lambda e: close_btn.config(fg="#ef4444"))
-        close_btn.bind("<Leave>", lambda e: close_btn.config(fg=DIM))
-        close_btn.bind("<Button-1>", lambda e: root.destroy())
-
-        tk.Frame(outer, bg=BORDER, height=1).pack(fill="x")
-
-        body = tk.Frame(outer, bg=BG)
-        body.pack(fill="both", expand=True)
-        content_frame = tk.Frame(body, bg=BG)
-        content_frame.pack(expand=True)
-
-        # Green success ring
-        ring = tk.Frame(content_frame, bg=GREEN, width=72, height=72,
-                        highlightbackground=GREEN, highlightthickness=2)
-        ring.pack(pady=(20, 0))
-        ring.pack_propagate(False)
-        inner_ring = tk.Frame(ring, bg=BG, width=64, height=64)
-        inner_ring.place(relx=0.5, rely=0.5, anchor="center")
-        tk.Label(inner_ring, text="\u2713", font=("Segoe UI", 28, "bold"), bg=BG, fg=GREEN).place(relx=0.5, rely=0.5, anchor="center")
-
-        tk.Label(content_frame, text="Connected", font=("Segoe UI", 16, "bold"), bg=BG, fg=TEXT).pack(pady=(12, 2))
-
-        # Status badge
-        badge = tk.Frame(content_frame, bg="#132b1a")
-        badge.pack(pady=(4, 0))
-        tk.Label(badge, text="\u25cf", font=("Segoe UI", 8), bg="#132b1a", fg=GREEN).pack(side="left", padx=(10, 4))
-        tk.Label(badge, text=f"Session {code} — Monitoring Active", font=("Segoe UI", 9),
-                 bg="#132b1a", fg=GREEN).pack(side="left", padx=(0, 10), pady=4)
-
-        tk.Label(content_frame, text="Look for the shield icon in your system tray",
-                 font=("Segoe UI", 8), bg=BG, fg=DIM).pack(pady=(12, 0))
-
-        # Countdown
-        countdown_var = tk.StringVar(value="Closing in 4s...")
-        tk.Label(content_frame, textvariable=countdown_var, font=("Segoe UI", 8), bg=BG, fg=DIM).pack(pady=(4, 12))
-
-        remaining = [4]
-        def tick():
-            remaining[0] -= 1
-            if remaining[0] <= 0:
-                root.destroy()
-                return
-            countdown_var.set(f"Closing in {remaining[0]}s...")
-            root.after(1000, tick)
-        root.after(1000, tick)
-
-        root.protocol("WM_DELETE_WINDOW", root.destroy)
-        root.mainloop()
-    except Exception:
-        pass
+    """Stub — floating pill handles connected status."""
+    pass
 def end_cloud_session():
     """Notify cloud API that the session has ended."""
     global CLOUD_CONNECTED

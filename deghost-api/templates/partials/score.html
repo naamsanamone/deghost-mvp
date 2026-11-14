@@ -48,6 +48,23 @@
             <span style="width:6px;height:6px;border-radius:50%;background:#10B981;animation:pulse 2s infinite"></span>
             Scanning every 5s
         </div>
+        <!-- Scanner Connection Status Pill -->
+        <div style="margin-top:var(--space-3);display:flex;justify-content:center">
+            {% if scanner_connected %}
+            <span style="display:inline-flex;align-items:center;gap:6px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);color:#10B981;padding:5px 14px;border-radius:20px;font-size:12px;font-weight:600">
+                <span style="width:7px;height:7px;border-radius:50%;background:#10B981;box-shadow:0 0 8px rgba(16,185,129,0.5);animation:pulse 2s infinite"></span>
+                Scanner Connected
+                {% if scanner_last_seen is not none and scanner_last_seen < 60 %}
+                <span style="color:var(--text-muted);font-weight:400;font-size:11px">· {{ scanner_last_seen }}s ago</span>
+                {% endif %}
+            </span>
+            {% else %}
+            <span style="display:inline-flex;align-items:center;gap:6px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);color:#EF4444;padding:5px 14px;border-radius:20px;font-size:12px;font-weight:600">
+                <span style="width:7px;height:7px;border-radius:50%;background:#EF4444;box-shadow:0 0 8px rgba(239,68,68,0.4)"></span>
+                Scanner Disconnected
+            </span>
+            {% endif %}
+        </div>
         {% endif %}
     </div>
 

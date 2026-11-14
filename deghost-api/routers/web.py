@@ -28,13 +28,9 @@ templates = Jinja2Templates(directory=os.path.join(os.path.dirname(os.path.dirna
 
 
 async def check_session_liveness(session, db):
-    """If session is marked active but has received no heartbeat for > 8s, mark it completed."""
-    if session and session.status == "active" and session.started_at:
-        last_hb = get_last_heartbeat(session.id)
-        if last_hb > 0 and (time.time() - last_hb) > 8:
-            session.status = "completed"
-            session.ended_at = datetime.utcnow()
-            await db.commit()
+    """Check scanner connection status for display purposes only.
+    Does NOT auto-end sessions — only interviewer or candidate can end."""
+    pass  # Liveness is tracked via last_heartbeat_at for UI display only
 
 
 def render(request, name, context=None, status_code=200):
@@ -459,11 +455,18 @@ async def session_live(request: Request, session_id: str):
         except:
             pass
 
+    # Compute scanner connection status from heartbeat
+    _last_hb = get_last_heartbeat(session.id)
+    _scanner_connected = _last_hb > 0 and (time.time() - _last_hb) < 15
+    _scanner_last_seen = int(time.time() - _last_hb) if _last_hb > 0 else None
+
     return render(request, "session_live.html", {
         "user": user, "session": session, "alerts": alerts,
         "precheck_items": precheck_items, "active_page": "sessions",
         "whitelist_items": whitelist_items,
         "alert_badge_count": total_alert_count,
+        "scanner_connected": _scanner_connected,
+        "scanner_last_seen": _scanner_last_seen,
     })
 
 
@@ -479,6 +482,7 @@ async def end_session(request: Request, session_id: str):
         if session:
             session.status = "completed"
             session.ended_at = datetime.utcnow()
+            session.ended_by = "interviewer"
             await db.commit()
 
     return RedirectResponse(f"/web/sessions/{session_id}", status_code=302)
