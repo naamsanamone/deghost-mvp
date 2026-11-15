@@ -150,6 +150,7 @@ async def get_session_from_token(authorization: Optional[str] = Header(None), db
 @router.post("/alerts")
 async def ingest_alert(alert_data: AlertPayload, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_db)):
     """Ingest alert from scanner agent. Requires valid session token."""
+    logger.info(f"[ALERT INGEST] Received alert POST: type={alert_data.alert_type}, tool={alert_data.tool_name}, risk={alert_data.risk_score}, session={alert_data.session_id[:8] if alert_data.session_id else 'none'}...")
     token_payload = await get_session_from_token(authorization, db)
 
     # Enforce authentication
@@ -178,6 +179,7 @@ async def ingest_alert(alert_data: AlertPayload, authorization: Optional[str] = 
             ).limit(1)
         )
         if existing.scalar_one_or_none():
+            logger.info(f"[ALERT INGEST] DEDUP SKIPPED: tool={alert_data.tool_name} already exists for session {session_id[:8]}...")
             return {"status": "duplicate_skipped", "tool": alert_data.tool_name}
 
     # Auto-calculate severity from risk_score if not provided
@@ -254,6 +256,7 @@ async def ingest_alert(alert_data: AlertPayload, authorization: Optional[str] = 
         "integrity_score": alert_integrity or session_obj.integrity_score,
     }))
 
+    logger.info(f"[ALERT INGEST] SAVED: id={new_alert.id}, tool={new_alert.tool_name}, session={session_id[:8]}...")
     return {"status": "received", "alert_id": str(new_alert.id)}
 
 
