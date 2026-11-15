@@ -822,7 +822,25 @@ def _send_to_cloud(endpoint, payload_dict):
     if not CLOUD_CONNECTED or not CLOUD_SESSION_TOKEN:
         return False
     try:
-        payload = json.dumps(payload_dict).encode('utf-8')
+        # Ensure all values are JSON-serializable (convert ctypes types etc.)
+        def _sanitize(obj):
+            if isinstance(obj, dict):
+                return {k: _sanitize(v) for k, v in obj.items()}
+            elif isinstance(obj, (list, tuple)):
+                return [_sanitize(i) for i in obj]
+            elif isinstance(obj, bool):
+                return obj
+            elif isinstance(obj, (int, float)):
+                return obj
+            elif isinstance(obj, str):
+                return obj
+            elif obj is None:
+                return None
+            else:
+                return str(obj)  # Convert any non-standard types to string
+        
+        clean_payload = _sanitize(payload_dict)
+        payload = json.dumps(clean_payload).encode('utf-8')
         req = urllib.request.Request(
             f"{CLOUD_API_URL}{endpoint}",
             data=payload,
@@ -831,9 +849,18 @@ def _send_to_cloud(endpoint, payload_dict):
                 'Authorization': f'Bearer {CLOUD_SESSION_TOKEN}',
             }
         )
-        urllib.request.urlopen(req, timeout=5)
+        resp = urllib.request.urlopen(req, timeout=5)
         return True
-    except Exception:
+    except urllib.error.HTTPError as e:
+        body = ""
+        try:
+            body = e.read().decode('utf-8', errors='replace')[:200]
+        except:
+            pass
+        print(f"  [Cloud] Alert POST failed: HTTP {e.code} - {body}")
+        return False
+    except Exception as e:
+        print(f"  [Cloud] Alert POST error: {type(e).__name__}: {e}")
         return False
 
 
