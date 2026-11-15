@@ -1000,7 +1000,7 @@ def check_window(hwnd, detection_method="POLL_SCAN"):
         risk_boost = tool_match["risk_boost"] if tool_match else 0
         
         risk_score = calculate_risk_score(affinity.value, style_flags, title, exe_path, signature)
-        risk_score += risk_boost  # Add boost for known cheating tools
+        risk_score = min(100, risk_score + risk_boost)  # Add boost (capped at 100)
         risk_level = get_risk_level(risk_score)
         timestamp = datetime.now().isoformat()
 
