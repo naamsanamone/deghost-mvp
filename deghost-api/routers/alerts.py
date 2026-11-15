@@ -30,7 +30,7 @@ class AlertPayload(BaseModel):
     process_name: str | None = None
     tool_name: str | None = None
     tool_category: str | None = None
-    risk_score: int = Field(default=0, ge=0, le=100)
+    risk_score: int = Field(default=0, ge=0)
     integrity_score: int = Field(default=100, ge=0, le=100)
     details: dict | None = None
 
@@ -181,7 +181,7 @@ async def ingest_alert(alert_data: AlertPayload, authorization: Optional[str] = 
             return {"status": "duplicate_skipped", "tool": alert_data.tool_name}
 
     # Auto-calculate severity from risk_score if not provided
-    risk = alert_data.risk_score
+    risk = min(100, alert_data.risk_score)  # Clamp to 100 max
     severity = alert_data.severity
     if not severity:
         if risk >= 80:
