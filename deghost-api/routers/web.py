@@ -1323,6 +1323,49 @@ async def session_alerts_partial(request: Request, session_id: str):
     return render(request, "partials/alerts.html", {"alerts": alerts})
 
 
+
+@router.get("/web/debug/alerts-check", response_class=HTMLResponse)
+async def debug_alerts_check(request: Request):
+    """Debug: check if alerts exist in the database."""
+    user = await get_web_user(request)
+    if not user:
+        return HTMLResponse("Not logged in")
+
+    async with async_session_maker() as db:
+        # Count all alerts for this org
+        sess_result = await db.execute(select(Session).where(Session.org_id == user.org_id))
+        sessions = sess_result.scalars().all()
+        session_ids = [s.id for s in sessions]
+
+        total_alerts = 0
+        recent_alerts = []
+        if session_ids:
+            count_result = await db.execute(select(func.count(Alert.id)).where(Alert.session_id.in_(session_ids)))
+            total_alerts = count_result.scalar() or 0
+
+            recent_result = await db.execute(
+                select(Alert).where(Alert.session_id.in_(session_ids)).order_by(Alert.detected_at.desc()).limit(10)
+            )
+            recent_alerts = recent_result.scalars().all()
+
+    lines = [f"<h2>Debug: Alerts Check</h2>"]
+    lines.append(f"<p>Total sessions: {len(sessions)}</p>")
+    lines.append(f"<p>Total alerts: {total_alerts}</p>")
+    lines.append(f"<h3>Recent 10 alerts:</h3>")
+    if recent_alerts:
+        for a in recent_alerts:
+            sess = next((s for s in sessions if s.id == a.session_id), None)
+            code = sess.code if sess else "???"
+            lines.append(f"<p>[{code}] {a.alert_type} | {a.tool_name} | risk={a.risk_score} | {a.detected_at}</p>")
+    else:
+        lines.append("<p><em>No alerts found in database.</em></p>")
+
+    lines.append(f"<h3>Sessions (last 5):</h3>")
+    for s in sessions[-5:]:
+        lines.append(f"<p>{s.code} | status={s.status} | score={s.integrity_score} | started={s.started_at}</p>")
+
+    return HTMLResponse("\n".join(lines))
+
 @router.get("/web/settings", response_class=HTMLResponse)
 async def settings_page(request: Request):
     user = await get_web_user(request)
