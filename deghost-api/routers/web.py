@@ -1275,7 +1275,32 @@ async def session_score_partial(request: Request, session_id: str):
 
     if not session:
         return HTMLResponse("")
-    return render(request, "partials/score.html", {"session": session})
+    # Compute scanner connection status from heartbeat (same as session_live)
+    _last_hb = get_last_heartbeat(session.id)
+    _scanner_connected = _last_hb > 0 and (time.time() - _last_hb) < 15
+    _scanner_last_seen = int(time.time() - _last_hb) if _last_hb > 0 else None
+    return render(request, "partials/score.html", {
+        "session": session,
+        "scanner_connected": _scanner_connected,
+        "scanner_last_seen": _scanner_last_seen,
+    })
+
+
+
+@router.get("/web/sessions/{session_id}/header-bar", response_class=HTMLResponse)
+async def session_header_bar_partial(request: Request, session_id: str):
+    """HTMX partial: refreshes the breadcrumb actions bar (End Session button) and session header."""
+    user = await get_web_user(request)
+    if not user:
+        return HTMLResponse("")
+
+    async with async_session_maker() as db:
+        result = await db.execute(select(Session).where(Session.id == session_id, Session.org_id == user.org_id))
+        session = result.scalar_one_or_none()
+
+    if not session:
+        return HTMLResponse("")
+    return render(request, "partials/session_header_bar.html", {"session": session})
 
 
 @router.get("/web/sessions/{session_id}/alerts", response_class=HTMLResponse)
