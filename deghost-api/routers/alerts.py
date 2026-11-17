@@ -229,17 +229,11 @@ async def ingest_alert(alert_data: AlertPayload, authorization: Optional[str] = 
             session_obj.flag_reason = " | ".join(reason_parts)
             session_obj.flagged_at = datetime.utcnow()
 
-    try:
-        await db.commit()
-        await db.refresh(new_alert)
-    except Exception as commit_err:
-        logger.error(f"[ALERT INGEST] DB COMMIT FAILED: {type(commit_err).__name__}: {commit_err}")
-        await db.rollback()
-        raise HTTPException(status_code=500, detail=f"DB commit failed: {commit_err}")
+    await db.commit()
+    await db.refresh(new_alert)
 
     # Broadcast to WebSocket subscribers
-    try:
-        await manager.broadcast(str(session_id), {
+    await manager.broadcast(str(session_id), {
         "event": "alert",
         "data": {
             "id": str(new_alert.id),
@@ -251,8 +245,6 @@ async def ingest_alert(alert_data: AlertPayload, authorization: Optional[str] = 
             "detected_at": str(new_alert.detected_at),
         }
     })
-    except Exception as ws_err:
-        logger.warning(f"[ALERT INGEST] WebSocket broadcast failed (non-fatal): {ws_err}")
 
     # Dispatch webhooks (best-effort, non-blocking)
     asyncio.ensure_future(dispatch_webhooks(session_obj.org_id, "alert.created", {
@@ -325,57 +317,6 @@ async def ingest_heartbeat(heartbeat_data: HeartbeatPayload, authorization: Opti
                 "detected_platform": heartbeat_data.detected_platform,
             }
         })
-
-    # ── Heartbeat-based alert fallback ──
-    # If heartbeat carries detected_tools, create Alert records as backup
-    # (in case direct alert POST failed due to validation/network issues)
-    detected_tools = heartbeat_data.integrity.get("deductions", [])
-    if detected_tools and session_id:
-        try:
-            for tool_info in detected_tools:
-                tool_name = tool_info.get("tool", "Unknown")
-                if not tool_name or tool_name == "Unknown":
-                    continue
-                # Check if alert already exists for this tool
-                existing = await db.execute(
-                    select(Alert).where(
-                        Alert.session_id == session_id,
-                        Alert.tool_name == tool_name,
-                    ).limit(1)
-                )
-                if not existing.scalar_one_or_none():
-                    # Create alert from heartbeat data
-                    from models import Alert as AlertModel
-                    risk = min(100, 70)  # Default high risk for detected tools
-                    deduction = tool_info.get("deduction", 20)
-                    if deduction >= 30:
-                        severity = "CRITICAL"
-                        risk = 90
-                    elif deduction >= 20:
-                        severity = "HIGH"
-                        risk = 70
-                    elif deduction >= 15:
-                        severity = "MEDIUM"
-                        risk = 50
-                    else:
-                        severity = "LOW"
-                        risk = 30
-                    new_alert = AlertModel(
-                        session_id=session_id,
-                        alert_type=tool_info.get("alert_type", "INVISIBLE_OVERLAY"),
-                        severity=severity,
-                        process_name=tool_name,
-                        tool_name=tool_name,
-                        tool_category="AI Overlay",
-                        risk_score=risk,
-                        integrity_score=score,
-                        status="active",
-                    )
-                    db.add(new_alert)
-                    await db.commit()
-                    logger.info(f"[HEARTBEAT FALLBACK] Created alert for tool={tool_name} session={session_id[:8]}...")
-        except Exception as e:
-            logger.warning(f"[HEARTBEAT FALLBACK] Error creating alert from heartbeat: {e}")
 
     # Return session status so scanner can detect session end
     session_status = "unknown"
