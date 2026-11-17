@@ -7,7 +7,7 @@
         <code style="font-family:var(--font-mono);color:var(--accent-green)">{{ s.code }}</code>
     </td>
     <td style="cursor:pointer" onclick="window.location='/web/sessions/{{ s.id }}'">
-        <strong>{{ s.candidate_name or '\u2014' }}</strong>
+        <strong>{{ s.candidate_name or '—' }}</strong>
         {% if s.position %}<div style="font-size:var(--text-xs);color:var(--text-muted)">{{ s.position }}</div>{% endif %}
     </td>
     <td>
@@ -33,7 +33,7 @@
                 Clean
             </span>
         {% else %}
-            <span style="color:var(--text-muted);font-size:12px">\u2014</span>
+            <span style="color:var(--text-muted);font-size:12px">—</span>
         {% endif %}
     </td>
     <td>
@@ -42,12 +42,16 @@
             <span style="display:inline-block;background:rgba(239,68,68,0.08);color:#EF4444;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:500;margin:1px">{{ tool }}</span>
             {% endfor %}
         {% else %}
-            <span style="color:var(--text-muted);font-size:12px">\u2014</span>
+            <span style="color:var(--text-muted);font-size:12px">—</span>
         {% endif %}
     </td>
     <td>
         {% if s.flagged %}
-            <span style="color:#EF4444;font-size:14px" title="Flagged">\u2691</span>
+            <span style="display:inline-flex;align-items:center;gap:4px;background:rgba(239,68,68,0.1);color:#EF4444;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600">
+                <i data-lucide="flag" style="width:12px;height:12px"></i> Flagged
+            </span>
+        {% else %}
+            <span style="color:var(--text-muted);font-size:12px">—</span>
         {% endif %}
     </td>
 </tr>
