@@ -8,6 +8,9 @@
 
     <div class="main-content">
         <div class="breadcrumb-bar">
+            <button class="mobile-menu-btn" onclick="openSidebar()" aria-label="Open menu">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
             <div>
                 <a href="/web/overview">← Workspace</a>
                 <span class="separator">/</span>
@@ -69,9 +72,12 @@
                             <th>Flag</th>
                         </tr>
                     </thead>
-                    <tbody id="sessions-tbody"
-                             hx-get="/web/dashboard/sessions-table"
-                             hx-trigger="every 5s"
+                    <tbody id="sessions-tbody"
+
+                             hx-get="/web/dashboard/sessions-table"
+
+                             hx-trigger="every 5s"
+
                              hx-swap="innerHTML">
                         {% for s in sessions %}
                         <tr>

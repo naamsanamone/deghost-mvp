@@ -327,5 +327,34 @@
     });
     </script>
 
+
+    <!-- Mobile sidebar toggle -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
+    <script>
+    function openSidebar() {
+        var sb = document.getElementById('sidebar');
+        var bd = document.getElementById('sidebarBackdrop');
+        var cl = sb ? sb.querySelector('.mobile-sidebar-close') : null;
+        if (sb) { sb.classList.add('open'); }
+        if (bd) { bd.classList.add('active'); }
+        if (cl) { cl.style.display = 'flex'; }
+        document.body.style.overflow = 'hidden';
+    }
+    function closeSidebar() {
+        var sb = document.getElementById('sidebar');
+        var bd = document.getElementById('sidebarBackdrop');
+        var cl = sb ? sb.querySelector('.mobile-sidebar-close') : null;
+        if (sb) { sb.classList.remove('open'); }
+        if (bd) { bd.classList.remove('active'); }
+        if (cl) { cl.style.display = 'none'; }
+        document.body.style.overflow = '';
+    }
+    // Close sidebar when navigating (HTMX)
+    document.addEventListener('htmx:beforeRequest', closeSidebar);
+    // Close sidebar on resize if desktop
+    window.addEventListener('resize', function() {
+        if (window.innerWidth > 768) closeSidebar();
+    });
+    </script>
 </body>
 </html>

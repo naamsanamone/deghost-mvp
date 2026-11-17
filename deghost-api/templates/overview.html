@@ -6,6 +6,9 @@
     {% include 'partials/_sidebar.html' %}
     <div class="main-content">
         <div class="breadcrumb-bar">
+            <button class="mobile-menu-btn" onclick="openSidebar()" aria-label="Open menu">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
             <div><a href="/web/overview">Workspace</a><span class="separator">/</span><span class="current">Overview</span></div>
             <div class="breadcrumb-actions">
                 <div class="search-bar" style="min-width:220px">
@@ -78,7 +81,7 @@
             </div>
 
             <!-- Main Grid: Sessions + Right Column -->
-            <div class="overview-grid" style="display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);gap:var(--space-6);align-items:start">
+            <div class="overview-grid session-bottom-grid" style="display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);gap:var(--space-6);align-items:start">
                 <!-- Sessions Section -->
                 <div class="card animate__animated animate__fadeInUp" style="animation-delay:0.2s" x-data="{ tab: 'all' }">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--space-5)">
