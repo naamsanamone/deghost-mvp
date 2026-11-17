@@ -2,7 +2,9 @@ import os
 import sys
 import logging
 import traceback
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse, HTMLResponse, JSONResponse
@@ -129,6 +131,28 @@ a {{ color: #6366F1; }}
 static_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 if os.path.exists(static_dir):
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
+
+
+# ── Global 422 Error Logger ──
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request, exc):
+    import logging
+    logger = logging.getLogger("deghost.validation")
+    body = None
+    try:
+        body = await request.body()
+        body = body.decode('utf-8', errors='replace')[:500]
+    except:
+        pass
+    logger.error(f"422 VALIDATION ERROR on {request.method} {request.url.path}")
+    logger.error(f"  Body (first 500 chars): {body}")
+    logger.error(f"  Errors: {exc.errors()}")
+    return JSONResponse(
+        status_code=422,
+        content={"detail": exc.errors(), "body_preview": body[:200] if body else None}
+    )
+
+
 
 # API routers
 app.include_router(auth_router.router, prefix="/auth", tags=["Authentication"])
