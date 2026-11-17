@@ -91,11 +91,9 @@
                             </h3>
                         </div>
                         <div id="alerts-section"
-                             {% if session.status == 'active' %}
                              hx-get="/web/sessions/{{ session.id }}/alerts"
                              hx-trigger="every 5s"
-                             hx-swap="innerHTML"
-                             {% endif %}>
+                             hx-swap="innerHTML">
                             {% include 'partials/alerts.html' %}
                         </div>
                     </div>

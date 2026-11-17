@@ -97,6 +97,17 @@ else:
 LOG_DIR = os.path.join(_APP_BASE, "evidence_logs")
 SESSION_ID = f"DG-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
 
+def _debug_log(msg):
+    """Write debug message to log file in temp directory."""
+    try:
+        import tempfile
+        log_path = os.path.join(tempfile.gettempdir(), "deghost-scanner-debug.log")
+        with open(log_path, "a", encoding="utf-8") as f:
+            f.write(f"{datetime.now().isoformat()} {msg}\n")
+    except:
+        pass
+
+
 # Cloud session state (set after joining via session code)
 CLOUD_SESSION_ID = None    # UUID from cloud API
 CLOUD_SESSION_TOKEN = None  # JWT for authenticating scanner requests
@@ -850,6 +861,7 @@ def _send_to_cloud(endpoint, payload_dict):
             }
         )
         resp = urllib.request.urlopen(req, timeout=5)
+        _debug_log(f"ALERT_OK: endpoint={endpoint} tool={clean_payload.get('tool_name', '?')}")
         return True
     except urllib.error.HTTPError as e:
         body = ""
@@ -857,9 +869,11 @@ def _send_to_cloud(endpoint, payload_dict):
             body = e.read().decode('utf-8', errors='replace')[:200]
         except:
             pass
+        _debug_log(f"ALERT_FAIL: HTTP {e.code} endpoint={endpoint} body={body}")
         print(f"  [Cloud] Alert POST failed: HTTP {e.code} - {body}")
         return False
     except Exception as e:
+        _debug_log(f"ALERT_ERROR: {type(e).__name__}: {e} endpoint={endpoint}")
         print(f"  [Cloud] Alert POST error: {type(e).__name__}: {e}")
         return False
 
@@ -916,6 +930,7 @@ def send_alert(evidence):
         evidence["session_id"] = CLOUD_SESSION_ID
 
     # Send to cloud API (primary)
+    _debug_log(f"send_alert: type={alert_type} tool={tool_name} cloud={CLOUD_CONNECTED} session={evidence.get('session_id', '?')[:8]}")
     if CLOUD_CONNECTED:
         if not _send_to_cloud("/api/v1/alerts", evidence):
             _alert_retry_queue.append((evidence.copy(), 0))
