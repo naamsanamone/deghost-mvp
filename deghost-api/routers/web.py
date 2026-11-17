@@ -331,6 +331,11 @@ async def overview(request: Request):
         "tools_detected": tools_detected, "total_candidates": total_candidates,
         "recent_alerts": recent_alerts,
         "alert_badge_count": total_alerts,
+        "sessions_with_overlays": sessions_with_overlays,
+        "clean_sessions": clean_sessions,
+        "detection_rate": detection_rate,
+        "top_overlay_tools": top_overlay_tools,
+        "completed_sessions": completed_sessions,
     })
 
 
