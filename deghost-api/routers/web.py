@@ -1574,8 +1574,8 @@ async def candidate_join_page(request: Request, code: str):
 
 @router.get("/download/scanner")
 async def download_scanner_exe(code: str = None):
-    """Download the standalone DeGhost Scanner as a ZIP to avoid browser false-positive virus warnings."""
-    dl_filename = "DeGhost-Scanner.zip"
+    """Download the standalone DeGhost Scanner executable."""
+    dl_filename = "DeGhost-Scanner.exe"
 
     remote_url = os.environ.get("SCANNER_DOWNLOAD_URL", "").strip()
     if remote_url:
@@ -1586,26 +1586,15 @@ async def download_scanner_exe(code: str = None):
         os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "dist", "DeGhost-Scanner.exe")),
         os.path.abspath(os.path.join(os.path.dirname(__file__), "DeGhost-Scanner.exe")),
     ]
-    exe_path = None
     for p in possible_paths:
         if os.path.exists(p):
-            exe_path = p
-            break
+            return FileResponse(
+                p,
+                media_type="application/octet-stream",
+                filename=dl_filename
+            )
 
-    if not exe_path:
-        return HTMLResponse(content="<h3>Scanner binary is not available on this server.</h3>", status_code=404)
-
-    # Wrap EXE in a ZIP to bypass Chrome Safe Browsing false positives
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.write(exe_path, "DeGhost-Scanner.exe")
-    buf.seek(0)
-
-    return Response(
-        content=buf.getvalue(),
-        media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="{dl_filename}"'}
-    )
+    return HTMLResponse(content="<h3>Scanner binary is not available on this server.</h3>", status_code=404)
 
 
 @router.get("/join/{code}/download")
