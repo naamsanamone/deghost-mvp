@@ -36,7 +36,7 @@
             </div>
 
             <!-- Stat Cards -->
-            <div class="stat-cards" style="margin-bottom:var(--space-6)">
+            <div class="stat-cards" style="grid-template-columns:repeat(4,1fr);margin-bottom:var(--space-6)">
                 <div class="stat-card animate__animated animate__fadeInUp">
                     <div class="stat-label">Overlays Found</div>
                     <div class="stat-value" style="color:var(--accent-red)">{{ critical_count|default(0) }}</div>
