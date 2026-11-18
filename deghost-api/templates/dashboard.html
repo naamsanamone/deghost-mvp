@@ -114,14 +114,14 @@
                                         Clean
                                     </span>
                                 {% else %}
-                                    <span style="color:var(--text-muted);font-size:12px">—</span>
+                                    <span style="color:var(--text-muted);font-size:11px;font-style:italic">Pending</span>
                                 {% endif %}
                             </td>
                             <td>
                                 {% if s._overlay_tools is defined and s._overlay_tools|length > 0 %}
                                     <span style="font-weight:500;color:var(--accent-red);font-size:var(--text-sm)">{{ s._overlay_tools|join(', ') }}</span>
                                 {% else %}
-                                    <span style="color:var(--text-muted);font-size:12px">—</span>
+                                    <span style="color:var(--text-muted);font-size:11px;font-style:italic">No tools detected</span>
                                 {% endif %}
                             </td>
                             <td>
@@ -130,7 +130,7 @@
                                         <i data-lucide="flag" style="width:12px;height:12px"></i> Flagged
                                     </span>
                                 {% else %}
-                                    <span style="color:var(--text-muted);font-size:12px">—</span>
+                                    <span style="display:inline-flex;align-items:center;gap:4px;background:rgba(16,185,129,0.1);color:#10B981;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600"><i data-lucide="shield-check" style="width:12px;height:12px"></i> Clean</span>
                                 {% endif %}
                             </td>
                         </tr>
