@@ -1582,19 +1582,19 @@ def heartbeat_loop():
 
 
 def prompt_code_gui():
-    """Premium dark-themed borderless GUI for session code entry. Centered & draggable."""
+    """Premium light-themed borderless GUI for session code entry. Centered & draggable."""
     code_entered = None
     try:
         import tkinter as tk
 
-        BG = "#0c0c12"
-        CARD = "#14141e"
+        BG = "#f8f9fb"
+        CARD = "#ffffff"
         ACCENT = "#6366F1"
         ACCENT_HOVER = "#818cf8"
-        TEXT = "#f0f0f5"
-        SUBTEXT = "#9ca3af"
-        DIM = "#4b5563"
-        BORDER = "#1e1e2e"
+        TEXT = "#1a1a2e"
+        SUBTEXT = "#6b7280"
+        DIM = "#9ca3af"
+        BORDER = "#e2e5eb"
         ERR = "#ef4444"
         W, H = 440, 420
 
@@ -1688,7 +1688,7 @@ def prompt_code_gui():
             if len(val) == 6 and val.isalnum():
                 btn.config(bg=ACCENT, state="normal")
             else:
-                btn.config(bg="#3d3d6b", state="normal")
+                btn.config(bg="#c7c9d4", state="normal")
         entry.bind("<KeyRelease>", on_key)
 
         # Error label
@@ -1974,13 +1974,13 @@ def _create_floating_pill(session_code):
     try:
         import tkinter as tk
 
-        BG = "#0c0c12"
-        CARD = "#14141e"
+        BG = "#f0f1f4"
+        CARD = "#ffffff"
         ACCENT = "#6366F1"
-        TEXT = "#f0f0f5"
-        DIM = "#4b5563"
-        BORDER = "#1e1e2e"
-        GREEN = "#22c55e"
+        TEXT = "#1a1a2e"
+        DIM = "#9ca3af"
+        BORDER = "#e2e5eb"
+        GREEN = "#16a34a"
         RED = "#ef4444"
         W, H = 370, 52
 
@@ -1990,7 +1990,7 @@ def _create_floating_pill(session_code):
         root.overrideredirect(True)
         root.configure(bg=BG)
         root.attributes("-topmost", True)
-        root.attributes("-alpha", 0.95)
+        root.attributes("-alpha", 0.97)
 
         # Position: bottom-right corner
         root.update_idletasks()
@@ -2056,7 +2056,7 @@ def _create_floating_pill(session_code):
                 # UI update will happen via _pill_check_state
 
         btn = tk.Button(row, textvariable=btn_text, font=("Segoe UI", 8, "bold"),
-                        bg="#2a2a3a", fg=DIM, activebackground="#3a3a4a",
+                        bg="#e8eaef", fg=DIM, activebackground="#d1d5db",
                         activeforeground=TEXT, relief="flat", cursor="hand2",
                         command=_on_btn_click, borderwidth=0, padx=10, pady=2)
         btn.pack(side="right", padx=(0, 8))
@@ -2068,7 +2068,7 @@ def _create_floating_pill(session_code):
             else:
                 btn.config(bg=ACCENT, fg="#fff")
         def _btn_leave(e):
-            btn.config(bg="#2a2a3a", fg=DIM)
+            btn.config(bg="#e8eaef", fg=DIM)
         btn.bind("<Enter>", _btn_enter)
         btn.bind("<Leave>", _btn_leave)
 
@@ -2090,7 +2090,7 @@ def _create_floating_pill(session_code):
             status_label.config(text="Session Ended", fg="#9ca3af")
             code_label.config(text="")
             btn_text.set("Close")
-            btn.config(bg="#2a2a3a", fg=DIM)
+            btn.config(bg="#e8eaef", fg=DIM)
 
         def _pill_check_state():
             """Periodic check for session state changes (called via root.after)."""
@@ -2143,7 +2143,7 @@ def run_scanner():
     if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
         try:
             import tkinter as tk
-            BG, CARD, ACCENT, TEXT, DIM, BORDER = "#0c0c12", "#14141e", "#6366F1", "#f0f0f5", "#4b5563", "#1e1e2e"
+            BG, CARD, ACCENT, TEXT, DIM, BORDER = "#f8f9fb", "#ffffff", "#6366F1", "#1a1a2e", "#9ca3af", "#e2e5eb"
             W, H = 380, 200
             r = tk.Tk(); r.overrideredirect(True); r.configure(bg=BG); r.attributes("-topmost", True)
             r.update_idletasks()
@@ -2214,7 +2214,7 @@ def run_scanner():
     if not CLOUD_CONNECTED:
         try:
             import tkinter as tk
-            BG, CARD, ACCENT, TEXT, DIM, BORDER = "#0c0c12", "#14141e", "#6366F1", "#f0f0f5", "#4b5563", "#1e1e2e"
+            BG, CARD, ACCENT, TEXT, DIM, BORDER = "#f8f9fb", "#ffffff", "#6366F1", "#1a1a2e", "#9ca3af", "#e2e5eb"
             ERR = "#ef4444"
             W, H = 400, 220
             r = tk.Tk(); r.overrideredirect(True); r.configure(bg=BG); r.attributes("-topmost", True)
